@@ -89,7 +89,7 @@ export class UI {
   confirm(text, onYes) { this.modal(`<p>${esc(text)}</p><div class="actions">${btn('Cancel', 'dismiss')}${btn('Confirm', 'yes', '', 'primary')}</div>`, onYes); }
 
   open(panel) {
-    this.panel = panel; this.inspect = null; this.selected = null;
+    this.panel = panel; this.inspect = null; this.selected = null; this.zone = null;
     $('#dialog').hidden = true;
     if (panel === 'bag') this.game.events.emit('action', { type: 'openBag' });
     this.render(true);
@@ -104,6 +104,7 @@ export class UI {
     body.innerHTML = panels[this.panel](this);
     panels.paintPortraits(body);
     body.scrollTop = top ? 0 : scroll;
+    $('#sheet').classList.toggle('wide', this.panel === 'map');
     $('#sheet').hidden = false;
   }
 
@@ -137,6 +138,7 @@ export class UI {
       case 'portal': this.close(); g.portal(); return;
       case 'teleport': if (g.teleport(arg)) this.close(); return;
       case 'collect': claimPending(g); return after();
+      case 'zone': this.zone = this.zone === arg ? null : arg; this.popZone = true; return this.render();
       case 'skill': this.openSkill = this.openSkill === arg ? null : arg; return this.render();
       case 'inspect': this.inspect = arg || null; return this.render(true);
       case 'shop': this.shopNpc = arg; this.shopId = NPCS[arg].shop; this.shopTab = 'buy'; this.panel = 'shop'; $('#dialog').hidden = true; return this.render(true);

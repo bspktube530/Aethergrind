@@ -5,7 +5,7 @@ import { MONSTERS } from '../data/monsters.js';
 import { NPCS, SHOPS } from '../data/npcs.js';
 import { NODES, RECIPES } from '../data/nodes.js';
 import { QUESTS } from '../data/quests.js';
-import { AREAS, MAP_ORDER, WAYPOINTS } from '../data/areas.js';
+import { AREAS } from '../data/areas.js';
 import { level, xpForLevel, maxHp, combatLevel } from '../systems/progression.js';
 import { playerStats, hitChance, monsterDefenceRoll, monsterAttackRoll } from '../systems/combat.js';
 import { defenceBonus } from '../systems/equipment.js';
@@ -146,27 +146,7 @@ export function shop(ui) {
   return tabs + list;
 }
 
-export function map(ui) {
-  const { area, state } = ui.game;
-  const here = MAP_ORDER.indexOf(area.id);
-  const cards = MAP_ORDER.map((id, i) => {
-    const a = AREAS[id], current = i === here;
-    const where = current ? 'YOU ARE HERE' : i < here ? '◀ Go LEFT' : 'Go RIGHT ▶';
-    const pct = (x) => Math.round((x / a.width) * 100);
-    const stones = a.waypoints.map((w) => `<i class="stone ${state.waypoints.includes(w.id) ? 'lit' : ''}" style="left:${pct(w.x)}%">◆</i>`).join('');
-    const you = current ? `<i class="you" style="left:${pct(state.x)}%">▼</i>` : '';
-    return `<div class="zone ${id} ${current ? 'current' : ''}"><em>${where}</em><b>${a.name}</b><small>${a.blurb}</small><div class="track">${stones}${you}</div></div>`;
-  }).join('<span class="link">⇄</span>');
-  const list = WAYPOINTS.map((w) => {
-    const known = state.waypoints.includes(w.id);
-    const action = !known ? '<small class="dim">Locked</small>'
-      : area.safe ? (w.area === area.id ? '<small class="dim">Here</small>' : btn('Teleport', 'teleport', w.id, 'primary'))
-      : '<small class="good">Unlocked</small>';
-    return row(`<span class="stone ${known ? 'lit' : ''}">◆</span>`, `<b>${w.name}</b><br><small>${AREAS[w.area].name}${known ? '' : ' · walk up to the stone to unlock it'}</small>`, action);
-  }).join('');
-  return `<div class="compass"><span>◀ LEFT (west)</span><span>RIGHT (east) ▶</span></div><div class="worldmap">${cards}</div>
-    <h3>Waypoints</h3>${area.safe ? '' : '<p class="dim">You can teleport to waypoints from Greyhaven. Use the Portal button to get there.</p>'}${list}`;
-}
+export { map } from './worldmap.js';
 
 export function settings(ui) {
   const { settings: s } = ui.game.state;
