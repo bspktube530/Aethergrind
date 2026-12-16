@@ -1,0 +1,190 @@
+// One combat system for melee, ranged and magic. No DOM access, so it runs in tests.
+// Formulas are documented in docs/BALANCE.md.
+import { CONFIG } from '../data/config.js';
+import { MONSTERS } from '../data/monsters.js';
+import { weapon, defenceBonus } from './equipment.js';
+import { level, addXp, maxHp } from './progression.js';
+import { count, remove, give } from './inventory.js';
+import { rollDrops, randInt } from './loot.js';
+import { notify } from './quests.js';
+
+export const RANGE = { melee: 58, ranged: 240, magic: 220 };
+export const AMMO = { ranged: 'arrow', magic: 'spark_shard' };
+const FISTS = { style: 'melee', accuracy: 0, power: 0, speed: 2000 };
+
+export const playerWeapon = (state) => weapon(state) || FISTS;
+export const reachOf = (state, m) => RANGE[playerWeapon(state).style] + (m.def.boss ? 60 : 0);
+
+export function hitChance(attack, defence) {
+  return attack > defence ? 1 - (defence + 2) / (2 * (attack + 1)) : attack / (2 * (defence + 1));
+}
+export function playerStats(state) {
+  const w = playerWeapon(state);
+  const accuracySkill = w.style === 'melee' ? 'attack' : w.style;
+  const damageSkill = w.style === 'melee' ? 'strength' : w.style;
+  return {
+    style: w.style, speed: w.speed,
+    attack: (level(state, accuracySkill) + 8) * (w.accuracy + 40),
+    maxHit: Math.floor(3 + level(state, damageSkill) * 0.3 + w.power * 0.4),
+    defence: (level(state, 'defence') + 8) * (defenceBonus(state) + 40),
+  };
+}
+export const monsterDefenceRoll = (def) => (def.defence + 8) * 48;
+export const monsterAttackRoll = (def) => (def.accuracy + 8) * 64;
+
+export function spawnMonster(type, x) {
+  const def = MONSTERS[type];
+  return { type, def, home: x, x, hp: def.hp, alive: true, engaged: false, cooldown: 1000,
+           respawnIn: 0, attacks: 0, telegraph: null, anim: {} };
+}
+export function resetMonster(m) {
+  Object.assign(m, { hp: m.def.hp, x: m.home, engaged: false, cooldown: 1000, telegraph: null, attacks: 0 });
+}
+
+export function engage(game, m) {
+  if (!m.alive) return false;
+  const ammo = AMMO[playerWeapon(game.state).style];
+  if (ammo && !count(game.state, ammo)) {
+    game.events.emit('message', { text: ammo === 'arrow' ? 'You are out of arrows.' : 'You are out of spark shards.' });
+    return false;
+  }
+  game.target = m;
+  return true;
+}
+
+function awardXp(game, table, amount) {
+  for (const [skill, per] of Object.entries(table)) addXp(game, skill, amount * per);
+}
+
+function playerAttack(game, m) {
+  const { state, rng } = game;
+  const stats = playerStats(state);
+  if (AMMO[stats.style] && !remove(state, AMMO[stats.style], 1)) {
+    game.events.emit('message', { text: stats.style === 'ranged' ? 'Out of arrows!' : 'Out of spark shards!' });
+    game.target = null;
+    return;
+  }
+  const hit = rng() < hitChance(stats.attack, monsterDefenceRoll(m.def));
+  const damage = hit ? Math.min(m.hp, randInt(rng, 1, stats.maxHit)) : 0;
+  m.hp -= damage;
+  m.engaged = true;
+  game.events.emit('playerAttack', { monster: m, style: stats.style, damage });
+  awardXp(game, CONFIG.xpPerDamage[stats.style], damage);
+  awardXp(game, CONFIG.xpPerDamage.always, damage);
+  if (m.hp <= 0) kill(game, m, stats.style);
+}
+
+export function kill(game, m, style = 'melee') {
+  if (!m.alive) return; // rewards are paid exactly once
+  Object.assign(m, { alive: false, engaged: false, telegraph: null, respawnIn: m.def.respawn });
+  if (game.target === m) game.target = null;
+  const { state, rng } = game;
+  state.kills[m.type] = (state.kills[m.type] || 0) + 1;
+  const split = Object.keys(CONFIG.xpPerDamage[style]);
+  for (const skill of split) addXp(game, skill, m.def.xp / split.length);
+  const gold = randInt(rng, m.def.gold[0], m.def.gold[1]);
+  state.gold += gold;
+  const drops = rollDrops(m.def.drops, rng);
+  for (const d of drops) give(game, d.id, d.qty);
+  if (m.def.boss) game.poison = null;
+  game.events.emit('kill', { monster: m, gold, drops });
+  notify(game, 'kill', m.type);
+}
+
+export function damagePlayer(game, amount, cause) {
+  if (game.dead) return;
+  game.state.hp = Math.max(0, game.state.hp - amount);
+  game.events.emit('playerHit', { damage: amount, cause });
+  if (game.state.hp > 0) return;
+  game.dead = true;
+  game.target = null; game.gather = null; game.goal = null; game.stunned = 0; game.poison = null;
+  for (const m of game.monsters) if (m.alive) resetMonster(m);
+  game.events.emit('death', { cause });
+}
+
+function monsterAttack(game, m) {
+  const sp = m.def.specials;
+  m.attacks++;
+  if (sp) {
+    const low = m.hp / m.def.hp < sp.slam.belowHp;
+    const special = low && m.attacks % sp.slam.every === 0 ? 'slam' : m.attacks % sp.web.every === 0 ? 'web' : null;
+    if (special) {
+      m.telegraph = { kind: special, left: sp[special].telegraph, total: sp[special].telegraph, dodged: false };
+      game.events.emit('telegraph', { monster: m, name: sp[special].name });
+      return;
+    }
+  }
+  const hit = game.rng() < hitChance(monsterAttackRoll(m.def), playerStats(game.state).defence);
+  const damage = hit ? randInt(game.rng, 1, m.def.maxHit) : 0;
+  const venom = hit && !!sp && m.attacks % sp.venom.every === 0;
+  if (venom) game.poison = { ...sp.venom, left: sp.venom.ticks, timer: sp.venom.tickMs };
+  game.events.emit('monsterAttack', { monster: m, venom });
+  damagePlayer(game, damage, venom ? sp.venom.name : m.def.name);
+}
+
+export function dodge(game) {
+  const m = game.monsters.find((e) => e.telegraph && !e.telegraph.dodged);
+  if (!m || game.stunned > 0 || game.dead) return false;
+  m.telegraph.dodged = true;
+  game.events.emit('dodge', {});
+  return true;
+}
+
+export function updateCombat(game, dt) {
+  const { state } = game;
+  if (game.dead) return;
+  game.stunned = Math.max(0, (game.stunned || 0) - dt);
+  game.attackCooldown = Math.max(0, (game.attackCooldown || 0) - dt);
+
+  if (game.poison) {
+    const p = game.poison;
+    if ((p.timer -= dt) <= 0) {
+      p.timer += p.tickMs;
+      if (--p.left <= 0) game.poison = null;
+      damagePlayer(game, p.damage, p.name);
+      if (game.dead) return;
+    }
+  }
+
+  // The player strikes first: a monster that dies this frame cannot hit back.
+  const t = game.target;
+  if (t?.alive && !game.stunned && !game.attackCooldown && Math.abs(t.x - state.x) <= reachOf(state, t) + 2) {
+    game.attackCooldown = playerWeapon(state).speed;
+    playerAttack(game, t);
+  }
+
+  for (const m of game.monsters) {
+    if (game.dead) return;
+    if (!m.alive) {
+      if ((m.respawnIn -= dt) <= 0) { m.alive = true; resetMonster(m); game.events.emit('respawn', { monster: m }); }
+      continue;
+    }
+    if (m.def.aggroRange && !m.engaged && Math.abs(m.x - state.x) < m.def.aggroRange) {
+      m.engaged = true;
+      if (!game.target && !game.goal) engage(game, m);
+    }
+    if (!m.engaged) continue;
+    const gap = state.x - m.x;
+    if (Math.abs(gap) > 420) { resetMonster(m); if (game.target === m) game.target = null; continue; }
+    if (m.telegraph) {
+      if ((m.telegraph.left -= dt) <= 0) {
+        const { kind, dodged } = m.telegraph, sp = m.def.specials[kind];
+        m.telegraph = null;
+        game.events.emit('special', { monster: m, kind, dodged });
+        if (!dodged) {
+          if (sp.stun) game.stunned = sp.stun;
+          damagePlayer(game, sp.damage, sp.name);
+        }
+      }
+      continue;
+    }
+    const reach = m.def.boss ? 112 : 30 + 22 * m.def.look.scale;
+    if (Math.abs(gap) > reach) m.x += Math.sign(gap) * Math.min(Math.abs(gap) - reach, (m.def.boss ? 0.05 : 0.09) * dt);
+    else if ((m.cooldown -= dt) <= 0) { m.cooldown = m.def.speed; monsterAttack(game, m); }
+  }
+
+  if (!game.monsters.some((m) => m.engaged) && state.hp < maxHp(state)) {
+    game.regen = (game.regen || 0) + dt;
+    if (game.regen >= CONFIG.regenEveryMs) { game.regen = 0; state.hp = Math.min(maxHp(state), state.hp + (game.area.safe ? 8 : 2)); }
+  }
+}

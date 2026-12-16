@@ -1,0 +1,7 @@
+{
+  "appId": "com.bspktube.aethergrind",
+  "appName": "Aethergrind",
+  "webDir": "www",
+  "backgroundColor": "#1b1228",
+  "android": { "adjustMarginsForEdgeToEdge": "auto" }
+}

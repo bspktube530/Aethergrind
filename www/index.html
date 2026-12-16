@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1b1228">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
+  <title>Aethergrind</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="world" aria-label="Game world"></canvas>
+  <div id="top"><div id="status"><div id="info"></div><div id="hp"></div></div><div id="target"></div><div id="tracker"></div></div>
+  <div id="xp"></div>
+  <div id="toasts" aria-live="polite"></div>
+  <div id="context">
+    <button id="dodge" data-act="dodge" hidden>DODGE</button>
+    <button id="eat" data-act="eat">Eat</button>
+  </div>
+  <nav>
+    <button data-act="open" data-arg="bag">🎒<span>Bag</span></button>
+    <button data-act="open" data-arg="gear">🛡️<span>Gear</span></button>
+    <button data-act="open" data-arg="skills">📈<span>Skills</span></button>
+    <button data-act="open" data-arg="quests">📜<span>Quests</span></button>
+    <button data-act="open" data-arg="bestiary">🕷️<span>Bestiary</span></button>
+    <button data-act="open" data-arg="settings">⚙️<span>Menu</span></button>
+  </nav>
+  <section id="dialog" class="box" hidden></section>
+  <section id="sheet" class="box" hidden><header><b id="title"></b><button class="x" data-act="close" aria-label="Close">✕</button></header><div id="body"></div></section>
+  <div id="modal" hidden></div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
