@@ -12,3 +12,18 @@ const gradle = readFileSync(file, 'utf8');
 if (!/versionCode \d+/.test(gradle)) throw new Error('versionCode not found in build.gradle');
 writeFileSync(file, gradle.replace(/versionCode \d+/, `versionCode ${build}`).replace(/versionName "[^"]*"/, `versionName "${version}.${build}"`));
 console.log(`Android project prepared, version ${version}.${build}`);
+
+// Sign with the project's own debug key by explicit path. Relying on ~/.android is unreliable on
+// build servers, and a different key on each build makes Android refuse to install updates.
+writeFileSync(file, `${readFileSync(file, 'utf8')}
+android {
+    signingConfigs {
+        debug {
+            storeFile file('../../android-signing/debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+}
+`);
