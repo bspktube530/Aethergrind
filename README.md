@@ -3,10 +3,11 @@
 A side-view fantasy RPG of combat, skilling and loot. Three areas, three combat styles, eleven skills, and a Broodmother with three rare weapons.
 
 ## Install on Android
-1. Open the repository on GitHub and go to **Actions → Build Android APK**.
-2. Open the newest run with a green tick (or press **Run workflow** first).
-3. Under **Artifacts**, download `aethergrind-apk`. You need to be signed in to GitHub.
-4. Unzip it and open the `.apk` on your phone. Allow "install unknown apps" for your browser or file manager when asked.
+On your phone, signed in to GitHub in your browser, open:
+
+**https://github.com/bspktube530/Aethergrind/releases/latest/download/aethergrind.apk**
+
+Then open the downloaded file and allow "install unknown apps" if asked. Each push to `main` publishes a new build at the same link (give it about 3 minutes). Older builds are on the [Releases page](https://github.com/bspktube530/Aethergrind/releases).
 
 Newer builds install over older ones and keep your save. Uninstalling the app deletes the save.
 

@@ -7,7 +7,7 @@ on:
     paths-ignore: ['**.md', 'docs/**']
 
 permissions:
-  contents: read
+  contents: write   # needed to publish the APK under Releases
 
 jobs:
   apk:
@@ -41,11 +41,20 @@ jobs:
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
       - name: Name the APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk "aethergrind-build-${{ github.run_number }}.apk"
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk aethergrind.apk
+      - name: Publish the APK under Releases
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${{ github.run_number }}" aethergrind.apk \
+            --target "$GITHUB_SHA" --latest \
+            --title "Aethergrind build ${{ github.run_number }}" \
+            --notes "Tap aethergrind.apk below to download, then open it to install."
       - uses: actions/upload-artifact@v4
         with:
           name: aethergrind-apk
-          path: aethergrind-build-*.apk
+          path: aethergrind.apk
           if-no-files-found: error
       - name: Keep the resolved dependency lockfile
         uses: actions/upload-artifact@v4
