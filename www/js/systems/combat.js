@@ -9,7 +9,7 @@ import { rollDrops, randInt } from './loot.js';
 import { notify } from './quests.js';
 
 export const RANGE = { melee: 58, ranged: 240, magic: 220 };
-export const AMMO = { ranged: 'arrow', magic: 'spark_shard' };
+export const AMMO = { ranged: 'arrow' }; // magic is powered by the staff itself
 const FISTS = { style: 'melee', accuracy: 0, power: 0, speed: 2000 };
 
 export const playerWeapon = (state) => weapon(state) || FISTS;
@@ -45,7 +45,7 @@ export function engage(game, m) {
   if (!m.alive) return false;
   const ammo = AMMO[playerWeapon(game.state).style];
   if (ammo && !count(game.state, ammo)) {
-    game.events.emit('message', { text: ammo === 'arrow' ? 'You are out of arrows.' : 'You are out of spark shards.' });
+    game.events.emit('message', { text: 'You are out of arrows.' });
     return false;
   }
   game.target = m;
@@ -60,7 +60,7 @@ function playerAttack(game, m) {
   const { state, rng } = game;
   const stats = playerStats(state);
   if (AMMO[stats.style] && !remove(state, AMMO[stats.style], 1)) {
-    game.events.emit('message', { text: stats.style === 'ranged' ? 'Out of arrows!' : 'Out of spark shards!' });
+    game.events.emit('message', { text: 'Out of arrows!' });
     game.target = null;
     return;
   }

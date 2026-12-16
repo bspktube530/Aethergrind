@@ -5,7 +5,7 @@ export const SKILLS = {
   strength:    s('Strength', '#e08a3c', 'Fight with a sword. Improves melee damage.'),
   defence:     s('Defence', '#b9c4d6', 'Trains in any fight. Enemies miss you more.'),
   ranged:      s('Ranged', '#7ccf5f', 'Fight with a bow. Uses arrows.'),
-  magic:       s('Magic', '#5aa9ff', 'Cast with a staff. Uses spark shards.'),
+  magic:       s('Magic', '#5aa9ff', 'Cast with a staff. No runes needed.'),
   hitpoints:   s('Hitpoints', '#ff8fb0', 'Trains in any fight. Raises maximum health.'),
   woodcutting: s('Woodcutting', '#c58a4a', 'Tap a tree. Needs an axe.'),
   mining:      s('Mining', '#d9a066', 'Tap an ore rock. Needs a pickaxe.'),

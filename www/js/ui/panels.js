@@ -6,14 +6,14 @@ import { NPCS, SHOPS } from '../data/npcs.js';
 import { NODES, RECIPES } from '../data/nodes.js';
 import { QUESTS } from '../data/quests.js';
 import { AREAS } from '../data/areas.js';
-import { level, xpForLevel, maxHp, combatLevel } from '../systems/progression.js';
+import { level, xpForLevel, combatLevel } from '../systems/progression.js';
 import { playerStats, hitChance, monsterDefenceRoll, monsterAttackRoll } from '../systems/combat.js';
 import { defenceBonus } from '../systems/equipment.js';
 import { count } from '../systems/inventory.js';
 import { sellable } from '../systems/shop.js';
 import { status, progressOf, rewardText } from '../systems/quests.js';
 import { chanceText, rarityName } from '../systems/loot.js';
-import { iconURL } from '../render/icons.js';
+import { iconURL, skillIcon } from '../render/icons.js';
 import { drawSpider, drawNpc } from '../render/sprites.js';
 import { esc, btn, bar } from './dom.js';
 
@@ -30,49 +30,72 @@ export function itemStats(item) {
   return bits.join(' · ');
 }
 
+const DOLL = [['head', 'Head'], ['weapon', 'Weapon'], ['body', 'Chest'], ['shield', 'Off-hand'], ['legs', 'Legs'], ['feet', 'Boots']];
+
+// Equipment laid out like a body on the left, the bag on the right.
 export function bag(ui) {
-  const { state } = ui.game;
-  const cells = state.inventory.map((s, i) => s
-    ? `<button class="slot ${ITEMS[s.id].rare ? 'rare' : ''} ${ui.selected === i ? 'on' : ''}" data-act="select" data-arg="${i}">${icon(s.id)}<b>${s.qty > 1 ? s.qty : ''}</b></button>`
+  const { state } = ui.game, s = playerStats(state);
+  const doll = DOLL.map(([slot, label]) => {
+    const id = state.equipment[slot];
+    return id ? `<button class="slot worn ${slot} ${ITEMS[id].rare ? 'rare' : ''} ${ui.selected === slot ? 'on' : ''}" data-act="select" data-arg="${slot}" aria-label="${label}: ${esc(ITEMS[id].name)}">${icon(id)}</button>`
+      : `<div class="slot empty ${slot}"><span>${label}</span></div>`;
+  }).join('');
+  const cells = state.inventory.map((it, i) => it
+    ? `<button class="slot ${ITEMS[it.id].rare ? 'rare' : ''} ${ui.selected === i ? 'on' : ''}" data-act="select" data-arg="${i}">${icon(it.id)}<b>${it.qty > 1 ? it.qty : ''}</b></button>`
     : '<div class="slot"></div>').join('');
-  const sel = state.inventory[ui.selected];
-  let info = '<p class="dim">Tap an item to inspect it.</p>';
-  if (sel) {
-    const item = ITEMS[sel.id];
-    info = `<div class="card">${row(icon(sel.id, 'icon big'), `<b class="${item.rare ? 'raretext' : ''}">${esc(item.name)}</b>${item.rare ? ' <em>RARE</em>' : ''}<br><small>${esc(itemStats(item))}</small><br><small>${esc(item.desc || '')}</small>`)}
-      <div class="actions">${item.slot ? btn('Equip', 'equip', ui.selected) : ''}${item.heal ? btn('Eat', 'eat', sel.id) : ''}</div></div>`;
+
+  const worn = typeof ui.selected === 'string';
+  const id = worn ? state.equipment[ui.selected] : state.inventory[ui.selected]?.id;
+  let info = '';
+  if (id) {
+    const item = ITEMS[id];
+    const actions = worn ? btn('Remove', 'unequip', ui.selected, 'primary')
+      : `${item.slot ? btn('Equip', 'equip', ui.selected, 'primary') : ''}${item.heal ? btn('Eat', 'eat', id, 'primary') : ''}`;
+    info = `<div class="iteminfo">${icon(id, 'icon big')}<div class="grow"><b class="${item.rare ? 'raretext' : ''}">${esc(item.name)}</b>${item.rare ? ' <em>RARE</em>' : ''}<br><small>${esc(itemStats(item))}</small><br><small class="dim">${esc(item.desc || '')}</small></div>
+      <div class="stack">${actions}${btn('✕', 'select', '')}</div></div>`;
   }
   const chest = state.pending.length ? `<div class="card"><b>Reward chest</b> ${state.pending.map((p) => `${icon(p.id)} ${p.qty}`).join(' ')}<div class="actions">${btn('Collect', 'collect')}</div></div>` : '';
-  return `<p>Gold <b>${state.gold}</b> · ${state.inventory.filter(Boolean).length}/${state.inventory.length} slots</p>${info}${chest}<div class="grid">${cells}</div>`;
-}
-
-export function gear(ui) {
-  const { state } = ui.game, s = playerStats(state);
-  const slots = Object.entries(state.equipment).map(([slot, id]) => row(
-    id ? icon(id) : '<div class="icon empty"></div>',
-    `<small class="dim">${slot}</small><br><b>${id ? esc(ITEMS[id].name) : 'Empty'}</b>${id ? `<br><small>${esc(itemStats(ITEMS[id]))}</small>` : ''}`,
-    id ? btn('Remove', 'unequip', slot) : '')).join('');
-  const rares = ['broodfang_blade', 'eye_broodmother', 'widowstring_bow'].map((id) =>
-    `<div class="trophy ${state.collection[id] ? '' : 'locked'}">${icon(id, 'icon big')}<small>${esc(ITEMS[id].name)}<br>${state.collection[id] ? `found ×${state.collection[id]}` : 'not yet found'}</small></div>`).join('');
-  return `<div class="card">Style <b>${s.style}</b> · Max hit <b>${s.maxHit}</b> · Defence bonus <b>+${defenceBonus(state)}</b></div>${slots}<h3>Broodmother collection</h3><div class="trophies">${rares}</div>`;
+  const rares = ['broodfang_blade', 'eye_broodmother', 'widowstring_bow'].map((r) =>
+    `<div class="trophy ${state.collection[r] ? '' : 'locked'}">${icon(r, 'icon big')}<small>${esc(ITEMS[r].name)}<br>${state.collection[r] ? `found ×${state.collection[r]}` : 'not yet found'}</small></div>`).join('');
+  return `<div class="items"><div class="dollcol"><div class="doll">${doll}</div><small>Max hit <b>${s.maxHit}</b><br>Defence <b>+${defenceBonus(state)}</b></small></div>
+    <div class="bagcol"><small><span class="gold">${state.gold}g</span> · ${state.inventory.filter(Boolean).length}/${state.inventory.length} slots</small><div class="grid">${cells}</div></div></div>
+    ${chest}<h3>Broodmother collection</h3><div class="trophies">${rares}</div>${info}`;
 }
 
 function unlocks(state, skill) {
-  const nodes = Object.values(NODES).filter((n) => n.skill === skill && !n.cook).map((n) => [n.level, n.name]);
-  const recipes = skill === 'cooking' ? RECIPES.map((r) => [r.level, ITEMS[r.to].name]) : [];
-  const gearReq = Object.values(ITEMS).flatMap((i) => (i.req?.[skill] ? [[i.req[skill], i.name]] : []));
-  const all = [...nodes, ...recipes, ...gearReq].sort((a, b) => a[0] - b[0]);
-  return all.map(([l, n]) => `<span class="${level(state, skill) >= l ? '' : 'dim'}">${esc(n)} (${l})</span>`).join(', ');
+  const list = [
+    ...Object.values(NODES).filter((n) => n.skill === skill && !n.cook).map((n) => [n.level, n.name, iconURL(n.item)]),
+    ...(skill === 'cooking' ? RECIPES.map((r) => [r.level, ITEMS[r.to].name, iconURL(r.to)]) : []),
+    ...Object.values(ITEMS).filter((i) => i.req?.[skill]).map((i) => [i.req[skill], `Equip ${i.name}`, iconURL(i.id)]),
+  ];
+  // Weapons and armour with no requirement are unlocked from level 1.
+  const style = { attack: 'melee', ranged: 'ranged', magic: 'magic' }[skill];
+  for (const i of Object.values(ITEMS)) {
+    if (style && i.type === 'weapon' && i.style === style && !i.req?.[skill]) list.push([1, `Equip ${i.name}`, iconURL(i.id)]);
+    if (skill === 'defence' && i.type === 'armor' && !i.req?.defence) list.push([1, `Equip ${i.name}`, iconURL(i.id)]);
+  }
+  if (skill === 'strength') list.push([1, 'Every few levels adds 1 to your biggest melee hit', skillIcon(skill)]);
+  if (skill === 'hitpoints') list.push([1, 'Each level adds 3 maximum health', skillIcon(skill)]);
+  return list.sort((a, b) => a[0] - b[0]);
 }
+export const xpProgress = (state, id) => {
+  const l = level(state, id), from = xpForLevel(l), to = xpForLevel(l + 1);
+  return { level: l, xp: state.xp[id], next: to, ratio: to > from ? (state.xp[id] - from) / (to - from) : 1 };
+};
+
 export function skills(ui) {
   const { state } = ui.game;
-  const rows = Object.entries(SKILLS).map(([id, s]) => {
-    const l = level(state, id), xp = state.xp[id], from = xpForLevel(l), to = xpForLevel(l + 1);
-    const open = ui.openSkill === id;
-    return `<button class="skill" data-act="skill" data-arg="${id}"><span><b style="color:${s.color}">${s.name}</b><b>Lv ${l}</b></span>${bar((xp - from) / (to - from || 1), s.color)}
-      <small>${xp} xp · ${to - xp > 0 ? `${to - xp} to level ${l + 1}` : 'max'}</small>${open ? `<small class="block">${s.how}</small><small class="block">${unlocks(state, id)}</small>` : ''}</button>`;
+  if (ui.openSkill) {
+    const id = ui.openSkill, sk = SKILLS[id], mine = level(state, id);
+    const rows = unlocks(state, id).map(([l, name, img]) => `<div class="row ${mine >= l ? '' : 'dim'}"><b class="lvl">${l}</b><img class="icon" src="${img}" alt=""><div class="grow">${esc(name)}</div>${mine >= l ? '<span class="good">✓</span>' : '🔒'}</div>`).join('');
+    return `${btn('‹ All skills', 'skill', '')}<div class="row"><img class="icon" src="${skillIcon(id)}" alt=""><div class="grow"><b style="color:${sk.color}">${sk.name}</b> ${mine}/99<br><small>${sk.how}</small></div></div>${rows}`;
+  }
+  const cells = Object.entries(SKILLS).map(([id, sk]) => {
+    const p = xpProgress(state, id);
+    return `<button class="skillbox" data-act="skill" data-arg="${id}" data-hold="${id}" aria-label="${sk.name} level ${p.level}"><img src="${skillIcon(id)}" alt="" draggable="false"><b><span>${p.level}</span>/99</b>${bar(p.ratio, sk.color)}</button>`;
   }).join('');
-  return `<p>Combat level <b>${combatLevel(state)}</b> · Max HP <b>${maxHp(state)}</b>. Tap a skill for unlocks.</p>${rows}<p class="dim">Coming later: ${PLANNED_SKILLS.join(', ')}.</p>`;
+  const planned = PLANNED_SKILLS.map((n) => `<div class="skillbox soon"><b>🔒</b><small>${n}</small></div>`).join('');
+  return `<div class="skillgrid">${cells}${planned}</div><p class="dim">Combat level ${combatLevel(state)} · Tap a skill for unlocks, hold it for XP.</p>`;
 }
 
 export function questCard(ui, id, atGiver) {

@@ -11,7 +11,7 @@ export const QUESTS = {
       step('kill', 'young_spider', 1, 'Defeat a Young Forest Spider (Whispering Woods)'),
       step('event', 'gather', 1, 'Gather a resource'),
     ],
-    rewards: { gold: 60, xp: { hitpoints: 60, attack: 60 }, items: [['ash_bow', 1], ['arrow', 120], ['apprentice_staff', 1], ['spark_shard', 100], ['bread', 5]] },
+    rewards: { gold: 60, xp: { hitpoints: 60, attack: 60 }, items: [['ash_bow', 1], ['arrow', 120], ['apprentice_staff', 1], ['bread', 5]] },
   },
   clearing: {
     name: 'Clearing the Woods', giver: 'warden', intro: 'Forest Spiders have taken the far trail. Take it back.',
@@ -50,7 +50,7 @@ export const QUESTS = {
   silk_order: {
     name: 'Silk Order', giver: 'warden', repeatable: true, intro: 'The fletchers want silk for bowstrings.',
     steps: [step('collect', 'spider_silk', 10, 'Bring Spider Silk')],
-    rewards: { gold: 150, xp: { ranged: 150 }, items: [['arrow', 60], ['spark_shard', 40]] },
+    rewards: { gold: 150, xp: { ranged: 150 }, items: [['arrow', 60]] },
   },
 };
 for (const [id, q] of Object.entries(QUESTS)) q.id = id;

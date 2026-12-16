@@ -22,12 +22,13 @@ export function drawHero(c, equipment, pose) {
   const eq = (slot) => equipment[slot] && ITEMS[equipment[slot]].look;
   const body = eq('body') || { color: '#2f7f86', trim: '#e6c46a' };
   const legs = eq('legs') || { color: '#4d4258', trim: '#2f2836' };
+  const boots = eq('feet') || { color: '#4a2f22' };
   const step = moving ? Math.sin(t / 90) * 8 : 0;
   const bob = moving ? Math.abs(Math.cos(t / 90)) * -2 : Math.sin(t / 500) * 0.8;
 
   for (const s of [-1, 1]) {           // legs and boots
     limb(c, legs.color, 6.5, [[s * 3, -22], [s * 4 + s * step * 0.5, -12], [s * 4 + s * step, -3]]);
-    limb(c, '#4a2f22', 5, [[s * 4 + s * step, -3], [s * 4 + s * step + 5, -2]]);
+    limb(c, boots.color, eq('feet') ? 6.5 : 5, [[s * 4 + s * step, -3], [s * 4 + s * step + 5, -2]]);
   }
   c.translate(0, bob);
   // cape
@@ -37,28 +38,32 @@ export function drawHero(c, equipment, pose) {
   line(c, body.trim, 2, [[1, -41], [1, -25]]);
   head(c, '#f0bd94', '#8a4b25', eq('head'), null);
 
-  // weapon arm
+  const shield = eq('shield');
+  if (shield) {          // carried on the far arm so it never hides the weapon
+    shape(c, shield.color, [[-20, -40], [-6, -38], [-7, -26], [-13, -19], [-21, -27]]);
+    line(c, shield.trim, 2.5, [[-13, -36], [-13, -23]]); line(c, shield.trim, 2.5, [[-19, -33], [-8, -32]]);
+  }
+
+  // weapon arm: the equipped weapon is always drawn, held out from the body
   const kind = w?.style || 'melee';
   const a = pose.attack;
-  let hand = [13, -28], angle = kind === 'melee' ? 0.5 : 0.15, pull = 0;
-  if (pose.gather) { const s = Math.sin(t / 130); hand = [14, -30 + s * 6]; angle = 1.2 + s * 0.8; }
-  else if (a != null && kind === 'melee') { angle = -1.1 + Math.min(1, a * 1.6) * 3; hand = [10 + Math.sin(a * Math.PI) * 10, -36 + a * 10]; }
-  else if (a != null && kind === 'ranged') { hand = [17, -35]; angle = 0; pull = a < 0.5 ? a * 2 : 0; }
-  else if (a != null) { hand = [15, -38]; angle = Math.sin(a * Math.PI) * 0.7; }
+  let hand = [15, -27], angle = kind === 'melee' ? 0.75 : kind === 'magic' ? 0.25 : 0.1, pull = 0;
+  if (a != null && kind === 'melee') { angle = -1.1 + Math.min(1, a * 1.6) * 3; hand = [12 + Math.sin(a * Math.PI) * 10, -36 + a * 10]; }
+  else if (a != null && kind === 'ranged') { hand = [19, -35]; angle = 0; pull = a < 0.5 ? a * 2 : 0; }
+  else if (a != null) { hand = [17, -38]; angle = Math.sin(a * Math.PI) * 0.7; }
+
+  if (pose.gather) {     // tool in the main hand, weapon stays out in the other
+    if (w) { c.save(); c.translate(-14, -28); c.rotate(-0.8); drawWeapon(c, w.look, t); c.restore(); limb(c, body.color, 5, [[-4, -39], [-14, -28]]); }
+    const s = Math.sin(t / 130); hand = [15, -30 + s * 6]; angle = 1.2 + s * 0.8;
+  }
   limb(c, body.color, 5.5, [[3, -39], [hand[0] * 0.6, hand[1] - 4], hand]);
   c.save(); c.translate(hand[0], hand[1]);
   if (pose.gather) {
     limb(c, '#8a5a2b', 3, [[0, 4], [Math.sin(angle) * 20, -Math.cos(angle) * 20]]);
     oval(c, '#c9d2dd', Math.sin(angle) * 20, -Math.cos(angle) * 20, 5, 4);
-  } else if (w) { c.rotate(angle); c.scale(0.82, 0.82); drawWeapon(c, w.look, t, pull); }
+  } else if (w) { c.rotate(angle); c.scale(1.08, 1.08); drawWeapon(c, w.look, t, pull); }
   c.restore();
   oval(c, '#f0bd94', hand[0], hand[1], 3, 3);
-
-  const shield = eq('shield');
-  if (shield) {
-    shape(c, shield.color, [[-4, -39], [10, -37], [9, -26], [2, -19], [-5, -27]]);
-    line(c, shield.trim, 2.5, [[2, -35], [2, -23]]); line(c, shield.trim, 2.5, [[-3, -32], [8, -31]]);
-  }
 }
 
 export function drawNpc(c, look, t, seed) {

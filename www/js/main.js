@@ -27,9 +27,9 @@ async function start() {
   addEventListener('pointerdown', audio.unlock);
   addEventListener('keydown', (ev) => {
     if (ev.target.tagName === 'TEXTAREA') return;
-    const panel = { i: 'bag', e: 'gear', k: 'skills', q: 'quests', b: 'bestiary', m: 'map' }[ev.key];
+    const panel = { i: 'bag', e: 'bag', k: 'skills', q: 'quests', b: 'bestiary', m: 'map' }[ev.key];
     if (panel) ui.act('open', panel);
-    else if (ev.key === 'Escape') ui.close();
+    else if (ev.key === 'Escape') ui.back();
     else if (ev.key === ' ') { ev.preventDefault(); game.dodge(); }
     else if (ev.key === 'f') game.eat();
     else if (ev.key === 't') game.portal();
@@ -48,12 +48,7 @@ async function start() {
 
   // Android back button (present only inside the APK): close what is open, otherwise save and exit.
   const app = window.Capacitor?.Plugins?.App;
-  app?.addListener('backButton', () => {
-    const open = ['modal', 'sheet', 'dialog'].map((id) => document.getElementById(id)).find((el) => !el.hidden);
-    if (!open) { persist(); app.exitApp(); }
-    else if (open.id === 'modal') open.hidden = true;
-    else ui.close();
-  });
+  app?.addListener('backButton', () => { if (!ui.back()) { persist(); app.exitApp(); } });
 
   let last = performance.now();
   function frame(now) {

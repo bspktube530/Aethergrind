@@ -13,7 +13,6 @@ export function fight({ level = 1, gear = {}, food = null, foodQty = 0, dodge = 
   state.inventory.fill(null);
   if (food) state.inventory[0] = { id: food, qty: foodQty };
   state.inventory[1] = { id: 'arrow', qty: 500 };
-  state.inventory[2] = { id: 'spark_shard', qty: 500 };
   const game = new Game(state, rng);
   game.enter('nest', 2760);
   const boss = game.monsters.find((m) => m.def.boss);

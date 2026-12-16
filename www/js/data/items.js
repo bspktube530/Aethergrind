@@ -15,7 +15,7 @@ export const ITEMS = {
   iron_sword:  weapon('melee', 'Greyhaven Sword', 180, 14, 13, 2200, 5, { kind: 'sword', blade: '#d5dde6', hilt: '#8a5a2b' }, { desc: 'Honest town steel.' }),
   ash_bow:     weapon('ranged', 'Ashwood Shortbow', 40, 8, 6, 2100, 1, { kind: 'bow', limb: '#b07a3e', string: '#eeeeee' }, { desc: 'A light training bow.' }),
   hunter_bow:  weapon('ranged', "Hunter's Longbow", 190, 16, 13, 2400, 5, { kind: 'bow', limb: '#6f4a2a', string: '#f4f0d8' }, { desc: 'Draws deep and hits hard.' }),
-  apprentice_staff: weapon('magic', 'Apprentice Staff', 45, 8, 7, 2500, 1, { kind: 'staff', shaft: '#8b5e3c', gem: '#5ad1ff' }, { desc: 'Hums faintly. Burns spark shards.' }),
+  apprentice_staff: weapon('magic', 'Apprentice Staff', 45, 8, 7, 2500, 1, { kind: 'staff', shaft: '#8b5e3c', gem: '#5ad1ff' }, { desc: 'Hums with its own power.' }),
   ember_staff: weapon('magic', 'Ember Staff', 210, 16, 15, 2500, 5, { kind: 'staff', shaft: '#5b3a35', gem: '#ff9a3c' }, { desc: 'Warm to the touch.' }),
 
   broodfang_blade: weapon('melee', 'Broodfang Blade', 1500, 26, 22, 2100, 5, { kind: 'fang', blade: '#f3ead0', hilt: '#2a1f33', accent: '#9dff6a' }, { rare: true, sell: 600, desc: "Carved from the Broodmother's own fang. Venom still beads along its curve." }),
@@ -26,6 +26,8 @@ export const ITEMS = {
   leather_vest: armor('body', 'Leather Vest', 60, 8, 1, '#9b6b3f', '#6d4627'),
   leather_legs: armor('legs', 'Leather Trousers', 45, 6, 1, '#7d5634', '#54381f'),
   plank_shield: armor('shield', 'Plank Shield', 35, 5, 1, '#a9743f', '#5f3f22'),
+  leather_boots: armor('feet', 'Leather Boots', 25, 3, 1, '#8a5a34', '#5a3a20'),
+  iron_boots:   armor('feet', 'Iron Boots', 120, 7, 5, '#aab4c2', '#c9a24b'),
   iron_helm:    armor('head', 'Iron Helm', 140, 9, 5, '#aab4c2', '#c9a24b'),
   iron_body:    armor('body', 'Iron Cuirass', 300, 18, 5, '#aab4c2', '#c9a24b'),
   iron_legs:    armor('legs', 'Iron Greaves', 220, 13, 5, '#8d97a6', '#c9a24b'),
@@ -38,7 +40,7 @@ export const ITEMS = {
   fishing_rod: thing('tool', 'Fishing Rod', 15, { kind: 'rod' }, { tool: 'rod', power: 0 }),
 
   arrow:       thing('ammo', 'Ash Arrows', 2, { kind: 'arrow' }, { sell: 0 }),
-  spark_shard: thing('ammo', 'Spark Shard', 3, { kind: 'shard', color: '#7fdcff' }, { sell: 1 }),
+  spark_shard: thing('ammo', 'Spark Shard', 3, { kind: 'shard', color: '#7fdcff' }, { sell: 1, desc: 'Magic no longer needs these. A merchant will take them.' }),
 
   bread:            thing('food', 'Hearth Bread', 8, { kind: 'bread' }, { heal: 8, sell: 2 }),
   cooked_silverfin: thing('food', 'Cooked Silverfin', 16, { kind: 'fish', color: '#d98b45' }, { heal: 12, sell: 9 }),

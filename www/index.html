@@ -23,15 +23,15 @@
     <button id="eat" data-act="eat">Eat</button>
   </div>
   <nav>
-    <button data-act="open" data-arg="bag">🎒<span>Bag</span></button>
-    <button data-act="open" data-arg="gear">🛡️<span>Gear</span></button>
+    <button data-act="open" data-arg="bag">🎒<span>Items</span></button>
     <button data-act="open" data-arg="skills">📈<span>Skills</span></button>
     <button data-act="open" data-arg="quests">📜<span>Quests</span></button>
     <button data-act="open" data-arg="bestiary">🕷️<span>Bestiary</span></button>
     <button data-act="open" data-arg="settings">⚙️<span>Menu</span></button>
   </nav>
   <section id="dialog" class="box" hidden></section>
-  <section id="sheet" class="box" hidden><header><b id="title"></b><button class="x" data-act="close" aria-label="Close">✕</button></header><div id="body"></div></section>
+  <section id="sheet" class="box" hidden><header><b id="title"></b><button class="x" data-act="back" aria-label="Close">✕</button></header><div id="body"></div></section>
+  <div id="tip" hidden></div>
   <div id="modal" hidden></div>
   <script type="module" src="js/main.js"></script>
 </body>

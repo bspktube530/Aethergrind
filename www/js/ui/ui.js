@@ -10,12 +10,12 @@ import { accept, claim, status, progressOf, rewardText } from '../systems/quests
 import { AMMO, playerWeapon } from '../systems/combat.js';
 import { save, exportSave, importSave } from '../core/save.js';
 import { newState } from '../core/state.js';
-import { iconURL } from '../render/icons.js';
+import { iconURL, skillIcon } from '../render/icons.js';
 import * as audio from '../audio.js';
 import * as panels from './panels.js';
 import { $, esc, btn, bar } from './dom.js';
 
-const TITLES = { bag: 'Bag', gear: 'Equipment', skills: 'Skills', quests: 'Quests', bestiary: 'Bestiary', map: 'World Map', settings: 'Settings' };
+const TITLES = { bag: 'Items', skills: 'Skills', quests: 'Quests', bestiary: 'Bestiary', map: 'World Map', settings: 'Settings' };
 const CONFIRM_ABOVE = 100;
 
 export class UI {
@@ -36,6 +36,37 @@ export class UI {
       this.dirty = true;
     });
     this.listen();
+    this.bindHold();
+    this.tab = 'bag';
+    this.open('bag');
+  }
+
+  // Press and hold a skill to see exact XP; a normal tap still opens its unlocks.
+  bindHold() {
+    const tip = $('#tip');
+    let timer = null, held = false;
+    const end = () => { clearTimeout(timer); tip.hidden = true; };
+    document.addEventListener('pointerdown', (ev) => {
+      held = false;
+      const el = ev.target.closest('[data-hold]');
+      if (!el) return;
+      const id = el.dataset.hold, box = el.getBoundingClientRect();
+      timer = setTimeout(() => {
+        held = true;
+        const p = panels.xpProgress(this.game.state, id), n = (v) => Math.floor(v).toLocaleString('en-US');
+        tip.innerHTML = `<b style="color:${SKILLS[id].color}">${SKILLS[id].name}</b><br>${n(p.xp)} / ${n(p.next)} XP<br><small>${n(Math.max(0, p.next - p.xp))} to level ${p.level + 1}</small>`;
+        tip.hidden = false;
+        tip.style.left = `${Math.max(6, Math.min(innerWidth - tip.offsetWidth - 6, box.left + box.width / 2 - tip.offsetWidth / 2))}px`;
+        tip.style.top = `${Math.max(6, box.top - tip.offsetHeight - 8)}px`;
+      }, 400);
+    });
+    document.addEventListener('pointerup', end);
+    document.addEventListener('pointercancel', end);
+    document.addEventListener('contextmenu', (ev) => { if (ev.target.closest('[data-hold]')) ev.preventDefault(); });
+    document.addEventListener('click', (ev) => { // swallow the click that follows a hold
+      if (held && ev.target.closest('[data-hold]')) { ev.stopPropagation(); ev.preventDefault(); }
+      held = false;
+    }, true);
   }
 
   listen() {
@@ -72,14 +103,19 @@ export class UI {
     while (box.children.length > 4) box.firstChild.remove();
     setTimeout(() => el.remove(), 3200);
   }
+  // OSRS-style drops: skill icon plus amount, floating up the right side.
   xpDrop(skill, amount) {
-    const box = $('#xp');
-    let el = box.querySelector(`[data-skill="${skill}"]`);
-    if (!el) { el = document.createElement('div'); el.dataset.skill = skill; el.style.color = SKILLS[skill].color; box.append(el); }
-    el.dataset.total = Number(el.dataset.total || 0) + amount;
-    el.textContent = `+${el.dataset.total} ${SKILLS[skill].name}`;
-    clearTimeout(el.timer);
-    el.timer = setTimeout(() => el.remove(), 1600);
+    this.xpQueue ||= new Map();
+    this.xpQueue.set(skill, (this.xpQueue.get(skill) || 0) + amount);
+    this.xpTimer ||= setTimeout(() => {
+      const el = document.createElement('div');
+      el.className = 'xpdrop';
+      el.innerHTML = [...this.xpQueue].map(([id, n]) => `<div style="color:${SKILLS[id].color}"><img src="${skillIcon(id)}" alt="${SKILLS[id].name}">+${n}</div>`).join('');
+      $('#xp').append(el);
+      while ($('#xp').children.length > 4) $('#xp').firstChild.remove();
+      setTimeout(() => el.remove(), 1600);
+      this.xpQueue.clear(); this.xpTimer = null;
+    }, 80);
   }
   rare(id) {
     audio.play('rare');
@@ -89,28 +125,49 @@ export class UI {
   confirm(text, onYes) { this.modal(`<p>${esc(text)}</p><div class="actions">${btn('Cancel', 'dismiss')}${btn('Confirm', 'yes', '', 'primary')}</div>`, onYes); }
 
   open(panel) {
-    this.panel = panel; this.inspect = null; this.selected = null; this.zone = null;
+    this.panel = panel; this.inspect = null; this.selected = null; this.zone = null; this.openSkill = null;
+    if (panel !== 'map' && panel !== 'shop') this.tab = panel;
+    this.collapsed = false;
     $('#dialog').hidden = true;
-    if (panel === 'bag') this.game.events.emit('action', { type: 'openBag' });
     this.render(true);
   }
-  close() { this.panel = null; $('#sheet').hidden = true; $('#dialog').hidden = true; }
+  // Leaving the map, a shop or a conversation returns to whichever tab was open before.
+  close() {
+    $('#dialog').hidden = true;
+    if (this.panel === 'map' || this.panel === 'shop') { this.panel = this.collapsed ? null : this.tab; this.render(true); }
+  }
+  toggle(panel) {
+    if (panel === 'bag') this.game.events.emit('action', { type: 'openBag' });
+    if (this.panel !== panel) return this.open(panel);
+    if (panel === 'map') return this.close();
+    this.collapsed = true; this.panel = null; this.render();
+  }
+  // Android back button. False means there was nothing to close.
+  back() {
+    if (!$('#modal').hidden) { $('#modal').hidden = true; return true; }
+    if (!$('#dialog').hidden || this.panel === 'map' || this.panel === 'shop') { this.close(); return true; }
+    if (this.inspect || this.openSkill || this.selected != null) { this.inspect = this.openSkill = this.selected = null; this.render(true); return true; }
+    return false;
+  }
 
   render(top = false) {
     this.stale = false;
+    document.body.classList.toggle('collapsed', !!this.collapsed);
+    for (const b of document.querySelectorAll('nav button')) b.classList.toggle('on', b.dataset.arg === this.panel);
+    $('#sheet').hidden = !this.panel;
     if (!this.panel) return;
     const body = $('#body'), scroll = body.scrollTop;
     $('#title').textContent = this.panel === 'shop' ? NPCS[this.shopNpc].title : TITLES[this.panel];
     body.innerHTML = panels[this.panel](this);
     panels.paintPortraits(body);
     body.scrollTop = top ? 0 : scroll;
+    $('#sheet').dataset.panel = this.panel;
     $('#sheet').classList.toggle('wide', this.panel === 'map');
-    $('#sheet').hidden = false;
   }
 
   talk(npcId, extra = '') {
     const npc = NPCS[npcId], { state } = this.game;
-    this.panel = null; $('#sheet').hidden = true;
+    this.close();
     const offered = Object.values(QUESTS).filter((q) => q.giver === npcId && ['ready', 'available', 'active'].includes(status(state, q.id)));
     offered.sort((a, b) => ['ready', 'active', 'available'].indexOf(status(state, a.id)) - ['ready', 'active', 'available'].indexOf(status(state, b.id)));
     let body = `<p>${esc(extra || npc.lines[0])}</p>${offered.map((q) => panels.questCard(this, q.id, true)).join('')}`;
@@ -125,23 +182,24 @@ export class UI {
     const g = this.game, [id, qty] = (arg || '').split(':');
     const after = () => { this.dirty = true; if (this.panel) this.render(); };
     switch (act) {
-      case 'open': return this.panel === arg ? this.close() : this.open(arg);
+      case 'open': return this.toggle(arg);
       case 'close': return this.close();
       case 'closeDialog': $('#dialog').hidden = true; return;
+      case 'back': return this.close();
       case 'dismiss': $('#modal').hidden = true; return;
       case 'yes': $('#modal').hidden = true; this.onYes?.(); return after();
-      case 'select': this.selected = Number(arg); return this.render();
+      case 'select': this.selected = arg === '' ? null : /^\d+$/.test(arg) ? Number(arg) : arg; return this.render();
       case 'equip': if (equip(g, Number(arg))) this.selected = null; return after();
-      case 'unequip': unequip(g, arg); return after();
+      case 'unequip': if (unequip(g, arg)) this.selected = null; return after();
       case 'eat': g.eat(arg || undefined); return after();
       case 'dodge': g.dodge(); return;
       case 'portal': this.close(); g.portal(); return;
       case 'teleport': if (g.teleport(arg)) this.close(); return;
       case 'collect': claimPending(g); return after();
       case 'zone': this.zone = this.zone === arg ? null : arg; this.popZone = true; return this.render();
-      case 'skill': this.openSkill = this.openSkill === arg ? null : arg; return this.render();
+      case 'skill': this.openSkill = arg || null; return this.render(true);
       case 'inspect': this.inspect = arg || null; return this.render(true);
-      case 'shop': this.shopNpc = arg; this.shopId = NPCS[arg].shop; this.shopTab = 'buy'; this.panel = 'shop'; $('#dialog').hidden = true; return this.render(true);
+      case 'shop': this.shopNpc = arg; this.shopId = NPCS[arg].shop; this.shopTab = 'buy'; this.panel = 'shop'; this.collapsed = false; $('#dialog').hidden = true; return this.render(true);
       case 'tab': this.shopTab = arg; return this.render(true);
       case 'buy': {
         const item = ITEMS[id], cost = item.value * Number(qty);
@@ -197,7 +255,7 @@ export class UI {
     this.key = key; this.dirty = false;
     const max = maxHp(state);
     $('#hp').innerHTML = `${bar(state.hp / max, '#e5484d')}<span>HP ${state.hp}/${max}</span>`;
-    $('#info').innerHTML = `<b>${g.area.name}</b><span>Lv ${combatLevel(state)} · <span class="gold">${state.gold}g</span>${ammo ? ` · ${count(state, ammo)} ${ammo === 'arrow' ? 'arrows' : 'shards'}` : ''}</span>`;
+    $('#info').innerHTML = `<b>${g.area.name}</b><span>Lv ${combatLevel(state)} · <span class="gold">${state.gold}g</span>${ammo ? ` · ${count(state, ammo)} arrows` : ''}</span>`;
     $('#target').innerHTML = boss ? `<div class="boss"><b>☠ ${boss.def.name}</b>${bar(boss.hp / boss.def.hp, '#b14bff')}<small>${boss.hp} / ${boss.def.hp}</small></div>`
       : t?.alive ? `<div><b>${t.def.name}</b>${bar(t.hp / t.def.hp, '#e5484d')}</div>` : '';
     $('#eat').textContent = `Eat (${food})`;
@@ -205,9 +263,17 @@ export class UI {
     $('#portal').hidden = !!g.area.safe;
     if (redraw) {
       $('#tracker').textContent = this.tracker();
-      // Re-render an open panel only when its contents can have changed, so scrolling and typing are not disturbed.
-      const sig = JSON.stringify([state.inventory, state.equipment, state.gold, state.quests, state.pending]);
-      if (this.stale && this.panel && this.panel !== 'settings' && sig !== this.sig) this.render();
+      // The skills grid is patched in place so a tap or hold is never lost mid-fight.
+      if (this.panel === 'skills' && !this.openSkill) {
+        for (const el of document.querySelectorAll('.skillbox[data-hold]')) {
+          const p = panels.xpProgress(state, el.dataset.hold);
+          el.querySelector('b span').textContent = p.level;
+          el.querySelector('.bar i').style.width = `${Math.min(1, p.ratio) * 100}%`;
+        }
+      }
+      // Other panels re-render only when their contents can have changed.
+      const sig = JSON.stringify([state.inventory, state.equipment, state.gold, state.quests, state.pending, state.kills, state.waypoints]);
+      if (this.stale && this.panel && !['settings', 'skills'].includes(this.panel) && sig !== this.sig) this.render();
       this.sig = sig;
     }
   }

@@ -10,16 +10,17 @@ export class Renderer {
     this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.game = game;
     this.t = 0; this.camX = 0; this.floats = []; this.shots = []; this.playerAnim = { attack: 0, hit: 0 };
     this.resize();
-    addEventListener('resize', () => this.resize());
+    new ResizeObserver(() => this.resize()).observe(canvas); // also fires when the bottom panel opens or closes
     this.listen();
   }
   resize() {
     const ratio = Math.min(devicePixelRatio || 1, 2);
-    this.w = innerWidth; this.h = innerHeight; this.ratio = ratio;
-    this.canvas.width = this.w * ratio; this.canvas.height = this.h * ratio;
-    const portrait = this.h > this.w;
-    this.scale = portrait ? Math.max(0.85, Math.min(1.3, this.w / 420)) : Math.max(0.8, Math.min(2, this.h / 390));
-    this.groundY = portrait ? this.h * 0.6 : this.h * 0.73;
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    if (!w || !h) return;
+    this.w = w; this.h = h; this.ratio = ratio;
+    this.canvas.width = w * ratio; this.canvas.height = h * ratio;
+    this.scale = Math.max(0.68, Math.min(1.6, w / 420, h / 250));
+    this.groundY = h - Math.max(36, Math.min(h * 0.2, 150)); // room for the floor under the character
   }
   float(x, y, text, color, big) { this.floats.push({ x, y, text, color, big, age: 0 }); if (this.floats.length > 40) this.floats.shift(); }
 

@@ -223,8 +223,8 @@ test('tool and level requirements are enforced', () => {
   assert.equal(startGather(game, game.nodes[0]), false);
 });
 
-test('ranged and magic use ammunition', () => {
-  for (const [weapon, ammo] of [['ash_bow', 'arrow'], ['apprentice_staff', 'spark_shard']]) {
+test('bows use arrows', () => {
+  for (const [weapon, ammo] of [['ash_bow', 'arrow']]) {
     const game = newGame(5);
     inv.add(game.state, weapon); inv.add(game.state, ammo, 50);
     equip(game, slotOf(game, weapon));
@@ -234,6 +234,19 @@ test('ranged and magic use ammunition', () => {
     assert.ok(inv.count(game.state, ammo) < 50);
     assert.equal(game.monsters.filter((m) => m.type === 'young_spider').some((m) => game.state.kills.young_spider), true);
   }
+});
+
+test('magic needs no runes, and boots can be worn', () => {
+  const game = newGame(5);
+  inv.add(game.state, 'apprentice_staff'); inv.add(game.state, 'leather_boots');
+  equip(game, slotOf(game, 'apprentice_staff'));
+  assert.ok(equip(game, slotOf(game, 'leather_boots')));
+  assert.equal(game.state.equipment.feet, 'leather_boots');
+  game.enter('woods', 600);
+  game.command({ type: 'monster', ref: game.monsters[0] });
+  run(game, 40000);
+  assert.ok(game.state.kills.young_spider >= 1);
+  assert.equal(inv.count(game.state, 'spark_shard'), 0);
 });
 
 test('areas connect and are remembered', () => {
