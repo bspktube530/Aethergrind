@@ -244,6 +244,34 @@ test('areas connect and are remembered', () => {
   assert.deepEqual(game.state.unlocked, ['greyhaven', 'woods', 'nest']);
 });
 
+test('waypoints unlock by walking near, then town can teleport to them', () => {
+  const game = newGame();
+  assert.equal(game.teleport('woods'), false);
+  game.enter('woods', 110);
+  let unlocked = 0; game.events.on('waypoint', () => unlocked++);
+  game.command({ type: 'move', x: 1500 }); run(game, 12000);
+  assert.ok(game.state.waypoints.includes('woods'));
+  assert.equal(unlocked, 1);
+  assert.equal(game.teleport('greyhaven'), false); // not from the field
+  assert.ok(game.portal()); run(game, 2000);
+  assert.equal(game.area.id, 'greyhaven');
+  assert.equal(game.portal(), false); // no portal in town
+  assert.equal(game.teleport('nest_lair'), false); // still locked
+  assert.ok(game.teleport('woods'));
+  assert.equal(game.area.id, 'woods');
+  assert.equal(game.state.x, 1540);
+});
+
+test('walking cancels a portal, and older saves gain the town waypoint', () => {
+  const game = newGame();
+  game.enter('woods', 500);
+  game.portal(); run(game, 500);
+  game.command({ type: 'move', x: 700 }); run(game, 3000);
+  assert.equal(game.area.id, 'woods');
+  assert.deepEqual(migrate({ xp: {}, gold: 5 }).waypoints, ['greyhaven']);
+  assert.deepEqual(migrate({ waypoints: ['woods', 'bogus'] }).waypoints, ['greyhaven', 'woods']);
+});
+
 test('saves round-trip, and old or damaged saves are repaired', () => {
   const s = newState();
   s.gold = 999; s.xp.magic = 5000;

@@ -114,6 +114,16 @@ export function drawExit(c, x, label, t) {
   c.fillStyle = '#fff4cf'; c.fillText(label, cx, -59);
 }
 
+export function drawWaypoint(c, lit, t) {
+  oval(c, lit ? '#3b5f86' : '#4a4854', 0, 2, 34, 8);
+  if (lit) { glow(c, '#6fe8ff', 0, -38, 52 + Math.sin(t / 300) * 6); oval(c, '#0000', 0, 2, 25, 5, '#8ff0ff'); }
+  shape(c, '#8d8a99', [[-15, 0], [-12, -52], [0, -70], [12, -52], [15, 0]]);
+  const rune = lit ? '#8ff0ff' : '#4a4854';
+  shape(c, rune, [[0, -50], [7, -39], [0, -28], [-7, -39]], null);
+  line(c, rune, 2, [[0, -58], [0, -16]]); line(c, rune, 2, [[-6, -20], [6, -20]]);
+  if (lit) for (let i = 0; i < 4; i++) { const p = (t / 1600 + i / 4) % 1; c.globalAlpha = 1 - p; oval(c, '#bdf6ff', Math.sin(i * 2.4 + t / 700) * 20, -8 - p * 74, 2, 2, null); c.globalAlpha = 1; }
+}
+
 export function drawNode(c, node, t, active) {
   const look = node.def.look, empty = node.depleted > 0;
   const shake = active ? Math.sin(t / 40) * 1.5 : 0;

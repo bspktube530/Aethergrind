@@ -2,7 +2,7 @@ import { NPCS } from '../data/npcs.js';
 import { AREAS } from '../data/areas.js';
 import { ITEMS } from '../data/items.js';
 import { drawHero, drawNpc, drawSpider } from './sprites.js';
-import { drawBackdrop, drawGround, drawProps, drawNode, drawExit } from './scenery.js';
+import { drawBackdrop, drawGround, drawProps, drawNode, drawExit, drawWaypoint } from './scenery.js';
 import { shape, oval, line, glow } from './draw.js';
 
 export class Renderer {
@@ -25,7 +25,9 @@ export class Renderer {
 
   listen() {
     const g = this.game, e = g.events;
-    e.on('area', () => { this.floats = []; this.shots = []; this.snap = true; });
+    e.on('area', () => { this.floats = []; this.shots = []; this.snap = true; this.unlockFx = null; });
+    e.on('waypoint', ({ waypoint }) => { this.unlockFx = { ...waypoint, age: 0 }; });
+    e.on('arrive', () => { this.arriveFx = 700; });
     e.on('playerAttack', ({ monster, style, damage }) => {
       const delay = style === 'melee' ? 150 : 260;
       this.playerAnim.attack = 360;
@@ -62,7 +64,8 @@ export class Renderer {
     this.floats = this.floats.filter((f) => f.age < 1100);
     for (const s of this.shots) s.age += dt;
     this.shots = this.shots.filter((s) => s.age < s.life);
-    for (const k of ['levelFx', 'rareFx', 'quake']) this[k] = Math.max(0, (this[k] || 0) - dt);
+    if (this.unlockFx && (this.unlockFx.age += dt) > 2600) this.unlockFx = null;
+    for (const k of ['levelFx', 'rareFx', 'quake', 'arriveFx']) this[k] = Math.max(0, (this[k] || 0) - dt);
     const viewW = this.w / this.scale, area = this.game.area;
     const want = area.width <= viewW ? (area.width - viewW) / 2 : Math.max(0, Math.min(area.width - viewW, this.game.state.x - viewW / 2));
     this.camX = this.snap || this.camX == null ? want : this.camX + (want - this.camX) * Math.min(1, dt / 120);
@@ -85,6 +88,17 @@ export class Renderer {
       c.lineWidth = 3; c.strokeStyle = '#1c1420cc'; c.strokeText(text, 0, y); c.fillStyle = color; c.fillText(text, 0, y);
     };
     for (const exit of area.exits) at(exit.x, () => drawExit(c, 0, exit.x < 100 ? `← ${exit.label}` : `${exit.label} →`, t));
+    for (const w of area.waypoints) at(w.x, () => {
+      const lit = state.waypoints.includes(w.id), fx = this.unlockFx?.id === w.id ? this.unlockFx : null;
+      drawWaypoint(c, lit, t);
+      if (fx) {            // beam of light and expanding rings as the stone wakes
+        const p = fx.age / 2600;
+        c.globalAlpha = Math.max(0, 1 - p); c.fillStyle = '#8ff0ff55'; c.fillRect(-18 * (1 - p), top, 36 * (1 - p), -top);
+        for (let k = 0; k < 3; k++) { const r = (p * 3 + k / 3) % 1; c.globalAlpha = (1 - r) * (1 - p); oval(c, '#0000', 0, 0, 20 + r * 110, 5 + r * 24, '#bdf6ff'); }
+        c.globalAlpha = 1;
+      }
+      label(w.name, -92, lit ? '#8ff0ff' : '#b8b4c4', 10);
+    });
     for (const node of g.nodes) at(node.x, () => {
       const busy = g.gather?.node === node;
       drawNode(c, node, t, busy);
@@ -127,6 +141,12 @@ export class Renderer {
       if (g.dead) { c.rotate(-Math.PI / 2); c.translate(0, -8); }
       if (this.playerAnim.hit) c.translate(-4, 0);
       if (this.game.monsters.some((m) => m.telegraph?.dodged)) c.translate(-14, -18);
+      if (g.casting) {       // swirling town portal
+        const p = 1 - g.casting.left / g.casting.total;
+        glow(c, '#b06cff', 0, -34, 40 + p * 30);
+        for (let k = 0; k < 3; k++) oval(c, '#0000', 0, -34, (14 + k * 9) * p + 4, (26 + k * 12) * p + 6, k % 2 ? '#8ff0ff' : '#d9a8ff', Math.sin(t / 180 + k) * 0.25);
+      }
+      if (this.arriveFx) { c.globalAlpha = this.arriveFx / 700; glow(c, '#bdf6ff', 0, -34, 90 - this.arriveFx / 14); c.globalAlpha = 1; }
       drawHero(c, state.equipment, { t, moving: g.moving, attack: this.playerAnim.attack ? 1 - this.playerAnim.attack / 360 : null, gather: !!g.gather });
     });
     at(state.x, () => {
@@ -142,6 +162,27 @@ export class Renderer {
       else { for (let a = 0; a < 6; a++) line(c, '#f4f0ff', 1.5, [[0, y], [Math.cos(a) * 16, y + Math.sin(a) * 16]]); }
     });
     for (const f of this.floats) if (f.age >= 0) at(f.x, () => { c.globalAlpha = Math.min(1, (1100 - f.age) / 300); label(f.text, f.y - f.age / 28, f.color, f.big ? 15 : 11); c.globalAlpha = 1; });
+    this.drawUnlock();
+  }
+
+  // Big "Waypoint unlocked" banner that floats up the screen. Drawn in screen pixels.
+  drawUnlock() {
+    const fx = this.unlockFx;
+    if (!fx) return;
+    const c = this.ctx, p = fx.age / 2600, size = Math.min(30, this.w / 14);
+    const y = this.h * (0.66 - 0.44 * (1 - (1 - p) ** 2));
+    const pop = fx.age < 260 ? 0.5 + (fx.age / 260) * 0.65 : Math.max(1, 1.15 - (fx.age - 260) / 900);
+    c.save();
+    c.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
+    c.translate(this.w / 2, y); c.scale(pop, pop);
+    c.globalAlpha = Math.min(1, (2600 - fx.age) / 600);
+    c.textAlign = 'center'; c.lineJoin = 'round'; c.strokeStyle = '#10202eee';
+    c.shadowColor = '#6fe8ff'; c.shadowBlur = 18;
+    c.font = `900 ${size}px Georgia, serif`; c.lineWidth = 6;
+    c.strokeText('WAYPOINT UNLOCKED', 0, 0); c.fillStyle = '#bdf6ff'; c.fillText('WAYPOINT UNLOCKED', 0, 0);
+    c.font = `bold ${size * 0.55}px Georgia, serif`; c.lineWidth = 4;
+    c.strokeText(fx.name, 0, size); c.fillStyle = '#ffffff'; c.fillText(fx.name, 0, size);
+    c.restore();
   }
 
   // Screen tap -> what the player meant.

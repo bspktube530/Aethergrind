@@ -17,8 +17,9 @@ Newer builds install over older ones and keep your save. Uninstalling the app de
 To host it, enable **Settings → Pages → Source: GitHub Actions** and run **Deploy browser version**. Pages for a private repository needs a paid GitHub plan.
 
 ## Controls
+**Map** (left edge) shows where each area lies. **Portal** returns you to town. Walk near a waypoint stone to unlock it, then teleport to it from the map while in Greyhaven.
 Tap the ground to walk; tap a monster, resource, person or signpost to use it. Tap **DODGE** when the Broodmother winds up.
-Keyboard: arrows move, `I` bag, `E` gear, `K` skills, `Q` quests, `B` bestiary, `F` eat, Space dodge, Esc close.
+Keyboard: arrows move, `I` bag, `E` gear, `K` skills, `Q` quests, `B` bestiary, `M` map, `T` portal, `F` eat, Space dodge, Esc close.
 
 ## Saves
 Stored on the device (IndexedDB, mirrored to localStorage). Saved after actions, every few seconds, and when the app is backgrounded. No cloud sync: use **Menu → Export save** to move progress. Browser and APK saves are separate.

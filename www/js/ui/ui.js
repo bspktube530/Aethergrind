@@ -15,7 +15,7 @@ import * as audio from '../audio.js';
 import * as panels from './panels.js';
 import { $, esc, btn, bar } from './dom.js';
 
-const TITLES = { bag: 'Bag', gear: 'Equipment', skills: 'Skills', quests: 'Quests', bestiary: 'Bestiary', settings: 'Settings' };
+const TITLES = { bag: 'Bag', gear: 'Equipment', skills: 'Skills', quests: 'Quests', bestiary: 'Bestiary', map: 'World Map', settings: 'Settings' };
 const CONFIRM_ABOVE = 100;
 
 export class UI {
@@ -60,6 +60,8 @@ export class UI {
     on('telegraph', () => audio.play('boss'));
     on('death', ({ cause }) => this.toast(`You were slain by ${cause}. Waking in Greyhaven, nothing lost.`, 'danger'));
     on('area', ({ area }) => { this.close(); audio.setTheme(area.theme); this.toast(area.name, 'level'); changed(); });
+    on('waypoint', () => { audio.play('waypoint'); changed(); });
+    on('portal', () => audio.play('portal'));
     on('talk', ({ npc }) => this.talk(npc));
   }
 
@@ -132,6 +134,8 @@ export class UI {
       case 'unequip': unequip(g, arg); return after();
       case 'eat': g.eat(arg || undefined); return after();
       case 'dodge': g.dodge(); return;
+      case 'portal': this.close(); g.portal(); return;
+      case 'teleport': if (g.teleport(arg)) this.close(); return;
       case 'collect': claimPending(g); return after();
       case 'skill': this.openSkill = this.openSkill === arg ? null : arg; return this.render();
       case 'inspect': this.inspect = arg || null; return this.render(true);
@@ -196,6 +200,7 @@ export class UI {
       : t?.alive ? `<div><b>${t.def.name}</b>${bar(t.hp / t.def.hp, '#e5484d')}</div>` : '';
     $('#eat').textContent = `Eat (${food})`;
     $('#dodge').hidden = !tele;
+    $('#portal').hidden = !!g.area.safe;
     if (redraw) {
       $('#tracker').textContent = this.tracker();
       // Re-render an open panel only when its contents can have changed, so scrolling and typing are not disturbed.

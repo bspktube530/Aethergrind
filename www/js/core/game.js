@@ -1,6 +1,6 @@
 // The running world: current area, movement and what the player is doing. Renderer and UI read this.
 import { CONFIG } from '../data/config.js';
-import { AREAS } from '../data/areas.js';
+import { AREAS, WAYPOINTS } from '../data/areas.js';
 import { NODES } from '../data/nodes.js';
 import { ITEMS } from '../data/items.js';
 import { Events } from './events.js';
@@ -30,6 +30,7 @@ export class Game {
     this.monsters = this.area.monsters.map((m) => spawnMonster(m.id, m.x));
     this.nodes = this.area.nodes.map((n) => spawnNode(NODES[n.id], n.x));
     this.target = this.gather = this.goal = this.poison = this.hunting = null;
+    this.casting = null;
     this.stunned = 0;
     this.events.emit('area', { area: this.area });
   }
@@ -37,12 +38,39 @@ export class Game {
   // goal: { type: 'move' | 'monster' | 'node' | 'npc' | 'exit', x, ref }
   command(goal) {
     if (this.dead) return;
+    this.casting = null;
     this.gather = this.target = this.goal = this.hunting = null;
     if (goal.type === 'monster') engage(this, goal.ref);
     else this.goal = goal;
   }
 
   dodge() { return dodge(this); }
+
+  // Town portal: a short cast that moving cancels.
+  portal() {
+    if (this.dead || this.area.safe || this.casting) return false;
+    this.gather = this.target = this.goal = this.hunting = null;
+    this.casting = { left: 1400, total: 1400 };
+    this.events.emit('portal', {});
+    return true;
+  }
+
+  // Waypoint travel works from town, and only to stones you have unlocked.
+  teleport(id) {
+    const w = WAYPOINTS.find((p) => p.id === id);
+    if (this.dead || !w || !this.area.safe || !this.state.waypoints.includes(id)) return false;
+    this.enter(w.area, w.x);
+    this.events.emit('arrive', {});
+    return true;
+  }
+
+  discover() {
+    for (const w of this.area.waypoints) {
+      if (this.state.waypoints.includes(w.id) || Math.abs(w.x - this.state.x) > 90) continue;
+      this.state.waypoints.push(w.id);
+      this.events.emit('waypoint', { waypoint: w });
+    }
+  }
 
   eat(id) {
     const { state } = this;
@@ -72,6 +100,7 @@ export class Game {
     this.moving = false;
     this.eatCooldown = Math.max(0, (this.eatCooldown || 0) - dt);
     if (this.dead) {
+      this.casting = null;
       if ((this.respawnTimer -= dt) <= 0) {
         this.dead = false;
         this.state.hp = maxHp(this.state);
@@ -79,6 +108,15 @@ export class Game {
       }
       return;
     }
+    if (this.casting) {
+      this.target = this.hunting = null;
+      if ((this.casting.left -= dt) <= 0) {
+        this.enter('greyhaven', AREAS.greyhaven.waypoints[0].x);
+        this.events.emit('arrive', {});
+        return;
+      }
+    }
+    this.discover();
     const g = this.goal;
     if (g) {
       const stop = g.type === 'move' || g.type === 'exit' ? 2 : 44;

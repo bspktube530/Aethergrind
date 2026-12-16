@@ -1,7 +1,7 @@
 import { CONFIG } from '../data/config.js';
 import { SKILLS } from '../data/skills.js';
 import { ITEMS } from '../data/items.js';
-import { AREAS } from '../data/areas.js';
+import { AREAS, WAYPOINTS } from '../data/areas.js';
 
 export const SAVE_VERSION = 1;
 
@@ -21,6 +21,7 @@ export function newState() {
     kills: {},
     collection: {},     // rare items ever obtained
     unlocked: ['greyhaven'],
+    waypoints: ['greyhaven'],
     area: 'greyhaven',
     x: 180,
     settings: { autoHunt: true, sfx: 0.6, music: 0.3 },
@@ -42,6 +43,8 @@ export function migrate(saved) {
     return [slot, ITEMS[id]?.slot === slot ? id : null];
   }));
   s.pending = (Array.isArray(saved.pending) ? saved.pending : []).map(stack).filter(Boolean);
+  const known = Array.isArray(saved.waypoints) ? saved.waypoints.filter((id) => WAYPOINTS.some((w) => w.id === id)) : [];
+  s.waypoints = [...new Set([...base.waypoints, ...known])];
   s.settings = { ...base.settings, ...saved.settings };
   s.gold = num(saved.gold, base.gold);
   s.hp = num(saved.hp, base.hp);

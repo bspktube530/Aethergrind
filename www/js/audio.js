@@ -42,6 +42,8 @@ const SOUNDS = {
   death: () => tone(320, 0.35, { type: 'sawtooth', to: 40 }),
   levelup: () => chord([523, 659, 784, 1047], 0.11, { type: 'triangle', gain: 0.18 }),
   rare: () => chord([784, 988, 1175, 1568, 1175, 1568], 0.13, { type: 'triangle', gain: 0.22 }),
+  waypoint: () => chord([392, 523, 659, 784, 1047], 0.09, { type: 'sine', gain: 0.22 }),
+  portal: () => tone(180, 1.3, { type: 'sine', to: 900, gain: 0.16 }),
   boss: () => chord([110, 98, 82], 0.14, { type: 'sawtooth', gain: 0.16 }),
 };
 export function play(name) { if (ctx && ctx.state === 'running' && vol.sfx > 0) SOUNDS[name]?.(); }

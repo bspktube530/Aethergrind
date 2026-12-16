@@ -27,11 +27,12 @@ async function start() {
   addEventListener('pointerdown', audio.unlock);
   addEventListener('keydown', (ev) => {
     if (ev.target.tagName === 'TEXTAREA') return;
-    const panel = { i: 'bag', e: 'gear', k: 'skills', q: 'quests', b: 'bestiary' }[ev.key];
+    const panel = { i: 'bag', e: 'gear', k: 'skills', q: 'quests', b: 'bestiary', m: 'map' }[ev.key];
     if (panel) ui.act('open', panel);
     else if (ev.key === 'Escape') ui.close();
     else if (ev.key === ' ') { ev.preventDefault(); game.dodge(); }
     else if (ev.key === 'f') game.eat();
+    else if (ev.key === 't') game.portal();
     else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
       const x = game.state.x + (ev.key === 'ArrowLeft' ? -90 : 90);
       const exit = game.area.exits.find((e) => Math.abs(e.x - x) < 70);
@@ -41,7 +42,7 @@ async function start() {
 
   const persist = () => { if (!ui.locked) save(game.state); };
   let sinceSave = 0, soon = false;
-  for (const name of ['kill', 'gathered', 'trade', 'action', 'questComplete', 'area', 'eat', 'changed', 'quest']) game.events.on(name, () => { soon = true; });
+  for (const name of ['kill', 'gathered', 'trade', 'action', 'questComplete', 'area', 'eat', 'changed', 'quest', 'waypoint']) game.events.on(name, () => { soon = true; });
   addEventListener('pagehide', persist);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { persist(); audio.pause(); } else audio.unlock(); });
 
