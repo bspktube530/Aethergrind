@@ -6,6 +6,9 @@ import { add } from './inventory.js';
 export const weapon = (state) => (state.equipment.weapon ? ITEMS[state.equipment.weapon] : null);
 export const defenceBonus = (state) => Object.values(state.equipment).reduce((n, id) => n + (id ? ITEMS[id].def || 0 : 0), 0);
 
+// Bows need both hands, staves take only an orb or a book, swords take anything.
+export const pairs = (main, off) => main.style === 'melee' || (main.style === 'magic' && off.style === 'magic');
+
 export function equip(game, slotIndex) {
   const { state } = game;
   const item = state.inventory[slotIndex] && ITEMS[state.inventory[slotIndex].id];
@@ -16,8 +19,9 @@ export function equip(game, slotIndex) {
   }
   const off = [];
   if (state.equipment[item.slot]) off.push(item.slot);
-  if (item.twoHanded && state.equipment.shield) off.push('shield');
-  if (item.slot === 'shield' && weapon(state)?.twoHanded) off.push('weapon');
+  const held = state.equipment.shield && ITEMS[state.equipment.shield];
+  if (item.slot === 'weapon' && held && !pairs(item, held)) off.push('shield');
+  if (item.slot === 'shield' && weapon(state) && !pairs(weapon(state), item)) off.push('weapon');
   const free = state.inventory.filter((s) => !s).length + 1; // includes the slot being vacated
   if (off.length > free) return fail('Not enough bag space to swap.');
   state.inventory[slotIndex] = null;

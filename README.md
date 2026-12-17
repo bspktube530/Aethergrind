@@ -35,3 +35,13 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/BALANCE.md](docs/BALANCE
 - Not tested on a physical phone or emulator.
 - No offline gains while the app is closed. Idle play (auto-gather, auto-hunt) runs while it is open.
 - No bank or potion brewing.
+
+## Quest board, reputation and stash
+
+- The board in Greyhaven holds up to six random quests. Quests pay out by themselves. Emptied pins refill 30 minutes after the first one empties.
+- Reputation is earned from quests, kills, gathering, cooking and crafting. Tiers raise drop rates, improve shop prices and unlock harder quests (`www/js/data/reputation.js`).
+- The stash in Greyhaven stacks everything without limit. The Crafter uses materials from both bag and stash.
+
+## Abilities and mana
+
+Three trees of eleven abilities each (`www/js/data/abilities.js`). Points: one per 5 Magic levels, one per 5 Ranged levels, one per 10 combined Attack and Strength levels. Respec is free. Keys 1 to 4 cast from the bar.

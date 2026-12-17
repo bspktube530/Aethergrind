@@ -1,21 +1,31 @@
 import { CONFIG } from '../data/config.js';
 import { SKILLS } from '../data/skills.js';
 import { ITEMS } from '../data/items.js';
+import { MONSTERS } from '../data/monsters.js';
 import { AREAS, WAYPOINTS } from '../data/areas.js';
+import { ABILITIES, BAR_SIZE } from '../data/abilities.js';
+import { REGIONS } from '../data/reputation.js';
+import { BOARD_SIZE } from '../systems/board.js';
+import { stowTool } from '../systems/inventory.js';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export function newState() {
   const inv = new Array(CONFIG.inventorySize).fill(null);
-  ['rusty_sword', 'bronze_axe', 'bronze_pick', 'fishing_rod'].forEach((id, i) => { inv[i] = { id, qty: 1 }; });
-  inv[4] = { id: 'bread', qty: 5 };
+  inv[0] = { id: 'rusty_sword', qty: 1 };
+  inv[1] = { id: 'bread', qty: 5 };
   return {
     version: SAVE_VERSION,
     gold: CONFIG.startGold,
     xp: Object.fromEntries(Object.keys(SKILLS).map((k) => [k, 0])),
     hp: 30,
     inventory: inv,
-    equipment: { weapon: null, head: null, neck: null, body: null, shield: null, legs: null, hands: null, feet: null },
+    equipment: { weapon: null, head: null, neck: null, body: null, shield: null, legs: null, hands: null, feet: null, axe: 'bronze_axe', pick: 'bronze_pick', rod: 'fishing_rod' },
+    stash: {},          // id -> quantity, kept in Greyhaven
+    mana: 32,
+    rep: Object.fromEntries(Object.keys(REGIONS).map((k) => [k, 0])),
+    board: { filled: false, nextAt: 0, slots: [] },
+    abilities: { learned: [], bar: { melee: [], ranged: [], magic: [] } },
     pending: [],        // rewards that did not fit in the bag
     quests: {},         // id -> { active, progress: [], done }
     kills: {},
@@ -24,7 +34,7 @@ export function newState() {
     waypoints: ['greyhaven'],
     area: 'greyhaven',
     x: 180,
-    settings: { autoHunt: true, sfx: 0.6, music: 0.3 },
+    settings: { autoHunt: true, sfx: 0.6, music: 0.3, food: null, craftToStash: false },
   };
 }
 
@@ -42,6 +52,26 @@ export function migrate(saved) {
     const id = saved.equipment?.[slot];
     return [slot, ITEMS[id]?.slot === slot ? id : null];
   }));
+  s.stash = {};
+  for (const [id, n] of Object.entries(saved.stash || {})) if (ITEMS[id] && Number.isInteger(n) && n > 0) s.stash[id] = n;
+  // Older saves carried tools in the bag: move the best of each into its tool slot.
+  s.inventory.forEach((slot, i) => {
+    if (!slot || ITEMS[slot.id].type !== 'tool') return;
+    const id = slot.id;
+    s.inventory[i] = null;
+    if (!stowTool(s, id)) s.inventory[i] = slot;
+  });
+  s.rep = Object.fromEntries(Object.keys(REGIONS).map((k) => [k, num(saved.rep?.[k], 0)]));
+  const slots = Array.isArray(saved.board?.slots) ? saved.board.slots : [];
+  s.board = saved.board?.filled && slots.length === BOARD_SIZE
+    ? { filled: true, nextAt: num(saved.board.nextAt, 0), slots: slots.map((q) => (q && (q.type === 'kill' ? MONSTERS[q.target] : ITEMS[q.target]) && q.count > 0 ? q : null)) }
+    : { filled: false, nextAt: 0, slots: [] };
+  const known2 = (Array.isArray(saved.abilities?.learned) ? saved.abilities.learned : []).filter((id) => ABILITIES[id]);
+  s.abilities = { learned: [...new Set(known2)], bar: {} };
+  for (const tree of ['melee', 'ranged', 'magic']) {
+    s.abilities.bar[tree] = (saved.abilities?.bar?.[tree] || []).filter((id) => known2.includes(id) && ABILITIES[id].tree === tree).slice(0, BAR_SIZE);
+  }
+  s.mana = num(saved.mana, base.mana);
   s.pending = (Array.isArray(saved.pending) ? saved.pending : []).map(stack).filter(Boolean);
   const known = Array.isArray(saved.waypoints) ? saved.waypoints.filter((id) => WAYPOINTS.some((w) => w.id === id)) : [];
   s.waypoints = [...new Set([...base.waypoints, ...known])];

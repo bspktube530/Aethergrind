@@ -7,10 +7,13 @@ import { weapon, defenceBonus } from './equipment.js';
 import { level, addXp, maxHp } from './progression.js';
 import { count, remove, give } from './inventory.js';
 import { rollDrops, randInt } from './loot.js';
+import { dropMultiplier, addRep } from './reputation.js';
+import { boardProgress } from './board.js';
 import { notify } from './quests.js';
 
 export const RANGE = { melee: 58, ranged: 240, magic: 220 };
 export const AMMO = { ranged: 'arrow' }; // magic is powered by the staff itself
+export const XP_STYLE = { melee: 'melee', ranged: 'ranged', magic: 'magic' };
 const FISTS = { style: 'melee', accuracy: 0, power: 0, speed: 2000 };
 
 export const playerWeapon = (state) => weapon(state) || FISTS;
@@ -19,16 +22,18 @@ export const reachOf = (state, m) => RANGE[playerWeapon(state).style] + (m.def.b
 export function hitChance(attack, defence) {
   return attack > defence ? 1 - (defence + 2) / (2 * (attack + 1)) : attack / (2 * (defence + 1));
 }
-export function playerStats(state) {
+// game is optional: pass it to include temporary ability buffs.
+export function playerStats(state, game) {
+  const buff = (key) => (game?.buffs || []).reduce((n, b) => n + (b[key] || 0), 0);
   const w = playerWeapon(state);
   const accuracySkill = w.style === 'melee' ? 'attack' : w.style;
   const damageSkill = w.style === 'melee' ? 'strength' : w.style;
   // Gloves, amulets and armour only add accuracy/power for their own combat style.
   const bonus = (key) => Object.entries(state.equipment).reduce((n, [slot, id]) => n + (id && slot !== 'weapon' && ITEMS[id].style === w.style ? ITEMS[id][key] || 0 : 0), 0);
   return {
-    style: w.style, speed: w.speed,
+    style: w.style, speed: w.speed * (1 - buff('haste')),
     attack: (level(state, accuracySkill) + 8) * (w.accuracy + bonus('accuracy') + 40),
-    maxHit: Math.floor(3 + level(state, damageSkill) * 0.3 + (w.power + bonus('power')) * 0.4),
+    maxHit: Math.floor((3 + level(state, damageSkill) * 0.3 + (w.power + bonus('power')) * 0.4) * (1 + buff('dmg'))),
     defence: (level(state, 'defence') + 8) * (defenceBonus(state) + 40),
   };
 }
@@ -38,10 +43,10 @@ export const monsterAttackRoll = (def) => (def.accuracy + 8) * 64;
 export function spawnMonster(type, x) {
   const def = MONSTERS[type];
   return { type, def, home: x, x, hp: def.hp, alive: true, engaged: false, cooldown: 1000,
-           respawnIn: 0, attacks: 0, telegraph: null, anim: {} };
+           respawnIn: 0, attacks: 0, telegraph: null, anim: {}, stun: 0, dots: [] };
 }
 export function resetMonster(m) {
-  Object.assign(m, { hp: m.def.hp, x: m.home, engaged: false, cooldown: 1000, telegraph: null, attacks: 0 });
+  Object.assign(m, { hp: m.def.hp, x: m.home, engaged: false, cooldown: 1000, telegraph: null, attacks: 0, stun: 0, dots: [] });
 }
 
 export function engage(game, m) {
@@ -59,48 +64,69 @@ function awardXp(game, table, amount) {
   for (const [skill, per] of Object.entries(table)) addXp(game, skill, amount * per);
 }
 
+// Every source of player damage goes through here, so xp and kills behave the same.
+export function strike(game, m, amount, style, { color, delay = 0, leech = 0 } = {}) {
+  if (!m.alive) return 0;
+  const damage = Math.min(m.hp, Math.max(0, amount));
+  m.hp -= damage;
+  m.engaged = true;
+  game.events.emit('damage', { monster: m, damage, color, delay });
+  awardXp(game, CONFIG.xpPerDamage[style], damage);
+  awardXp(game, CONFIG.xpPerDamage.always, damage);
+  const steal = leech + (game.buffs || []).reduce((n, b) => n + (b.leech || 0), 0);
+  if (steal && damage) game.state.hp = Math.min(maxHp(game.state), game.state.hp + Math.ceil(damage * steal));
+  if (m.hp <= 0) kill(game, m, style);
+  return damage;
+}
+
 function playerAttack(game, m) {
   const { state, rng } = game;
-  const stats = playerStats(state);
+  const stats = playerStats(state, game);
   if (AMMO[stats.style] && !remove(state, AMMO[stats.style], 1)) {
     game.events.emit('message', { text: 'Out of arrows!' });
     game.target = null;
     return;
   }
   const hit = rng() < hitChance(stats.attack, monsterDefenceRoll(m.def));
-  const damage = hit ? Math.min(m.hp, randInt(rng, 1, stats.maxHit)) : 0;
-  m.hp -= damage;
-  m.engaged = true;
-  game.events.emit('playerAttack', { monster: m, style: stats.style, damage });
-  awardXp(game, CONFIG.xpPerDamage[stats.style], damage);
-  awardXp(game, CONFIG.xpPerDamage.always, damage);
-  if (m.hp <= 0) kill(game, m, stats.style);
+  const damage = hit ? randInt(rng, 1, stats.maxHit) : 0;
+  game.events.emit('playerAttack', { monster: m, style: stats.style });
+  strike(game, m, damage, stats.style, { delay: stats.style === 'melee' ? 150 : 260 });
 }
 
 export function kill(game, m, style = 'melee') {
   if (!m.alive) return; // rewards are paid exactly once
-  Object.assign(m, { alive: false, engaged: false, telegraph: null, respawnIn: m.def.respawn });
-  if (game.target === m) game.target = null;
+  Object.assign(m, { alive: false, engaged: false, telegraph: null, respawnIn: m.def.respawn, stun: 0, dots: [] });
   const { state, rng } = game;
+  if (game.target === m) {
+    game.target = null;
+    // Idle play: move on to the next of the same kind, but never restart the boss.
+    if (state.settings.autoHunt && !m.def.boss) game.hunting = m.type;
+  }
   state.kills[m.type] = (state.kills[m.type] || 0) + 1;
   const split = Object.keys(CONFIG.xpPerDamage[style]);
   for (const skill of split) addXp(game, skill, m.def.xp / split.length);
   const gold = randInt(rng, m.def.gold[0], m.def.gold[1]);
   state.gold += gold;
-  const drops = rollDrops(m.def.drops, rng);
+  const drops = rollDrops(m.def.drops, rng, dropMultiplier(state));
   for (const d of drops) give(game, d.id, d.qty);
   if (m.def.boss) game.poison = null;
   game.events.emit('kill', { monster: m, gold, drops });
   notify(game, 'kill', m.type);
+  boardProgress(game, 'kill', m.type);
+  addRep(game, m.def.boss ? 40 : 1 + Math.floor(m.def.level / 4));
 }
 
 export function damagePlayer(game, amount, cause) {
   if (game.dead) return;
+  const guard = (game.buffs || []).reduce((n, b) => n + (b.guard || 0), 0);
+  if (guard && amount) amount = Math.max(1, Math.round(amount * (1 - guard)));
+  if (game.ward && amount) { const soak = Math.min(game.ward.amount, amount); game.ward.amount -= soak; amount -= soak; }
   game.state.hp = Math.max(0, game.state.hp - amount);
   game.events.emit('playerHit', { damage: amount, cause });
   if (game.state.hp > 0) return;
   game.dead = true;
   game.target = null; game.gather = null; game.goal = null; game.stunned = 0; game.poison = null;
+  game.buffs = []; game.summons = []; game.ward = null; game.queued = null;
   for (const m of game.monsters) if (m.alive) resetMonster(m);
   game.events.emit('death', { cause });
 }
@@ -117,7 +143,7 @@ function monsterAttack(game, m) {
       return;
     }
   }
-  const hit = game.rng() < hitChance(monsterAttackRoll(m.def), playerStats(game.state).defence);
+  const hit = game.rng() < hitChance(monsterAttackRoll(m.def), playerStats(game.state, game).defence);
   const damage = hit ? randInt(game.rng, 1, m.def.maxHit) : 0;
   const venom = hit && !!sp && m.attacks % sp.venom.every === 0;
   if (venom) game.poison = { ...sp.venom, left: sp.venom.ticks, timer: sp.venom.tickMs };
@@ -152,7 +178,7 @@ export function updateCombat(game, dt) {
   // The player strikes first: a monster that dies this frame cannot hit back.
   const t = game.target;
   if (t?.alive && !game.stunned && !game.attackCooldown && Math.abs(t.x - state.x) <= reachOf(state, t) + 2) {
-    game.attackCooldown = playerWeapon(state).speed;
+    game.attackCooldown = playerStats(state, game).speed;
     playerAttack(game, t);
   }
 
@@ -162,6 +188,14 @@ export function updateCombat(game, dt) {
       if ((m.respawnIn -= dt) <= 0) { m.alive = true; resetMonster(m); game.events.emit('respawn', { monster: m }); }
       continue;
     }
+    for (const d of m.dots) {
+      if ((d.timer -= dt) > 0 || !m.alive) continue;
+      d.timer += 800; d.left--;
+      strike(game, m, d.damage, d.style, { color: d.color, leech: d.leech });
+    }
+    m.dots = m.dots.filter((d) => d.left > 0);
+    if (!m.alive) continue;
+    if (m.stun > 0) { m.stun -= dt; continue; }
     if (m.def.aggroRange && !m.engaged && Math.abs(m.x - state.x) < m.def.aggroRange) {
       m.engaged = true;
       if (!game.target && !game.goal) engage(game, m);

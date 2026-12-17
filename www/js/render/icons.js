@@ -1,5 +1,6 @@
 import { ITEMS } from '../data/items.js';
-import { shape, oval, line, limb } from './draw.js';
+import { shape, oval, line, limb, glow } from './draw.js';
+import { ABILITIES } from '../data/abilities.js';
 import { drawWeapon } from './weapons.js';
 
 const paint = {
@@ -31,6 +32,8 @@ const paint = {
   broodfang: (c) => { shape(c, '#f3ead0', [[-10, -12], [3, -13], [10, -2], [5, 14], [2, 3], [-7, -3]]); line(c, '#9dff6a', 2, [[-4, -9], [3, -2], [4, 8]]); oval(c, '#9dff6a', 5, 14, 2, 3, null); },
   eye: (c) => { oval(c, '#ffd9fb', 0, 0, 12, 12); oval(c, '#ff3df2', 1, 0, 7, 7); oval(c, '#1c1420', 1, 0, 2.5, 6); oval(c, '#fff', -3, -4, 2, 2, null); },
   broodweb: (c) => { for (let a = 0; a < 8; a++) line(c, '#e8d9ff', 1.3, [[0, 0], [Math.cos(a * 0.785) * 14, Math.sin(a * 0.785) * 14]]); for (const k of [5, 10]) line(c, '#c14bff', 1.3, Array.from({ length: 9 }, (_, a) => [Math.cos(a * 0.785) * k, Math.sin(a * 0.785) * k])); },
+  orb: (c, i) => { glow(c, i.color, 0, -2, 18); oval(c, i.color, 0, -2, 10, 10); oval(c, i.trim, -3, -6, 3, 3, null); shape(c, '#c9a24b', [[-8, 8], [8, 8], [5, 13], [-5, 13]]); },
+  book: (c, i) => { shape(c, i.color, [[-11, -13], [10, -13], [10, 13], [-11, 13]]); shape(c, '#f4ecd0', [[10, -11], [13, -9], [13, 14], [-8, 14], [-8, 13], [10, 13]]); line(c, '#0005', 2, [[-7, -12], [-7, 12]]); oval(c, i.trim, 2, 0, 4.5, 4.5); },
   shield: (c, i) => { shape(c, i.color, [[-11, -12], [11, -12], [10, 3], [0, 14], [-10, 3]]); line(c, i.trim, 3, [[0, -9], [0, 10]]); line(c, i.trim, 3, [[-7, -4], [7, -4]]); },
 };
 
@@ -79,6 +82,63 @@ export function skillIcon(id) {
   const c = canvas.getContext('2d');
   c.scale(2, 2); c.translate(18, 18);
   skillArt[id](c);
+  const url = canvas.toDataURL();
+  cache.set(key, url);
+  return url;
+}
+
+// Ability buttons: a tinted disc with a simple mark for the kind of effect.
+const marks = {
+  slash: (c) => { for (const d of [0, 9]) line(c, '#fff', 3, [[-11 + d, 9], [3 + d, -11]]); },
+  spin: (c) => { c.strokeStyle = '#fff'; c.lineWidth = 3; for (const s of [0, Math.PI]) { c.beginPath(); c.arc(0, 0, 10, s, s + 2.3); c.stroke(); } },
+  crack: (c) => line(c, '#fff', 3, [[-13, 10], [-5, 4], [-8, -2], [2, -3], [0, -13], [9, -6], [13, -12]]),
+  aura: (c) => { oval(c, '#0000', 0, 0, 12, 12, '#fff'); shape(c, '#fff', [[0, -9], [6, 2], [2, 2], [2, 9], [-2, 9], [-2, 2], [-6, 2]], null); },
+  smite: (c) => { shape(c, '#fff', [[-4, -14], [4, -14], [2, 4], [-2, 4]], null); for (const d of [-1, 1]) line(c, '#fff', 2.5, [[d * 3, 7], [d * 12, 12]]); line(c, '#fff', 2.5, [[0, 8], [0, 13]]); },
+  burst: (c) => { for (let k = 0; k < 8; k++) line(c, '#fff', 2.5, [[Math.cos(k * 0.785) * 5, Math.sin(k * 0.785) * 5], [Math.cos(k * 0.785) * 13, Math.sin(k * 0.785) * 13]]); },
+  arrows: (c) => { for (const y of [-7, 0, 7]) { line(c, '#fff', 2, [[-12, y], [7, y]]); shape(c, '#fff', [[13, y], [6, y - 4], [6, y + 4]], null); } },
+  beam: (c) => { c.rotate(-0.6); line(c, '#fff', 3.5, [[-13, 0], [7, 0]]); shape(c, '#fff', [[15, 0], [6, -6], [6, 6]], null); c.rotate(0.6); },
+  rain: (c) => { for (const [x, y] of [[-8, -4], [0, 4], [8, -6], [6, 8], [-7, 9]]) { line(c, '#fff', 2, [[x - 3, y - 8], [x, y]]); oval(c, '#fff', x, y, 1.8, 1.8, null); } },
+  summon: (c) => { oval(c, '#fff', 0, -2, 10, 10, null); for (const x of [-4, 4]) oval(c, '#1c1420', x, -3, 2.6, 3, null); shape(c, '#fff', [[-5, 7], [5, 7], [4, 13], [-4, 13]], null); },
+  bolt: (c) => { oval(c, '#fff', 4, -4, 7, 7, null); line(c, '#fff', 3, [[-12, 12], [-1, 1]]); line(c, '#fff', 2, [[-12, 3], [-5, -2]]); },
+  fireball: (c) => shape(c, '#fff', [[0, -14], [8, -3], [10, 6], [4, 13], [-5, 13], [-10, 6], [-6, -3], [-3, 2]], null),
+  wave: (c) => { for (const y of [-7, 1, 9]) { c.beginPath(); c.moveTo(-13, y); c.quadraticCurveTo(-6, y - 8, 0, y); c.quadraticCurveTo(6, y + 8, 13, y); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(); } },
+  meteor: (c) => { oval(c, '#fff', 4, 5, 8, 8, null); for (const d of [0, 7, -7]) line(c, '#fff', 2.5, [[-13 + d / 2, -12 - d / 2], [-2 + d, -1 - d / 2]]); },
+  lightning: (c) => shape(c, '#fff', [[3, -15], [-8, 2], [-1, 2], [-4, 15], [9, -4], [1, -4]], null),
+  blizzard: (c) => { for (let k = 0; k < 3; k++) { const a = k * 1.047; line(c, '#fff', 2.5, [[-Math.cos(a) * 13, -Math.sin(a) * 13], [Math.cos(a) * 13, Math.sin(a) * 13]]); } },
+  drain: (c) => shape(c, '#fff', [[0, -14], [9, 2], [7, 10], [0, 13], [-7, 10], [-9, 2]], null),
+};
+export function abilityIcon(id) {
+  const key = `ability:${id}`;
+  if (cache.has(key)) return cache.get(key);
+  const a = ABILITIES[id], canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 80;
+  const c = canvas.getContext('2d');
+  c.scale(2, 2); c.translate(20, 20);
+  oval(c, a.color, 0, 0, 19, 19, null);
+  oval(c, '#000000a8', 0, 0, 19, 19, null);
+  glow(c, a.color, 0, 0, 22);
+  marks[a.fx](c);
+  const url = canvas.toDataURL();
+  cache.set(key, url);
+  return url;
+}
+
+// The drawing pinned to each quest paper.
+export function paperArt(art, target) {
+  const key = `paper:${art}:${target}`;
+  if (cache.has(key)) return cache.get(key);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 96;
+  const c = canvas.getContext('2d');
+  c.scale(2.6, 2.6); c.translate(18.5, 18.5);
+  if (art === 'spider' || art === 'broodmother') {
+    const big = art === 'broodmother';
+    c.scale(big ? 1.2 : 0.75, big ? 1.2 : 0.75);
+    for (const s of [-1, 1]) for (let k = 0; k < 4; k++) line(c, '#2a1d2e', big ? 1.8 : 1.5, [[s * 4, -4 + k * 3], [s * (11 + (k % 2) * 3), -11 + k * 6], [s * 14, -7 + k * 7]]);
+    oval(c, big ? '#4a2560' : '#2a1d2e', 0, 3, 7, 8); oval(c, '#2a1d2e', 0, -7, 5, 4.5);
+    for (const x of [-2, 2]) oval(c, big ? '#ff2f6d' : '#e8e0c8', x, -8, 1.3, 1.3, null);
+    if (big) { shape(c, '#c14bff', [[-3, 0], [0, 3], [3, 0], [0, 9]], null); for (const x of [-5, 0, 5]) shape(c, '#c9a24b', [[x - 2, -11], [x, -16], [x + 2, -11]], null); }
+  } else paint[ITEMS[target].icon.kind](c, ITEMS[target].icon);
   const url = canvas.toDataURL();
   cache.set(key, url);
   return url;

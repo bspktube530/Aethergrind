@@ -9,17 +9,22 @@ import { spawnNode, startGather, updateNodes } from '../systems/gathering.js';
 import { maxHp } from '../systems/progression.js';
 import { remove } from '../systems/inventory.js';
 import { notify } from '../systems/quests.js';
+import { updateAbilities, cast, maxMana } from '../systems/abilities.js';
+import { refreshBoard } from '../systems/board.js';
 
 export class Game {
   constructor(state, rng = Math.random) {
     this.state = state;
     this.rng = rng;
     this.facing = 1;
+    this.cooldowns = {}; this.gcd = 0; this.buffs = []; this.summons = []; this.ward = null; this.queued = null;
     this.events = new Events();
     this.events.on('action', ({ type }) => notify(this, 'event', type));
     this.events.on('death', () => { this.respawnTimer = 2500; });
     this.enter(state.area, state.x);
     state.hp = Math.max(1, Math.min(state.hp, maxHp(state)));
+    state.mana = Math.min(state.mana, maxMana(state));
+    refreshBoard(state, rng);
   }
 
   enter(areaId, x) {
@@ -32,19 +37,21 @@ export class Game {
     this.target = this.gather = this.goal = this.poison = this.hunting = null;
     this.casting = null;
     this.stunned = 0;
+    this.summons = []; this.queued = null;
     this.events.emit('area', { area: this.area });
   }
 
-  // goal: { type: 'move' | 'monster' | 'node' | 'npc' | 'exit', x, ref }
+  // goal: { type: 'move' | 'monster' | 'node' | 'npc' | 'object' | 'exit', x, ref }
   command(goal) {
     if (this.dead) return;
     this.casting = null;
-    this.gather = this.target = this.goal = this.hunting = null;
+    this.gather = this.target = this.goal = this.hunting = this.queued = null;
     if (goal.type === 'monster') engage(this, goal.ref);
     else this.goal = goal;
   }
 
   dodge() { return dodge(this); }
+  cast(id) { return cast(this, id); }
 
   // Town portal: a short cast that moving cancels.
   portal() {
@@ -74,16 +81,24 @@ export class Game {
 
   eat(id) {
     const { state } = this;
-    id ||= state.inventory.filter((s) => s && ITEMS[s.id].heal).map((s) => s.id).sort((a, b) => ITEMS[a].heal - ITEMS[b].heal)[0];
+    id ||= this.chosenFood();
     const say = (text) => { this.events.emit('message', { text }); return false; };
     if (this.dead) return false;
     if (!id || !ITEMS[id].heal) return say('You have no food.');
-    if (state.hp >= maxHp(state)) return say('You are already at full health.');
+    if (state.hp >= maxHp(state) && state.mana >= maxMana(state) - 1) return say('You are already full.');
     if (this.eatCooldown > 0 || !remove(state, id, 1)) return false;
     this.eatCooldown = 1200;
     state.hp = Math.min(maxHp(state), state.hp + ITEMS[id].heal);
+    state.mana = Math.min(maxMana(state), state.mana + (ITEMS[id].mana || 0));
     this.events.emit('eat', { id });
     return true;
+  }
+
+  // The food picked on the eat button, or the weakest one carried if that has run out.
+  chosenFood() {
+    const have = this.state.inventory.filter((s) => s && ITEMS[s.id].heal).map((s) => s.id);
+    const pick = this.state.settings.food;
+    return have.includes(pick) ? pick : have.sort((a, b) => ITEMS[a].heal - ITEMS[b].heal)[0];
   }
 
   walk(toX, stopAt, dt) {
@@ -98,6 +113,7 @@ export class Game {
 
   update(dt) {
     this.moving = false;
+    if (this.state.board.nextAt && Date.now() >= this.state.board.nextAt && refreshBoard(this.state, this.rng)) this.events.emit('boardRefill', {});
     this.eatCooldown = Math.max(0, (this.eatCooldown || 0) - dt);
     if (this.dead) {
       this.casting = null;
@@ -125,6 +141,7 @@ export class Game {
         if (g.type === 'move' || g.type === 'exit') this.events.emit('action', { type: 'move' });
         if (g.type === 'exit') this.enter(g.ref.to, g.ref.spawnX);
         else if (g.type === 'npc') this.events.emit('talk', { npc: g.ref });
+        else if (g.type === 'object') { this.facing = Math.sign(g.x - this.state.x) || this.facing; this.events.emit('use', { object: g.ref }); }
         else if (g.type === 'node') { this.facing = Math.sign(g.x - this.state.x) || 1; startGather(this, g.ref); }
       }
     } else if (this.target) {
@@ -133,11 +150,8 @@ export class Game {
     }
 
     updateNodes(this, dt);
-    const fought = this.target;
+    updateAbilities(this, dt);
     updateCombat(this, dt);
-
-    // Idle progression: keep hunting the same kind of monster, but never restart the boss.
-    if (fought && !fought.alive && !fought.def.boss && this.state.settings.autoHunt) this.hunting = fought.type;
     if (this.hunting && !this.target && !this.goal && !this.gather && !this.dead) {
       const near = (m) => Math.abs(m.x - this.state.x);
       const next = this.monsters.filter((m) => m.alive && m.type === this.hunting && near(m) < 700).sort((a, b) => near(a) - near(b))[0];

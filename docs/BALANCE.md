@@ -14,3 +14,10 @@ All numbers live in `www/js/data/`. Change them there.
 - Gear score = defence + accuracy + power. Power level = equipped gear score + Attack and Strength (melee), Ranged, or Magic.
 
 The boss is tuned so that a new character loses, iron gear plus dodging wins comfortably, and standing still needs roughly level 17. Check with `npm run balance`.
+
+## Mana, abilities and reputation
+
+- Max mana: 30 + 2 x Magic level + gear. Regeneration per second: 1 + 0.06 x Magic level + gear (four times faster in town).
+- Ability damage is your normal maximum hit times the ability's multiplier, per hit, rolled between 70% and 100%. Abilities do not miss.
+- Drop bonuses from reputation multiply the listed chance (+1% turns 40% into 40.4%).
+- Gear score: defence + accuracy + power + a quarter of bonus mana.

@@ -16,7 +16,7 @@ export const isReady = (state, id) => QUESTS[id].steps.every((s, i) => progressO
 export function status(state, id) {
   const q = QUESTS[id], e = entry(state, id);
   if (e.active) return isReady(state, id) ? 'ready' : 'active';
-  if (e.done && !q.repeatable) return 'done';
+  if (e.done) return 'done';
   if (q.requires && !entry(state, q.requires).done) return 'locked';
   return 'available';
 }

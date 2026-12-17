@@ -147,10 +147,6 @@ function house(c, x, h, t) {
 export function drawProps(c, area, camX, w, t) {
   if (area.theme === 'town') {
     for (const h of HOUSES) { const x = h.x - camX; if (x > -220 && x < w + 220) house(c, x, h, t); }
-    const fx = 1950 - camX;      // well
-    limb(c, '#5a4030', 5, [[fx - 22, -20], [fx - 22, -62]]); limb(c, '#5a4030', 5, [[fx + 22, -20], [fx + 22, -62]]);
-    shape(c, '#6e3b34', [[fx - 36, -58], [fx, -84], [fx + 36, -58]]);
-    block(c, '#7d746c', fx - 28, -26, 56, 26); block(c, '#8d857c', fx - 31, -30, 62, 6);
     return;
   }
   for (let i = Math.floor(camX / 190) - 1; i * 190 < camX + w + 200; i++) {
@@ -226,4 +222,31 @@ export function drawNode(c, node, t, active) {
     line(c, '#555', 3, [[-22, 2], [-12, -30], [12, -30], [22, 2]]);
   }
   c.restore();
+}
+
+// The quest board: a timber frame with a little roof and one paper per open quest.
+export function drawBoard(c, slots, t) {
+  for (const x of [-34, 34]) limb(c, '#5a4030', 6, [[x, 0], [x, -84]]);
+  shape(c, '#8a5f38', [[-40, -76], [40, -76], [40, -24], [-40, -24]], '#3a2616', 3);
+  for (const y of [-59, -42]) line(c, '#00000033', 1, [[-38, y], [38, y]]);
+  shape(c, '#6e3b34', [[-48, -74], [0, -96], [48, -74]]);
+  slots.forEach((q, i) => {
+    const x = -34 + (i % 3) * 24, y = -71 + Math.floor(i / 3) * 23;
+    if (q) {
+      shape(c, '#f1e5c4', [[x, y], [x + 19, y + 1], [x + 18, y + 19], [x + 1, y + 18]], '#6b5636', 1);
+      for (const k of [8, 12, 15]) line(c, '#00000055', 1, [[x + 4, y + k], [x + 15, y + k]]);
+      if (q.taken) { line(c, '#d63a3a', 2.5, [[x + 3, y + 3], [x + 16, y + 16]]); line(c, '#d63a3a', 2.5, [[x + 16, y + 3], [x + 3, y + 16]]); }
+    }
+    oval(c, '#c9d2dd', x + 9.5, y + 2, 1.6, 1.6);
+  });
+}
+
+export function drawStash(c, t) {
+  oval(c, '#0004', 0, 1, 30, 5, null);
+  shape(c, '#8a5a30', [[-27, 0], [-27, -24], [27, -24], [27, 0]], '#2e1c0e', 2);
+  shape(c, '#a66c38', [[-29, -23], [-27, -36], [-18, -42], [18, -42], [27, -36], [29, -23]], '#2e1c0e', 2);
+  for (const x of [-18, 18]) line(c, '#c9a24b', 4, [[x, -40], [x, -2]]);
+  line(c, '#c9a24b', 3, [[-28, -23], [28, -23]]);
+  shape(c, '#e6c46a', [[-6, -28], [6, -28], [6, -16], [-6, -16]]);
+  oval(c, '#3a2616', 0, -22, 2, 2.5, null);
 }

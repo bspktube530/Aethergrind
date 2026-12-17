@@ -4,13 +4,19 @@ import { NPCS, SHOPS } from '../data/npcs.js';
 import { QUESTS } from '../data/quests.js';
 import { maxHp, combatLevel } from '../systems/progression.js';
 import { equip, unequip } from '../systems/equipment.js';
-import { claimPending, count } from '../systems/inventory.js';
-import { buy, sell } from '../systems/shop.js';
+import { claimPending, count, sortInventory, moveSlot } from '../systems/inventory.js';
+import { deposit, depositItem, depositMany, withdraw } from '../systems/stash.js';
+import { takeQuest, dropQuest } from '../systems/board.js';
+import { repOf, nextTier, buyPrice, sellPrice } from '../systems/reputation.js';
+import { learn, toggleBar, respec, maxMana } from '../systems/abilities.js';
+import { ABILITIES } from '../data/abilities.js';
+import { REGIONS, REP_TIERS } from '../data/reputation.js';
+import { buy, sell, sellSlots } from '../systems/shop.js';
 import { accept, claim, status, progressOf, rewardText } from '../systems/quests.js';
 import { AMMO, playerWeapon } from '../systems/combat.js';
 import { save, exportSave, importSave } from '../core/save.js';
 import { newState } from '../core/state.js';
-import { iconURL, skillIcon } from '../render/icons.js';
+import { iconURL, skillIcon, abilityIcon } from '../render/icons.js';
 import * as audio from '../audio.js';
 import * as panels from './panels.js';
 import { celebrate } from './levelup.js';
@@ -19,8 +25,8 @@ import { CRAFT_RECIPES } from '../data/recipes.js';
 import { powerLevel } from '../systems/gear.js';
 import { $, esc, btn, bar } from './dom.js';
 
-const TITLES = { bag: 'Items', skills: 'Skills', quests: 'Quests', bestiary: 'Bestiary', map: 'World Map', settings: 'Settings', craft: 'Workshop', log: 'Collection Log' };
-const OVERLAYS = ['map', 'shop', 'craft', 'log']; // closing these returns to the open tab
+const TITLES = { stash: 'Your Stash', rep: 'Reputation', spells: 'Abilities', bag: 'Items', skills: 'Skills', quests: 'Quests', bestiary: 'Bestiary', map: 'World Map', settings: 'Settings', craft: 'Workshop', log: 'Collection Log' };
+const OVERLAYS = ['map', 'shop', 'craft', 'log', 'stash', 'rep']; // closing these returns to the open tab
 const CONFIRM_ABOVE = 100;
 
 export class UI {
@@ -42,6 +48,7 @@ export class UI {
     });
     this.listen();
     this.bindHold();
+    this.bindDrag();
     this.tab = 'bag';
     this.open('bag');
   }
@@ -74,15 +81,62 @@ export class UI {
     }, true);
   }
 
+  // Drag a bag item onto another square. A sideways drag starts at once; otherwise hold briefly, so lists still scroll.
+  bindDrag() {
+    let d = null;
+    const begin = () => {
+      d.active = true;
+      d.ghost = d.el.querySelector('img').cloneNode();
+      d.ghost.className = 'dragghost';
+      document.body.append(d.ghost);
+      d.el.classList.add('lifted');
+      move(d.x, d.y);
+    };
+    const move = (x, y) => { d.ghost.style.left = `${x}px`; d.ghost.style.top = `${y}px`; };
+    const end = () => { if (!d) return; clearTimeout(d.timer); d.ghost?.remove(); d.el.classList.remove('lifted'); d = null; };
+    document.addEventListener('pointerdown', (ev) => {
+      end();
+      const el = ev.target.closest('button[data-slot]');
+      if (!el) return;
+      d = { el, from: Number(el.dataset.slot), x: ev.clientX, y: ev.clientY, sx: ev.clientX, sy: ev.clientY };
+      d.timer = setTimeout(begin, 220);
+    });
+    document.addEventListener('pointermove', (ev) => {
+      if (!d) return;
+      d.x = ev.clientX; d.y = ev.clientY;
+      const dx = Math.abs(d.x - d.sx), dy = Math.abs(d.y - d.sy);
+      if (!d.active && dx > 8 && dx > dy) { clearTimeout(d.timer); begin(); }
+      else if (!d.active && dy > 10) end();
+      if (d?.active) move(d.x, d.y);
+    });
+    document.addEventListener('touchmove', (ev) => { if (d?.active) ev.preventDefault(); }, { passive: false });
+    document.addEventListener('pointerup', (ev) => {
+      if (d?.active) {
+        const to = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-slot]');
+        if (to) moveSlot(this.game.state, d.from, Number(to.dataset.slot));
+        this.dropped = performance.now();
+        this.game.events.emit('changed', {});
+        this.render();
+      }
+      end();
+    });
+    document.addEventListener('pointercancel', end);
+    document.addEventListener('click', (ev) => { // the click that follows a drag is not a tap
+      if (this.dropped && performance.now() - this.dropped < 350 && ev.target.closest('[data-slot]')) { ev.stopPropagation(); ev.preventDefault(); }
+    }, true);
+    document.addEventListener('contextmenu', (ev) => { if (ev.target.closest('.slot')) ev.preventDefault(); });
+    document.addEventListener('dragstart', (ev) => ev.preventDefault());
+  }
+
   listen() {
     const g = this.game, on = (name, fn) => g.events.on(name, fn);
     const changed = () => { this.dirty = true; this.stale = true; };
-    for (const name of ['xp', 'kill', 'gathered', 'trade', 'quest', 'eat', 'changed', 'action', 'questComplete', 'death']) on(name, changed);
+    for (const name of ['boardComplete', 'crafted', 'xp', 'kill', 'gathered', 'trade', 'quest', 'eat', 'changed', 'action', 'questComplete', 'death']) on(name, changed);
     on('message', ({ text }) => this.toast(text));
     on('trade', ({ text }) => { this.toast(text); audio.play('gold'); });
     on('xp', ({ skill, amount }) => this.xpDrop(skill, amount));
     on('levelup', ({ skill, level }) => { celebrate(skill, level); audio.play('levelup'); });
-    on('crafted', ({ recipe }) => { this.toast(`Made ${recipe.qty > 1 ? recipe.qty + ' × ' : ''}${ITEMS[recipe.out].name}`, 'loot'); audio.play('chop'); changed(); });
+    on('crafted', ({ recipe, stashed }) => { this.toast(`Made ${recipe.qty > 1 ? recipe.qty + ' × ' : ''}${ITEMS[recipe.out].name}${stashed ? ' (sent to stash)' : ''}`, 'loot'); audio.play('chop'); changed(); });
     on('kill', ({ monster, drops }) => {
       audio.play('death');
       if (drops.length) this.toast(`Loot: ${drops.map((d) => `${d.qty > 1 ? d.qty + '× ' : ''}${ITEMS[d.id].name}`).join(', ')}`, 'loot');
@@ -100,13 +154,42 @@ export class UI {
     on('waypoint', () => { audio.play('waypoint'); changed(); });
     on('portal', () => audio.play('portal'));
     on('talk', ({ npc }) => this.talk(npc));
+    on('use', ({ object }) => { this.paper = null; this.multi = null; this.close(); if (object === 'board') this.openBoard(); else this.open('stash'); });
+    on('boardRefill', () => { this.toast('New papers on the quest board.', 'level'); changed(); this.boardDirty = true; });
+    on('boardComplete', ({ quest }) => { this.toast(`Quest complete: ${quest.title}! +${quest.gold} gold`, 'level'); audio.play('levelup'); this.boardDirty = true; });
+    on('rep', (info) => this.repGain(info));
+    on('cast', ({ ability }) => audio.play(ability.tree === 'melee' ? 'melee' : ability.tree === 'ranged' ? 'ranged' : 'magic'));
+  }
+
+  repGain({ region, amount, big, unlocked }) {
+    const bar_ = $('#repbar');
+    bar_.classList.remove('flash', 'bigflash'); void bar_.offsetWidth; // restart the animation
+    bar_.classList.add(big ? 'bigflash' : 'flash');
+    this.dirty = true;
+    if (!big && !unlocked.length) return;
+    const box = $('#repflash');
+    box.innerHTML = `<div class="${unlocked.length ? 'tierup' : ''}"><span>★</span><b>+${amount}</b><small>${REGIONS[region].name} reputation</small>${unlocked.map((t) => `<em>Unlocked: ${esc(t.text)}</em>`).join('')}</div>`;
+    box.hidden = false;
+    clearTimeout(this.repTimer);
+    this.repTimer = setTimeout(() => { box.hidden = true; }, unlocked.length ? 3200 : 1700);
+    audio.play(unlocked.length ? 'rare' : 'gold');
+  }
+  openBoard() { this.boardOpen = true; this.renderBoard(); }
+  closeBoard() { this.boardOpen = false; $('#board').hidden = true; }
+  renderBoard() {
+    if (!this.boardOpen) return;
+    const box = $('#board');
+    box.innerHTML = panels.board(this);
+    box.hidden = false;
+    this.boardDirty = false;
   }
 
   toast(text, kind = '') {
     const box = $('#toasts'), el = document.createElement('div');
+    for (const old of [...box.children]) if (old.textContent === text) old.remove(); // never stack the same message
     el.className = `toast ${kind}`; el.textContent = text;
     box.append(el);
-    while (box.children.length > 4) box.firstChild.remove();
+    while (box.children.length > 3) box.firstChild.remove();
     setTimeout(() => el.remove(), 3200);
   }
   // OSRS-style drops: skill icon plus amount, floating up the right side.
@@ -131,7 +214,8 @@ export class UI {
   confirm(text, onYes) { this.modal(`<p>${esc(text)}</p><div class="actions">${btn('Cancel', 'dismiss')}${btn('Confirm', 'yes', '', 'primary')}</div>`, onYes); }
 
   open(panel) {
-    this.panel = panel; this.inspect = null; this.selected = null; this.zone = null; this.openSkill = null;
+    this.panel = panel; this.inspect = null; this.selected = null; this.zone = null; this.openSkill = null; this.multi = null; this.ability = null; this.tree = null;
+    this.closeBoard(); $('#foods').hidden = true;
     if (!OVERLAYS.includes(panel)) this.tab = panel;
     this.closeItem();
     this.collapsed = false;
@@ -141,6 +225,7 @@ export class UI {
   // Leaving the map, a shop or a conversation returns to whichever tab was open before.
   close() {
     $('#dialog').hidden = true;
+    this.closeBoard(); $('#foods').hidden = true; this.multi = null;
     this.closeItem();
     if (OVERLAYS.includes(this.panel)) { this.panel = this.collapsed ? null : this.tab; this.render(true); }
   }
@@ -154,6 +239,8 @@ export class UI {
   back() {
     if (!$('#modal').hidden) { $('#modal').hidden = true; return true; }
     if (!$('#item').hidden) { this.closeItem(); return true; }
+    if (!$('#foods').hidden) { $('#foods').hidden = true; return true; }
+    if (this.boardOpen) { if (this.paper != null) { this.paper = null; this.renderBoard(); } else this.closeBoard(); return true; }
     if (!$('#dialog').hidden || OVERLAYS.includes(this.panel)) { this.close(); return true; }
     if (this.inspect || this.openSkill) { this.inspect = this.openSkill = null; this.render(true); return true; }
     return false;
@@ -166,12 +253,16 @@ export class UI {
     $('#sheet').hidden = !this.panel;
     if (!this.panel) return;
     const body = $('#body'), scroll = body.scrollTop;
+    // Filter rows keep their sideways position when the list is rebuilt.
+    const same = this.drawn === this.panel, sideways = same ? [...body.querySelectorAll('.chips-row')].map((el) => el.scrollLeft) : [];
+    this.drawn = this.panel;
     $('#title').textContent = this.panel === 'shop' ? NPCS[this.shopNpc].title : TITLES[this.panel];
     body.innerHTML = panels[this.panel](this);
     panels.paintPortraits(body);
     body.scrollTop = top ? 0 : scroll;
+    body.querySelectorAll('.chips-row').forEach((el, i) => { el.scrollLeft = sideways[i] || 0; });
     $('#sheet').dataset.panel = this.panel;
-    $('#sheet').classList.toggle('wide', ['map', 'log'].includes(this.panel));
+    $('#sheet').classList.toggle('wide', ['map', 'log', 'stash', 'rep'].includes(this.panel));
   }
 
   showItem(ref) {
@@ -202,6 +293,41 @@ export class UI {
     switch (act) {
       case 'open': return this.toggle(arg);
       case 'close': return this.close();
+      case 'sort': sortInventory(g.state); g.events.emit('changed', {}); return after();
+      case 'multi': this.multi = arg ? new Set() : null; return this.render();
+      case 'mark': if (!this.multi.delete(arg)) this.multi.add(arg); return this.render();
+      case 'quick': { const n = depositMany(g.state, arg); this.toast(n ? `Stored ${n} items` : 'Nothing to store'); g.events.emit('changed', {}); return after(); }
+      case 'stashbag': return this.showItem({ id: g.state.inventory[Number(arg)].id, index: Number(arg), stash: 'in' });
+      case 'stashitem': return this.showItem({ id: arg, stash: 'out' });
+      case 'deposit': deposit(g.state, Number(id), Number(qty)); this.closeItem(); g.events.emit('changed', {}); return after();
+      case 'depositall': depositItem(g.state, arg); this.closeItem(); g.events.emit('changed', {}); return after();
+      case 'withdraw': if (!withdraw(g.state, id, Number(qty))) this.toast('Your bag is full.'); this.closeItem(); g.events.emit('changed', {}); return after();
+      case 'storemarked': for (const k of this.multi) if (k[0] === 'b') deposit(g.state, Number(k.slice(2))); this.multi = new Set(); g.events.emit('changed', {}); return after();
+      case 'takemarked': { let full = false; for (const k of this.multi) if (k[0] === 's' && !withdraw(g.state, k.slice(2))) full = true; if (full) this.toast('Your bag is full.'); this.multi = new Set(); g.events.emit('changed', {}); return after(); }
+      case 'sellpick': return this.showItem({ id: g.state.inventory[Number(arg)].id, index: Number(arg), sale: true });
+      case 'sellslot': {
+        const i = Number(id), s = g.state.inventory[i];
+        if (!s) return this.closeItem();
+        if (Number(qty) >= s.qty) sellSlots(g, [i]); else sell(g, s.id, Number(qty));
+        this.closeItem(); return after();
+      }
+      case 'sellmarked': {
+        const list = [...this.multi].map((k) => Number(k.slice(2)));
+        const gold = list.reduce((n, i) => n + (g.state.inventory[i] ? sellPrice(g.state, g.state.inventory[i].id) * g.state.inventory[i].qty : 0), 0);
+        return this.confirm(`Sell ${list.length} stacks for ${gold} gold?`, () => { sellSlots(g, list); this.multi = new Set(); });
+      }
+      case 'tostash': g.state.settings.craftToStash = !g.state.settings.craftToStash; g.events.emit('changed', {}); return after();
+      case 'paper': this.paper = arg === '' ? null : Number(arg); return this.renderBoard();
+      case 'takequest': takeQuest(g, Number(arg)); this.paper = null; this.dirty = true; return this.renderBoard();
+      case 'dropquest': dropQuest(g, Number(arg)); this.paper = null; this.dirty = true; return this.renderBoard();
+      case 'tree': this.tree = arg; this.ability = null; return this.render(true);
+      case 'ability': this.ability = this.ability === arg ? null : arg; return this.render();
+      case 'learn': learn(g, arg); return after();
+      case 'equipability': toggleBar(g, arg); return after();
+      case 'respec': respec(g, arg); this.ability = null; return after();
+      case 'cast': g.cast(arg); return;
+      case 'foods': return this.foodPicker();
+      case 'pickfood': g.state.settings.food = arg; $('#foods').hidden = true; g.events.emit('changed', {}); return after();
       case 'closeDialog': $('#dialog').hidden = true; return;
       case 'back': return this.close();
       case 'dismiss': $('#modal').hidden = true; return;
@@ -234,16 +360,15 @@ export class UI {
       case 'zone': this.zone = this.zone === arg ? null : arg; this.popZone = true; return this.render();
       case 'skill': this.openSkill = arg || null; return this.render(true);
       case 'inspect': this.inspect = arg || null; return this.render(true);
-      case 'shop': this.shopNpc = arg; this.shopId = NPCS[arg].shop; this.shopTab = 'buy'; this.panel = 'shop'; this.collapsed = false; $('#dialog').hidden = true; return this.render(true);
-      case 'tab': this.shopTab = arg; return this.render(true);
+      case 'shop': this.multi = null; this.shopNpc = arg; this.shopId = NPCS[arg].shop; this.shopTab = 'buy'; this.panel = 'shop'; this.collapsed = false; $('#dialog').hidden = true; return this.render(true);
+      case 'tab': this.shopTab = arg; this.multi = null; return this.render(true);
       case 'buy': {
-        const item = ITEMS[id], cost = item.value * Number(qty);
+        const item = ITEMS[id], cost = buyPrice(g.state, id) * Number(qty);
         const go = () => buy(g, this.shopId, id, Number(qty));
         if (cost >= CONFIRM_ABOVE) return this.confirm(`Buy ${qty} × ${item.name} for ${cost} gold?`, go);
         go(); return after();
       }
-      case 'sell': return this.confirm(`Sell ${qty} × ${ITEMS[id].name} for ${ITEMS[id].sell * Number(qty)} gold?`, () => sell(g, id, Number(qty)));
-      case 'accept': accept(g, arg); this.dirty = true; return this.talk(this.talking);
+            case 'accept': accept(g, arg); this.dirty = true; return this.talk(this.talking);
       case 'claim': claim(g, arg); this.dirty = true; return this.talk(this.talking);
       case 'ask': return this.talk(this.talking, SKILLS[arg].how);
       case 'auto': g.state.settings.autoHunt = !g.state.settings.autoHunt; return after();
@@ -262,6 +387,37 @@ export class UI {
     save(state).then(() => location.reload());
   }
 
+  foodPicker() {
+    const box = $('#foods');
+    if (!box.hidden) { box.hidden = true; return; }
+    const { state } = this.game, chosen = this.game.chosenFood();
+    const ids = [...new Set(state.inventory.filter((s) => s && ITEMS[s.id].heal).map((s) => s.id))];
+    box.innerHTML = ids.map((id) => `<button class="${id === chosen ? 'on' : ''}" data-act="pickfood" data-arg="${id}"><img src="${iconURL(id)}" alt=""><span>${esc(ITEMS[id].name)}<small>+${ITEMS[id].heal} hp · +${ITEMS[id].mana} mana · ×${count(state, id)}</small></span></button>`).join('') || '<small class="dim">No food in your bag. The merchant sells bread.</small>';
+    box.hidden = false;
+  }
+
+  // The eat button shows what you are about to eat and what it gives back.
+  updateFood() {
+    const { state } = this.game, id = this.game.chosenFood();
+    const html = id ? `<img src="${iconURL(id)}" alt="${esc(ITEMS[id].name)}"><span><b class="hp">+${ITEMS[id].heal} HP</b><b class="mp">+${ITEMS[id].mana} MP</b></span><i>${count(state, id)}</i>` : '<span>No food</span>';
+    if (html !== this.foodHtml) { $('#eat').innerHTML = html; this.foodHtml = html; }
+  }
+  updateAbilities() {
+    const g = this.game, { state } = g;
+    const style = playerWeapon(state).style, ids = state.abilities.bar[style] || [];
+    const sig = `${style}:${ids.join()}`, box = $('#abilities');
+    if (sig !== this.barSig) {
+      this.barSig = sig;
+      box.innerHTML = ids.map((id) => `<button class="abil" data-act="cast" data-arg="${id}" aria-label="${ABILITIES[id].name}"><img src="${abilityIcon(id)}" alt=""><i></i><small>${ABILITIES[id].mana}</small></button>`).join('');
+    }
+    for (const el of box.children) {
+      const id = el.dataset.arg, left = g.cooldowns[id] || 0;
+      el.firstElementChild.nextElementSibling.style.height = `${(left / ABILITIES[id].cd) * 100}%`;
+      el.classList.toggle('dry', state.mana < ABILITIES[id].mana);
+      el.classList.toggle('queued', g.queued === id);
+    }
+  }
+
   questMark(npcId) {
     const mine = Object.values(QUESTS).filter((q) => q.giver === npcId).map((q) => status(this.game.state, q.id));
     return mine.includes('ready') ? '?' : mine.includes('available') ? '!' : null;
@@ -270,6 +426,8 @@ export class UI {
   tracker() {
     const { state } = this.game;
     const active = Object.values(QUESTS).find((q) => ['ready', 'active'].includes(status(state, q.id)));
+    const job = state.board.slots.find((q) => q?.taken);
+    if (!active && job) return `${job.title} ${job.have}/${job.count}`;
     if (!active) return status(state, 'first_steps') === 'available' ? 'Tap the ! above Maren, the Town Guide, to begin.' : '';
     if (status(state, active.id) === 'ready') return `${active.name}: return to ${NPCS[active.giver].name}`;
     const i = active.steps.findIndex((s, k) => progressOf(state, active.id, k) < s.count);
@@ -279,12 +437,22 @@ export class UI {
   // Called every frame; only touches the DOM when something visible changed.
   update() {
     const g = this.game, { state } = g;
+    this.updateAbilities();
+    if (this.boardOpen) {
+      if (this.boardDirty) this.renderBoard();
+      else if (state.board.nextAt) {
+        const left = Math.max(0, state.board.nextAt - Date.now()), el = $('#boardclock');
+        const text = `New papers in ${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
+        if (el && el.textContent !== text) el.textContent = text;
+      }
+    }
     const boss = g.monsters.find((m) => m.def.boss && m.alive && (m.engaged || g.target === m));
     const t = g.target;
     const tele = g.monsters.some((m) => m.telegraph && !m.telegraph.dodged);
-    const food = state.inventory.reduce((n, s) => n + (s && ITEMS[s.id].heal ? s.qty : 0), 0);
+    const food = g.chosenFood();
     const ammo = AMMO[playerWeapon(state).style];
-    const key = [state.hp, state.gold, g.area.id, t?.hp, t?.type, boss?.hp, tele, food, ammo && count(state, ammo), this.dirty].join('|');
+    const mana = Math.floor(state.mana);
+    const key = [mana, repOf(state), state.hp, state.gold, g.area.id, t?.hp, t?.type, boss?.hp, tele, food, ammo && count(state, ammo), this.dirty].join('|');
     if (key === this.key) return;
     const redraw = this.dirty;
     this.key = key; this.dirty = false;
@@ -293,7 +461,10 @@ export class UI {
     $('#info').innerHTML = `<b>${g.area.name}</b><span>Lv ${combatLevel(state)} · ⚔ ${powerLevel(state).total} · <span class="gold">${state.gold}g</span>${ammo ? ` · ${count(state, ammo)} arrows` : ''}</span>`;
     $('#target').innerHTML = boss ? `<div class="boss"><b>☠ ${boss.def.name}</b>${bar(boss.hp / boss.def.hp, '#b14bff')}<small>${boss.hp} / ${boss.def.hp}</small></div>`
       : t?.alive ? `<div><b>${t.def.name}</b>${bar(t.hp / t.def.hp, '#e5484d')}</div>` : '';
-    $('#eat').textContent = `Eat (${food})`;
+    $('#mp').innerHTML = `${bar(state.mana / maxMana(state), '#3f86e8')}<span>MP ${mana}/${maxMana(state)}</span>`;
+    const have = repOf(state), next = nextTier(state, g.area.region), prev = [...REP_TIERS].reverse().find((t) => t.at <= have)?.at || 0;
+    $('#repbar').innerHTML = `<b>★ ${REGIONS[g.area.region].name}</b><small>${have.toLocaleString('en-US')}${next ? ` / ${next.at.toLocaleString('en-US')}` : ''}</small>${bar(next ? (have - prev) / (next.at - prev) : 1, '#f2c14e')}`;
+    this.updateFood();
     $('#dodge').hidden = !tele;
     $('#portal').hidden = !!g.area.safe;
     if (redraw) {
@@ -307,7 +478,7 @@ export class UI {
         }
       }
       // Other panels re-render only when their contents can have changed.
-      const sig = JSON.stringify([state.inventory, state.equipment, state.gold, state.quests, state.pending, state.kills, state.waypoints, state.collection]);
+      const sig = JSON.stringify([state.inventory, state.equipment, state.gold, state.quests, state.pending, state.kills, state.waypoints, state.collection, state.stash, state.board, state.abilities, state.settings.craftToStash, repOf(state)]);
       if (this.stale && this.panel && !['settings', 'skills'].includes(this.panel) && sig !== this.sig) this.render();
       this.sig = sig;
     }

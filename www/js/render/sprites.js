@@ -15,61 +15,182 @@ function head(c, skin, hair, helm, hat) {
   oval(c, OUTLINE, 6, -52, 1.3, 2, null);
 }
 
-// pose: { t, moving, attack (0..1 progress or null), hit, gather, style, dead }
+// Legs as [hip, knee, foot] for one side. A full stride takes about 470 ms.
+function legPose(pose, s) {
+  const { t, moving, gather } = pose;
+  if (moving) {
+    const p = t / 75 + (s > 0 ? Math.PI : 0), swing = Math.sin(p), lift = Math.max(0, Math.cos(p));
+    return [[s * 2, -22], [swing * 8 + 3, -13 - lift * 5], [swing * 13, -3 - lift * 9]];
+  }
+  if (gather?.kind === 'forage') return [[s * 2, -17], [s * 4 + 8, -9], [s * 6, -3]];
+  if (gather) return [[s * 3, -22], [s * 6, -12], [s * 8, -3]];
+  return [[s * 3, -22], [s * 4, -12], [s * 4, -3]];
+}
+
+function offhand(c, look, t) {
+  if (look.shape === 'orb') {
+    const y = -40 + Math.sin(t / 350) * 3;
+    glow(c, look.color, -19, y, 16);
+    oval(c, look.color, -19, y, 6.5, 6.5); oval(c, look.trim, -21, y - 2, 2, 2, null);
+    oval(c, '#0000', -19, y, 10, 3.5, look.trim, Math.sin(t / 700) * 0.5);
+  } else if (look.shape === 'book') {
+    const y = -34 + Math.sin(t / 420) * 2;
+    shape(c, look.color, [[-27, y - 9], [-18, y - 6], [-9, y - 9], [-9, y + 6], [-18, y + 9], [-27, y + 6]]);
+    shape(c, '#f4ecd0', [[-25, y - 7], [-18, y - 4], [-11, y - 7], [-11, y + 3], [-18, y + 6], [-25, y + 3]], null);
+    line(c, look.color, 1.5, [[-18, y - 4], [-18, y + 6]]);
+    glow(c, look.trim, -18, y - 10, 10);
+  } else {
+    shape(c, look.color, [[-20, -40], [-6, -38], [-7, -26], [-13, -19], [-21, -27]]);
+    line(c, look.trim, 2.5, [[-13, -36], [-13, -23]]); line(c, look.trim, 2.5, [[-19, -33], [-8, -32]]);
+  }
+}
+
+// Where the hand is and what it holds while working. Every job moves differently.
+function workPose(c, gather, t) {
+  const cycle = (ms) => (t % ms) / ms;
+  const ease = (x) => x * x;
+  if (gather.kind === 'chop') {          // wind back, then a flat swing into the trunk
+    const p = cycle(720), back = p < 0.62 ? p / 0.62 : 1 - ease((p - 0.62) / 0.38) * 1;
+    const angle = 1.55 - back * 2.1, hand = [15 - back * 14, -29 - back * 6];
+    return { hand, angle, twist: -back * 0.1, after: () => {
+      if (p > 0.95 || p < 0.14) for (let i = 0; i < 5; i++) { const q = (p + 0.05) % 1 * 5; shape(c, '#d9b77a', [[34 + q * (i - 2) * 9, -30 + i * 3 - q * 14 + q * q * 18], [38 + q * (i - 2) * 9, -28 + i * 3 - q * 14 + q * q * 18], [34 + q * (i - 2) * 9, -26 + i * 3 - q * 14 + q * q * 18]], null); }
+    } };
+  }
+  if (gather.kind === 'mine') {          // high overhead lift, heavy drop
+    const p = cycle(900), up = p < 0.7 ? Math.sin((p / 0.7) * Math.PI / 2) : 1 - ease((p - 0.7) / 0.3);
+    const angle = 2.0 - up * 2.5, hand = [16 - up * 11, -22 - up * 30];
+    return { hand, angle, twist: (1 - up) * 0.16, after: () => {
+      if (p > 0.97 || p < 0.16) { const q = ((p + 0.03) % 1) * 5; for (let i = 0; i < 6; i++) { const a = -0.4 - i * 0.45; line(c, i % 2 ? '#ffe27a' : '#ffffff', 2, [[36 + Math.cos(a) * q * 14, -10 + Math.sin(a) * q * 14], [36 + Math.cos(a) * (q * 14 + 5), -10 + Math.sin(a) * (q * 14 + 5)]]); } }
+    } };
+  }
+  if (gather.kind === 'fish') {          // rod held out, float bobbing, a sharp tug now and then
+    const p = cycle(2600), tug = p > 0.82 ? Math.sin((p - 0.82) / 0.18 * Math.PI) : 0;
+    const hand = [13, -31 - tug * 8], angle = 0.95 - tug * 0.55;
+    return { hand, angle, twist: -tug * 0.08, rod: true, after: () => {
+      const tip = [hand[0] + Math.sin(angle) * 30, hand[1] - Math.cos(angle) * 30], bx = 56, by = -2 + Math.sin(t / 240) * 1.5 + tug * 5;
+      line(c, '#e8f6ff', 0.9, [tip, [(tip[0] + bx) / 2, (tip[1] + by) / 2 + 8 - tug * 10], [bx, by]]);
+      oval(c, '#e5604d', bx, by, 3, 3); oval(c, '#fff', bx, by - 1.5, 1.5, 1.2, null);
+      for (const k of [0, 0.5]) { const q = (t / 1100 + k) % 1; c.globalAlpha = (1 - q) * 0.8; oval(c, '#0000', bx, 1, 3 + q * 13, 1 + q * 3, '#dff6ff'); c.globalAlpha = 1; }
+      if (tug > 0.5) for (const d of [-1, 1]) oval(c, '#cfefff', bx + d * 6, -6 - tug * 6, 1.6, 2.4, null);
+    } };
+  }
+  if (gather.kind === 'forage') {        // crouch, reach down, pluck, drop into the basket
+    const p = cycle(1100), reach = Math.sin(p * Math.PI);
+    const hand = [6 + reach * 20, -22 + reach * 15];
+    return { hand, angle: null, twist: 0.22, crouch: 6, after: () => {
+      shape(c, '#b98a4a', [[-24, -11], [-8, -11], [-10, 0], [-22, 0]]); line(c, '#6b4a2a', 1.5, [[-23, -6], [-9, -6]]);
+      c.beginPath(); c.moveTo(-23, -11); c.quadraticCurveTo(-16, -21, -9, -11); c.strokeStyle = '#6b4a2a'; c.lineWidth = 2; c.stroke();
+      for (const [x, y] of [[-20, -12], [-15, -13], [-11, -12]]) oval(c, '#8ee06a', x, y, 2.6, 2);
+      if (p > 0.35 && p < 0.8) oval(c, '#8ee06a', hand[0] + 2, hand[1] - 2, 3.5, 2.5);
+      if (p > 0.4 && p < 0.7) for (let i = 0; i < 3; i++) oval(c, '#c8f59a', 26 + i * 6, -8 - (p - 0.4) * 50 - i * 3, 1.8, 1.2, null);
+    } };
+  }
+  // cooking: slow stir with a pan
+  const a = t / 260, hand = [18 + Math.cos(a) * 3, -27 + Math.sin(a) * 2];
+  return { hand, angle: null, twist: 0.05, after: () => {
+    oval(c, '#55525c', hand[0] + 14, hand[1] + 4, 11, 4); line(c, '#3a3840', 3, [hand, [hand[0] + 5, hand[1] + 3]]);
+    for (let i = 0; i < 3; i++) { const q = (t / 900 + i / 3) % 1; c.globalAlpha = 0.6 * (1 - q); oval(c, '#eee', hand[0] + 12 + i * 3 + Math.sin(q * 6) * 3, hand[1] - q * 22, 2 + q * 3, 2 + q * 3, null); c.globalAlpha = 1; }
+  } };
+}
+
+// pose: { t, moving, attack (0..1 progress or null), casting, gather: { kind, look } | null, lich }
 export function drawHero(c, equipment, pose) {
-  const { t, moving } = pose;
+  const { t, moving, gather } = pose;
   const w = equipment.weapon && ITEMS[equipment.weapon];
   const eq = (slot) => equipment[slot] && ITEMS[equipment[slot]].look;
-  const body = eq('body') || { color: '#2f7f86', trim: '#e6c46a' };
+  const lich = pose.lich;
+  const body = lich ? { color: '#1f3a2e', trim: '#7dffb0', shape: 'robe' } : eq('body') || { color: '#2f7f86', trim: '#e6c46a' };
   const legs = eq('legs') || { color: '#4d4258', trim: '#2f2836' };
   const boots = eq('feet') || { color: '#4a2f22' };
   const gloves = eq('hands');
-  const step = moving ? Math.sin(t / 90) * 8 : 0;
-  const bob = moving ? Math.abs(Math.cos(t / 90)) * -2 : Math.sin(t / 500) * 0.8;
+  const bob = moving ? -Math.abs(Math.cos(t / 75)) * 3.5 : Math.sin(t / 500) * 0.8;
+  const work = gather && !moving ? gather : null;
 
+  if (moving) for (let i = 0; i < 3; i++) { const q = (t / 330 + i / 3) % 1; c.globalAlpha = 0.45 * (1 - q); oval(c, '#e8dcc0', -10 - q * 20, -2 - q * 6, 2 + q * 5, 1.5 + q * 3, null); c.globalAlpha = 1; }
   for (const s of [-1, 1]) {           // legs and boots
-    limb(c, legs.color, 6.5, [[s * 3, -22], [s * 4 + s * step * 0.5, -12], [s * 4 + s * step, -3]]);
-    limb(c, boots.color, eq('feet') ? 6.5 : 5, [[s * 4 + s * step, -3], [s * 4 + s * step + 5, -2]]);
+    const [hip, knee, foot] = legPose({ t, moving, gather: work }, s);
+    limb(c, legs.color, 6.5, [hip, knee, foot]);
+    limb(c, boots.color, eq('feet') ? 6.5 : 5, [foot, [foot[0] + 5, foot[1] + 1]]);
   }
+  c.save();
   c.translate(0, bob);
-  if (body.shape === 'robe') shape(c, body.color, [[-10, -40], [9, -40], [13, -9], [-12, -9]]);
-  else shape(c, body.color, [[-10, -42], [9, -42], [11, -20], [-10, -20]]);
-  shape(c, body.color, [[-10, -42], [9, -42], [10, -24], [-10, -24]]);
+  const kindOfWork = work ? work.kind : null;
+  const lean = moving ? 0.2 : pose.attack != null && w?.style === 'melee' ? Math.sin(pose.attack * Math.PI) * 0.18 : 0;
+  const crouch = kindOfWork === 'forage' ? 7 : 0;
+  c.translate(0, crouch); c.translate(0, -22); c.rotate(lean + (kindOfWork === 'forage' ? 0.22 : kindOfWork === 'mine' ? Math.max(0, Math.sin(t / 143)) * 0.1 : 0)); c.translate(0, 22);
+
+  const shield = eq('shield');
+  const armSwing = moving ? Math.sin(t / 75) * 10 : 0;
+  if (moving) limb(c, body.color, 4.5, [[-4, -39], [-7 - armSwing * 0.4, -31], [-6 - armSwing, -27]]);   // far arm pumps while running
+  if (body.shape === 'robe') shape(c, body.color, [[-10, -40], [9, -40], [13, -9], [-12 - (moving ? 4 : 0), -9]]);
+  shape(c, body.color, [[-10, -42], [9, -42], [10, -21], [-10, -21]]);
   line(c, body.trim, 2.5, [[-10, -23], [10, -23]]);
   line(c, body.trim, 2, [[1, -41], [1, body.shape === 'robe' ? -10 : -25]]);
   if (body.shape === 'plate') for (const x of [-10, 9]) oval(c, body.color, x, -40, 5, 4);
   const amulet = eq('neck');
   if (amulet) { line(c, amulet.color, 1.2, [[-4, -42], [1, -35], [6, -42]]); oval(c, amulet.trim, 1, -34, 2.5, 2.5); }
-  head(c, '#f0bd94', '#8a4b25', eq('head'), null);
-
-  const shield = eq('shield');
-  if (shield) {          // carried on the far arm so it never hides the weapon
-    shape(c, shield.color, [[-20, -40], [-6, -38], [-7, -26], [-13, -19], [-21, -27]]);
-    line(c, shield.trim, 2.5, [[-13, -36], [-13, -23]]); line(c, shield.trim, 2.5, [[-19, -33], [-8, -32]]);
-  }
+  head(c, lich ? '#dfe8d8' : '#f0bd94', lich ? '#9dffc8' : '#8a4b25', lich ? null : eq('head'), null);
+  if (lich) { for (const x of [-9, -2, 5]) shape(c, '#c9a24b', [[x, -61], [x + 2.5, -73], [x + 5, -61]]); oval(c, '#7dffb0', 6, -52, 2, 2.5, null); glow(c, '#7dffb0', 0, -35, 40); }
+  if (shield) offhand(c, shield, t);
 
   // weapon arm: the equipped weapon is always drawn, held out from the body
   const kind = w?.style || 'melee';
   const a = pose.attack;
   let hand = [15, -27], angle = kind === 'melee' ? 0.75 : kind === 'magic' ? 0.25 : 0.1, pull = 0;
+  if (moving) { hand = [12 + armSwing * 0.7, -29]; angle = kind === 'melee' ? 1.5 : 0.7; }
   if (a != null && kind === 'melee') { angle = -1.1 + Math.min(1, a * 1.6) * 3; hand = [12 + Math.sin(a * Math.PI) * 10, -36 + a * 10]; }
   else if (a != null && kind === 'ranged') { hand = [19, -35]; angle = 0; pull = a < 0.5 ? a * 2 : 0; }
   else if (a != null) { hand = [17, -38]; angle = Math.sin(a * Math.PI) * 0.7; }
+  if (pose.casting) { hand = [16, -44]; angle = 0.1; glow(c, pose.casting, 18, -52, 18); }
 
-  if (pose.gather) {     // tool in the main hand, weapon stays out in the other
-    if (w) { c.save(); c.translate(-14, -28); c.rotate(-0.8); drawWeapon(c, w.look, t); c.restore(); limb(c, body.color, 5, [[-4, -39], [-14, -28]]); }
-    const s = Math.sin(t / 130); hand = [15, -30 + s * 6]; angle = 1.2 + s * 0.8;
+  let job = null;
+  if (work) {          // tool in the main hand, weapon slung on the back
+    if (w) { c.save(); c.translate(-9, -34); c.rotate(-0.8); c.scale(0.85, 0.85); drawWeapon(c, w.look, t); c.restore(); }
+    job = workPose(c, work, t);
+    hand = job.hand; angle = job.angle;
   }
-  limb(c, body.color, 5.5, [[3, -39], [hand[0] * 0.6, hand[1] - 4], hand]);
+  const elbow = [hand[0] * 0.55, (hand[1] - 39) / 2 + 3];
+  limb(c, body.color, 5.5, [[3, -39], elbow, hand]);
   c.save(); c.translate(hand[0], hand[1]);
-  if (pose.gather) {
-    limb(c, '#8a5a2b', 3, [[0, 4], [Math.sin(angle) * 20, -Math.cos(angle) * 20]]);
-    oval(c, '#c9d2dd', Math.sin(angle) * 20, -Math.cos(angle) * 20, 5, 4);
+  if (work) {
+    if (work.look && angle != null) {
+      c.rotate(angle);
+      if (job.rod) limb(c, '#a9743f', 2, [[0, 6], [0, -30]]);
+      else {
+        limb(c, '#8a5a2b', 3, [[0, 7], [0, -24]]);
+        if (work.kind === 'chop') shape(c, work.look.head, [[0, -26], [13, -30], [15, -16], [0, -18]]);
+        else limb(c, work.look.head, 3.5, [[-13, -18], [0, -25], [13, -18]]);
+      }
+    }
   } else if (w) { c.rotate(angle); c.scale(1.08, 1.08); drawWeapon(c, w.look, t, pull); }
   c.restore();
   oval(c, gloves && !['ring', 'bracelet'].includes(gloves.shape) ? gloves.color : '#f0bd94', hand[0], hand[1], 3.4, 3.4);
   if (gloves?.shape === 'ring') oval(c, gloves.trim, hand[0] + 2, hand[1], 1.3, 1.3, null);
   if (gloves?.shape === 'bracelet') line(c, gloves.color, 2.5, [[hand[0] - 4, hand[1] - 2], [hand[0] - 2, hand[1] + 3]]);
+  c.restore();
+  job?.after();
+}
+
+export function drawSummon(c, s, t) {
+  oval(c, '#0004', 0, 1, 14, 3, null);
+  const lunge = s.swing ? Math.sin((1 - s.swing / 300) * Math.PI) * 9 : 0;
+  c.translate(lunge, 0);
+  if (s.kind === 'wolf') {
+    const run = s.moving ? Math.sin(t / 60) * 6 : 0;
+    for (const [x, d] of [[-10, 1], [-5, -1], [8, -1], [13, 1]]) limb(c, '#6e665c', 3.5, [[x, -13], [x + d * run, 0]]);
+    oval(c, '#8a8276', 0, -16, 16, 8);
+    limb(c, '#8a8276', 4, [[-14, -18], [-24, -26 + Math.sin(t / 200) * 3]]);
+    oval(c, '#9a9286', 17, -22, 8, 7); shape(c, '#9a9286', [[13, -28], [15, -36], [20, -28]]); shape(c, '#8a8276', [[22, -23], [31, -20], [22, -17]]);
+    oval(c, '#ffd23f', 20, -23, 1.6, 1.6, null);
+  } else {
+    const run = s.moving ? Math.sin(t / 90) * 6 : 0;
+    for (const d of [-1, 1]) limb(c, '#e8e4d0', 3, [[d * 2, -17], [d * 4 + d * run, -1]]);
+    limb(c, '#e8e4d0', 3.5, [[0, -17], [0, -36]]);
+    for (const y of [-33, -28, -23]) line(c, '#e8e4d0', 2, [[-7, y], [7, y]]);
+    oval(c, '#f2eedb', 1, -43, 8, 8); for (const x of [1, 6]) oval(c, '#7dffb0', x, -44, 1.8, 2.2, null);
+    limb(c, '#e8e4d0', 3, [[2, -32], [12, -26 - lunge]]);
+    line(c, '#aab4c2', 2.5, [[12, -26 - lunge], [22, -40 - lunge * 0.5]]);
+  }
 }
 
 export function drawNpc(c, look, t, seed) {

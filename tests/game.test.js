@@ -21,6 +21,12 @@ import { accept, claim, status, notify } from '../www/js/systems/quests.js';
 import { rollDrops, chanceText } from '../www/js/systems/loot.js';
 import { kill, spawnMonster, playerStats } from '../www/js/systems/combat.js';
 import { startGather } from '../www/js/systems/gathering.js';
+import { ABILITIES } from '../www/js/data/abilities.js';
+import { learn, respec, cast, points, maxMana } from '../www/js/systems/abilities.js';
+import { refreshBoard, takeQuest, BOARD_SIZE, REFILL_MS } from '../www/js/systems/board.js';
+import { addRep, perks, buyPrice, sellPrice } from '../www/js/systems/reputation.js';
+import { deposit, depositMany, withdraw, stashCount } from '../www/js/systems/stash.js';
+import { sellSlots } from '../www/js/systems/shop.js';
 
 // Deterministic random numbers so tests repeat exactly.
 const seeded = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -226,17 +232,11 @@ test('tutorial completes through real actions and can only be claimed once', () 
   assert.equal(inv.count(game.state, 'ash_bow'), 1);
 });
 
-test('collect quests consume materials; chains unlock in order', () => {
+test('collect story steps still work and nothing is repeatable', () => {
+  assert.ok(Object.values(QUESTS).every((q) => !q.repeatable));
   const game = newGame();
-  assert.equal(accept(game, 'webbed_path'), false);
-  accept(game, 'materials');
-  inv.add(game.state, 'ash_log', 8); inv.add(game.state, 'copper_ore', 6);
-  assert.ok(claim(game, 'materials'));
-  assert.equal(inv.count(game.state, 'ash_log'), 2);
-  accept(game, 'clearing');
-  for (let i = 0; i < 5; i++) notify(game, 'kill', 'forest_spider');
-  claim(game, 'clearing');
-  assert.equal(status(game.state, 'webbed_path'), 'available');
+  assert.equal(accept(game, 'first_steps'), true);
+  assert.equal(accept(game, 'first_steps'), false);
 });
 
 test('all gathering skills and cooking work', () => {
@@ -263,6 +263,7 @@ test('tool and level requirements are enforced', () => {
   assert.equal(startGather(game, game.nodes[0]), false);
   game.enter('woods', 100);
   game.state.inventory.fill(null);
+  game.state.equipment.axe = null;
   assert.equal(startGather(game, game.nodes[0]), false);
 });
 
@@ -343,4 +344,115 @@ test('saves round-trip, and old or damaged saves are repaired', () => {
   assert.equal(fixed.equipment.weapon, null);
   assert.equal(fixed.area, 'greyhaven');
   assert.throws(() => importSave('garbage'));
+});
+
+test('the board has six quests, refills only empty pins after 30 minutes, and quests pay out by themselves', () => {
+  const game = newGame(4), { state } = game;
+  assert.equal(state.board.slots.filter(Boolean).length, BOARD_SIZE);
+  state.board.slots[0] = { type: 'collect', target: 'ash_log', count: 3, art: 'log', title: 'T', tier: 1, difficulty: 'Easy', gold: 50, rep: 120, taken: false, have: 0 };
+  const kept = state.board.slots[1];
+  inv.give(game, 'ash_log', 3);
+  assert.equal(state.board.slots[0].have, 0, 'untaken quests do not count');
+  takeQuest(game, 0);
+  const gold = state.gold, rep = state.rep.greyhaven;
+  inv.give(game, 'ash_log', 2); inv.give(game, 'ash_log', 1);
+  assert.equal(state.board.slots[0], null);
+  assert.equal(state.gold, gold + 50);
+  assert.equal(state.rep.greyhaven, rep + 120);
+  const due = state.board.nextAt;
+  assert.ok(due > Date.now());
+  assert.equal(refreshBoard(state, seeded(2), due - 1000), false);
+  assert.equal(state.board.slots[0], null);
+  assert.equal(refreshBoard(state, seeded(2), due + 1), true);
+  assert.ok(state.board.slots[0]);
+  assert.equal(state.board.slots[1], kept);
+  assert.ok(REFILL_MS === 1800000);
+});
+
+test('reputation unlocks better drops, prices and harder quests', () => {
+  const game = newGame();
+  assert.equal(perks(game.state).drop, 0);
+  const buyAt0 = buyPrice(game.state, 'iron_body'), sellAt0 = sellPrice(game.state, 'iron_body');
+  addRep(game, 30000);
+  assert.ok(perks(game.state).drop > 0);
+  assert.equal(perks(game.state).quest, 3);
+  assert.ok(buyPrice(game.state, 'iron_body') < buyAt0);
+  assert.ok(sellPrice(game.state, 'iron_body') > sellAt0);
+  for (const id of Object.values(SHOPS).flat()) assert.ok(sellPrice(game.state, id) < buyPrice(game.state, id), id);
+});
+
+test('the stash stacks everything, including equipment, and crafting draws from it', () => {
+  const game = newGame(), { state } = game;
+  inv.add(state, 'iron_sword'); inv.add(state, 'iron_sword'); inv.add(state, 'copper_ore', 3); inv.add(state, 'tin_ore', 2);
+  deposit(state, slotOf(game, 'iron_sword'));
+  depositMany(state, 'stack');
+  assert.equal(stashCount(state, 'iron_sword'), 2);
+  depositMany(state, 'materials');
+  assert.equal(inv.count(state, 'copper_ore'), 0);
+  const recipe = CRAFT_RECIPES.find((r) => r.out === 'bronze_sword');
+  state.settings.craftToStash = true;
+  assert.ok(craft(game, recipe));
+  assert.equal(stashCount(state, 'bronze_sword'), 1);
+  assert.equal(stashCount(state, 'copper_ore'), 0);
+  assert.equal(withdraw(state, 'iron_sword', 5), 2);
+  state.inventory = state.inventory.map(() => ({ id: 'rusty_sword', qty: 1 }));
+  state.settings.craftToStash = false;
+  state.stash = { copper_ore: 3, tin_ore: 2 };
+  assert.ok(craft(game, recipe));
+  assert.equal(stashCount(state, 'bronze_sword'), 1, 'a full bag sends the item to the stash');
+});
+
+test('sorting, dragging and multi-selling keep every item', () => {
+  const game = newGame(), { state } = game;
+  inv.add(state, 'ash_log', 40); inv.add(state, 'brood_leg', 1);
+  state.inventory[20] = { id: 'ash_log', qty: 5 };
+  inv.moveSlot(state, 20, slotOf(game, 'ash_log'));
+  assert.equal(inv.count(state, 'ash_log'), 45);
+  inv.sortInventory(state);
+  assert.equal(inv.count(state, 'ash_log'), 45);
+  assert.equal(inv.count(state, 'brood_leg'), 1);
+  assert.equal(state.inventory[0].id, 'rusty_sword');
+  const gold = state.gold, i = slotOf(game, 'ash_log');
+  const expected = sellPrice(state, 'ash_log') * state.inventory[i].qty;
+  assert.equal(sellSlots(game, [i, i]), expected);
+  assert.equal(state.gold, gold + expected);
+});
+
+test('tools have their own slots and old saves move theirs across', () => {
+  const state = newState();
+  assert.equal(state.equipment.axe, 'bronze_axe');
+  const old = { xp: {}, inventory: [{ id: 'iron_axe', qty: 1 }, { id: 'bronze_pick', qty: 1 }], equipment: {} };
+  const moved = migrate(old);
+  assert.equal(moved.equipment.axe, 'iron_axe');
+  assert.equal(moved.equipment.pick, 'bronze_pick');
+  assert.equal(moved.inventory.filter((s) => s && ITEMS[s.id].type === 'tool' && s.id === 'iron_axe').length, 0);
+});
+
+test('every ability can be learned and cast; respec is free', () => {
+  for (const a of Object.values(ABILITIES)) {
+    const game = newGame(9), { state } = game;
+    for (const k of ['attack', 'strength', 'ranged', 'magic', 'hitpoints']) state.xp[k] = xpForLevel(99);
+    state.hp = maxHp(state); state.mana = maxMana(state);
+    state.equipment.weapon = { melee: 'iron_sword', ranged: 'ash_bow', magic: 'ember_staff' }[a.tree];
+    inv.add(state, 'arrow', 500);
+    if (a.parent) assert.equal(learn(game, a.id), false, `${a.id} needs its parent`);
+    const chain = []; for (let x = a; x; x = ABILITIES[x.parent]) chain.unshift(x.id);
+    chain.forEach((id) => assert.ok(learn(game, id), id));
+    game.enter('woods', 600);
+    assert.equal(cast(game, a.id), true, a.id);
+    run(game, 3000);
+    assert.ok(state.mana >= 0);
+    const before = points(state, a.tree);
+    respec(game, a.tree);
+    assert.equal(points(state, a.tree), before + chain.length);
+  }
+});
+
+test('food restores mana and mana refills over time', () => {
+  const game = newGame(), { state } = game;
+  state.hp = 5; state.mana = 0;
+  assert.ok(game.eat('bread'));
+  assert.equal(state.mana, 6);
+  run(game, 3000);
+  assert.ok(state.mana > 6);
 });

@@ -1,14 +1,16 @@
 import { NPCS } from '../data/npcs.js';
 import { ITEMS } from '../data/items.js';
-import { drawHero, drawNpc, drawSpider } from './sprites.js';
+import { drawHero, drawNpc, drawSpider, drawSummon } from './sprites.js';
+import { castEffect, drawEffect } from './effects.js';
+import { bestTool } from '../systems/gathering.js';
 import { skillIcon } from './icons.js';
-import { drawBackdrop, drawGround, drawProps, drawNode, drawExit, drawWaypoint } from './scenery.js';
+import { drawBackdrop, drawGround, drawProps, drawNode, drawExit, drawWaypoint, drawBoard, drawStash } from './scenery.js';
 import { shape, oval, line, glow } from './draw.js';
 
 export class Renderer {
   constructor(canvas, game) {
     this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.game = game;
-    this.t = 0; this.camX = 0; this.floats = []; this.shots = []; this.playerAnim = { attack: 0, hit: 0 };
+    this.t = 0; this.camX = 0; this.floats = []; this.shots = []; this.effects = []; this.playerAnim = { attack: 0, hit: 0 };
     this.resize();
     new ResizeObserver(() => this.resize()).observe(canvas); // also fires when the bottom panel opens or closes
     this.listen();
@@ -26,26 +28,31 @@ export class Renderer {
 
   listen() {
     const g = this.game, e = g.events;
-    e.on('area', () => { this.floats = []; this.shots = []; this.snap = true; this.unlockFx = null; });
+    e.on('area', () => { this.floats = []; this.shots = []; this.effects = []; this.snap = true; this.unlockFx = null; });
+    e.on('cast', (info) => { this.effects.push(castEffect(info, g.state.x)); this.playerAnim.cast = 320; this.playerAnim.castColor = info.ability.color; });
+    e.on('damage', ({ monster, damage, color, delay }) => {
+      const y = -30 * monster.def.look.scale - 14;
+      this.floats.push({ x: monster.x + (Math.random() * 30 - 15), y: y - Math.random() * 10, text: damage ? String(damage) : 'miss', color: damage ? color || '#fff' : '#9bb0c8', big: !!damage, age: -(delay || 0) });
+      if (damage) monster.anim.hit = 200;
+    });
+    e.on('healed', ({ amount }) => this.float(g.state.x, -90, `+${amount} hp`, '#7dff9a', true));
+    e.on('rep', ({ amount, big }) => { this.float(g.state.x + (big ? 0 : 16), big ? -108 : -96, `★ +${amount}${big ? ' reputation' : ''}`, '#ffd86a', big); if (big) this.repFx = 1400; });
     e.on('waypoint', ({ waypoint }) => { this.unlockFx = { ...waypoint, age: 0 }; });
     e.on('arrive', () => { this.arriveFx = 700; });
-    e.on('playerAttack', ({ monster, style, damage }) => {
+    e.on('playerAttack', ({ monster, style }) => {
       const delay = style === 'melee' ? 150 : 260;
       this.playerAnim.attack = 360;
-      const y = -30 * monster.def.look.scale - 14;
       if (style !== 'melee') {
         const weapon = ITEMS[g.state.equipment.weapon];
         this.shots.push({ x0: g.state.x + g.facing * 18, x1: monster.x, y0: -36, y1: -18 * monster.def.look.scale, age: 0, life: delay, style, color: weapon?.look.gem || '#fff' });
       }
-      this.floats.push({ x: monster.x + (Math.random() * 20 - 10), y, text: damage ? String(damage) : 'miss', color: damage ? '#fff' : '#9bb0c8', big: !!damage, age: -delay });
-      if (damage) monster.anim.hit = 200;
     });
     e.on('monsterAttack', ({ monster }) => { monster.anim.attack = 360; });
     e.on('playerHit', ({ damage }) => { if (damage) this.playerAnim.hit = 250; this.float(g.state.x, -80, damage ? `-${damage}` : 'blocked', damage ? '#ff5a5a' : '#9bb0c8', !!damage); });
     e.on('kill', ({ monster, gold }) => { monster.anim.dead = 700; this.float(monster.x, -70, `+${gold}g`, '#ffd23f', true); });
     e.on('gathered', ({ node, id }) => this.float(node.x, -90, `+1 ${ITEMS[id].name}`, '#d8ffb0'));
     e.on('depleted', ({ node }) => this.float(node.x, -60, 'depleted', '#bbb'));
-    e.on('eat', ({ id }) => this.float(g.state.x, -90, `+${ITEMS[id].heal} hp`, '#7dff9a', true));
+    e.on('eat', ({ id }) => { this.float(g.state.x, -90, `+${ITEMS[id].heal} hp`, '#7dff9a', true); if (ITEMS[id].mana) this.float(g.state.x + 6, -74, `+${ITEMS[id].mana} mp`, '#6fc4ff'); });
     e.on('dodge', () => this.float(g.state.x, -92, 'DODGE!', '#7fdcff', true));
     e.on('levelup', () => { this.levelFx = 1600; });
     e.on('rare', () => { this.rareFx = 2500; });
@@ -59,14 +66,16 @@ export class Renderer {
   update(dt) {
     this.t += dt;
     const a = this.playerAnim;
-    a.attack = Math.max(0, a.attack - dt); a.hit = Math.max(0, a.hit - dt);
+    a.attack = Math.max(0, a.attack - dt); a.cast = Math.max(0, (a.cast || 0) - dt); a.hit = Math.max(0, a.hit - dt);
     for (const m of this.game.monsters) for (const k of ['attack', 'hit', 'dead']) if (m.anim[k] > 0) m.anim[k] = Math.max(0, m.anim[k] - dt);
     for (const f of this.floats) f.age += dt;
     this.floats = this.floats.filter((f) => f.age < 1100);
+    for (const fx of this.effects) fx.age += dt;
+    this.effects = this.effects.filter((fx) => fx.age < fx.life);
     for (const s of this.shots) s.age += dt;
     this.shots = this.shots.filter((s) => s.age < s.life);
     if (this.unlockFx && (this.unlockFx.age += dt) > 2600) this.unlockFx = null;
-    for (const k of ['levelFx', 'rareFx', 'quake', 'arriveFx']) this[k] = Math.max(0, (this[k] || 0) - dt);
+    for (const k of ['levelFx', 'rareFx', 'quake', 'arriveFx', 'repFx']) this[k] = Math.max(0, (this[k] || 0) - dt);
     const viewW = this.w / this.scale, area = this.game.area;
     const want = area.width <= viewW ? (area.width - viewW) / 2 : Math.max(0, Math.min(area.width - viewW, this.game.state.x - viewW / 2));
     this.camX = this.snap || this.camX == null ? want : this.camX + (want - this.camX) * Math.min(1, dt / 120);
@@ -110,6 +119,10 @@ export class Renderer {
         c.fillStyle = '#9dff6a'; c.fillRect(-25, tall + 7, 50 * Math.min(1, g.gather.elapsed / g.gather.total), 5);
       }
     });
+    for (const o of area.objects) at(o.x, () => {
+      if (o.id === 'board') { drawBoard(c, state.board.slots, t); label('Quest Board', -101, '#ffe9a8'); }
+      else { drawStash(c, t); label('Your Stash', -52, '#ffe9a8'); }
+    });
     for (const spot of area.npcs) at(spot.x, () => {
       const npc = NPCS[spot.id];
       oval(c, '#0004', 0, 1, 14, 4, null);
@@ -126,6 +139,8 @@ export class Renderer {
       drawSpider(c, m.def.look, { t: t + m.home * 7, attack: m.anim.attack ? 1 - m.anim.attack / 420 : null, hit: m.anim.hit, rear, dead: m.alive ? 0 : 1 - m.anim.dead / 700 });
       c.restore();
       if (!m.alive) return;
+      if (m.stun > 0) for (let i = 0; i < 3; i++) { const a = t / 180 + i * 2.1; oval(c, '#fff38a', Math.cos(a) * 16 * s, -34 * s + Math.sin(a) * 5, 3, 3, null); }
+      if (m.dots.length) for (let i = 0; i < 4; i++) { const q = (t / 700 + i / 4) % 1; c.globalAlpha = 1 - q; oval(c, m.dots[0].color, Math.sin(i * 2.6) * 14 * s, -10 - q * 30 * s, 2.5, 3.5, null); c.globalAlpha = 1; }
       const y = -40 * s - 8;
       if (tg) { label(tg.dodged ? 'Dodging!' : `⚠ ${m.def.specials[tg.kind].name}`, y - 26, tg.dodged ? '#7fdcff' : '#ff5a5a', 15); }
       if (!m.def.boss) {
@@ -134,6 +149,7 @@ export class Renderer {
         c.fillStyle = '#e5484d'; c.fillRect(-20, y - 3, 40 * (m.hp / m.def.hp), 4);
       }
     });
+    for (const sm of g.summons) at(sm.x, () => { c.globalAlpha = Math.min(1, sm.left / 1500); c.scale(sm.facing, 1); drawSummon(c, sm, t + sm.x); c.globalAlpha = 1; });
     at(state.x, () => {
       oval(c, '#0005', 0, 1, 15, 4, null);
       c.scale(g.facing, 1);
@@ -146,7 +162,13 @@ export class Renderer {
         for (let k = 0; k < 3; k++) oval(c, '#0000', 0, -34, (14 + k * 9) * p + 4, (26 + k * 12) * p + 6, k % 2 ? '#8ff0ff' : '#d9a8ff', Math.sin(t / 180 + k) * 0.25);
       }
       if (this.arriveFx) { c.globalAlpha = this.arriveFx / 700; glow(c, '#bdf6ff', 0, -34, 90 - this.arriveFx / 14); c.globalAlpha = 1; }
-      drawHero(c, state.equipment, { t, moving: g.moving, attack: this.playerAnim.attack ? 1 - this.playerAnim.attack / 360 : null, gather: !!g.gather });
+      const pa = this.playerAnim;
+      drawHero(c, state.equipment, { t, moving: g.moving, attack: pa.attack ? 1 - pa.attack / 360 : null, casting: pa.cast ? pa.castColor : null,
+        gather: this.workKind(), lich: g.buffs.some((b) => b.lich) });
+      if (g.ward) { c.globalAlpha = 0.45 + Math.sin(t / 200) * 0.1; oval(c, '#0000', 0, -30, 24, 36, g.ward.color); glow(c, g.ward.color, 0, -30, 34); c.globalAlpha = 1; }
+      g.buffs.forEach((b, i) => { if (!b.lich) { c.globalAlpha = 0.6; oval(c, '#0000', 0, 1, 18 + i * 6 + Math.sin(t / 200) * 2, 4 + i, b.color); c.globalAlpha = 1; } });
+      if (this.repFx) { const p = 1 - this.repFx / 1400; c.globalAlpha = 1 - p; glow(c, '#ffd86a', 0, -35, 46 + p * 30);
+        for (let i = 0; i < 8; i++) { const a = i * 0.785 + p * 2; this.star(c, Math.cos(a) * (14 + p * 46), -35 + Math.sin(a) * (14 + p * 40), 5 * (1 - p) + 1.5); } c.globalAlpha = 1; }
     });
     at(state.x, () => {
       if (g.stunned > 0) { for (let i = 0; i < 6; i++) line(c, '#f4f0ff', 1.5, [[-16, -60 + i * 10], [16, -52 + i * 10]]); label('Webbed!', -86, '#e8dcff'); }
@@ -160,9 +182,22 @@ export class Renderer {
       else if (s.style === 'magic') { glow(c, s.color, 0, y, 18); oval(c, s.color, 0, y, 6, 6, null); oval(c, '#fff', 0, y, 2.5, 2.5, null); line(c, s.color, 3, [[-22 * dir, y + Math.sin(t / 30) * 4], [-8 * dir, y]]); }
       else { for (let a = 0; a < 6; a++) line(c, '#f4f0ff', 1.5, [[0, y], [Math.cos(a) * 16, y + Math.sin(a) * 16]]); }
     });
+    for (const fx of this.effects) drawEffect(c, fx, cam, state.x, t);
     for (const f of this.floats) if (f.age >= 0) at(f.x, () => { c.globalAlpha = Math.min(1, (1100 - f.age) / 300); label(f.text, f.y - f.age / 28, f.color, f.big ? 15 : 11); c.globalAlpha = 1; });
     for (const s of this.symbols()) if (s.x - cam > -40 && s.x - cam < viewW + 40) this.drawSymbol(c, s, t);
     this.drawUnlock();
+  }
+
+  star(c, x, y, r) {
+    shape(c, '#ffe27a', Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5 - Math.PI / 2, k = i % 2 ? r * 0.45 : r; return [x + Math.cos(a) * k, y + Math.sin(a) * k]; }), '#6b4a10', 1);
+  }
+  // Which work animation to play, and the tool in hand.
+  workKind() {
+    const g = this.game, node = g.gather?.node;
+    if (!node) return null;
+    const d = node.def;
+    const kind = d.cook ? 'cook' : { woodcutting: 'chop', mining: 'mine', fishing: 'fish', herbalism: 'forage' }[d.skill];
+    return { kind, look: d.tool ? bestTool(g.state, d.tool)?.icon : null };
   }
 
   // Big "Waypoint unlocked" banner that floats up the screen. Drawn in screen pixels.
@@ -196,6 +231,7 @@ export class Renderer {
       add(n.x, k === 'tree' ? -160 : k === 'water' ? -52 : -76, 'skill', { type: 'node', ref: n, x: n.x }, { skill: n.def.skill });
     }
     for (const s of g.area.npcs) add(s.x, -110, this.questMark?.(s.id) || 'chat', { type: 'npc', ref: s.id, x: s.x });
+    for (const o of g.area.objects) add(o.x, o.id === 'board' ? -128 : -76, o.id === 'board' ? (g.state.board.slots.some((q) => q && !q.taken) ? '!' : 'board') : 'chest', { type: 'object', ref: o.id, x: o.x });
     for (const m of g.monsters) if (m.alive && g.target !== m) add(m.x, m.def.boss ? -150 : -40 * m.def.look.scale - 40, 'fight', { type: 'monster', ref: m, x: m.x });
     return out;
   }
@@ -203,12 +239,14 @@ export class Renderer {
     const y = s.y + Math.sin(t / 260 + s.x) * 2.5;
     c.save(); c.translate(s.x - this.camX, y);
     const quest = s.kind === '!' || s.kind === '?';
-    const ring = quest ? '#ffd23f' : s.kind === 'fight' ? '#ff6b6b' : s.kind === 'skill' ? '#9dff8a' : '#dfe8ff';
+    const ring = quest || s.kind === 'chest' || s.kind === 'board' ? '#ffd23f' : s.kind === 'fight' ? '#ff6b6b' : s.kind === 'skill' ? '#9dff8a' : '#dfe8ff';
     if (quest) glow(c, '#ffd23f', 0, 0, 26);
     shape(c, null, [[-5, 11], [0, 19], [5, 11]], null); shape(c, '#17121fdd', [[-5, 11], [0, 19], [5, 11]], ring, 1.5);
     oval(c, '#17121fdd', 0, 0, 14, 14, ring);
     if (quest) { c.font = '900 21px Georgia, serif'; c.textAlign = 'center'; c.fillStyle = s.kind === '?' ? '#7dff9a' : '#ffd23f'; c.fillText(s.kind, 0, 7.5); }
     else if (s.kind === 'chat') { shape(c, '#eef2ff', [[-8, -6], [8, -6], [8, 3], [0, 3], [-5, 8], [-4, 3], [-8, 3]], null); for (const x of [-4, 0, 4]) oval(c, '#3a3450', x, -1.5, 1.2, 1.2, null); }
+    else if (s.kind === 'chest') { shape(c, '#c98a4b', [[-9, -2], [9, -2], [9, 7], [-9, 7]]); shape(c, '#e6a95c', [[-9, -2], [-7, -8], [7, -8], [9, -2]]); oval(c, '#ffe9a8', 0, 0, 2, 2.5); }
+    else if (s.kind === 'board') { shape(c, '#c98a4b', [[-9, -8], [9, -8], [9, 7], [-9, 7]]); shape(c, '#f4ecd0', [[-5, -5], [5, -5], [5, 4], [-5, 4]]); }
     else if (s.kind === 'fight') for (const d of [-1, 1]) { line(c, '#e6ecf2', 2.6, [[d * 7, 7], [d * -7, -7]]); line(c, '#c9a24b', 2.6, [[d * 7, 2], [d * 2, 7]]); }
     else if (s.kind === 'skill') { this.images ||= {}; const img = (this.images[s.skill] ||= Object.assign(new Image(), { src: skillIcon(s.skill) })); if (img.complete) c.drawImage(img, -11, -11, 22, 22); }
     else { const d = s.kind === 'left' ? -1 : 1; line(c, '#ffe9a8', 3.5, [[-7 * d, 0], [6 * d, 0]]); line(c, '#ffe9a8', 3.5, [[1 * d, -6], [7 * d, 0], [1 * d, 6]]); }

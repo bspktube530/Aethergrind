@@ -3,8 +3,9 @@ export const AREAS = {
   greyhaven: {
     name: 'Greyhaven', blurb: 'Town · shops and quests', width: 2150,
     waypoints: [{ id: 'greyhaven', name: 'Greyhaven Square', x: 115 }], theme: 'town', safe: true,
+    objects: [at('board', 1340), at('stash', 1950)],
     exits: [{ x: 2090, to: 'woods', spawnX: 110, label: 'Whispering Woods' }],
-    npcs: [at('guide', 260), at('merchant', 490), at('smith', 700), at('fletcher', 910), at('arcanist', 1120), at('warden', 1340), at('trainer', 1560), at('crafter', 1760)],
+    npcs: [at('guide', 260), at('merchant', 490), at('smith', 700), at('fletcher', 910), at('arcanist', 1120), at('trainer', 1560), at('crafter', 1760)],
     nodes: [at('cookfire', 375)], monsters: [],
   },
   woods: {
@@ -24,7 +25,7 @@ export const AREAS = {
     monsters: [at('webland_spider', 450), at('webland_spider', 860), at('webland_spider', 1310), at('broodkeeper', 1800), at('broodkeeper', 2450), at('broodmother', 2980)],
   },
 };
-for (const [id, a] of Object.entries(AREAS)) a.id = id;
+for (const [id, a] of Object.entries(AREAS)) Object.assign(a, { id, region: 'greyhaven', objects: a.objects || [] });
 
 export const MAP_ORDER = ['greyhaven', 'woods', 'nest']; // left (west) to right (east)
 export const WAYPOINTS = Object.values(AREAS).flatMap((a) => a.waypoints.map((w) => ({ ...w, area: a.id })));

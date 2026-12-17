@@ -1,16 +1,19 @@
 import { ITEMS } from '../data/items.js';
 import { SHOPS } from '../data/npcs.js';
-import { spaceFor, add, remove, count } from './inventory.js';
+import { spaceFor, add, remove, count, stowTool } from './inventory.js';
+import { buyPrice, sellPrice } from './reputation.js';
 
 export function buy(game, shopId, id, qty = 1) {
   const { state } = game;
   const fail = (text) => { game.events.emit('message', { text }); return false; };
   if (!SHOPS[shopId]?.includes(id) || !Number.isInteger(qty) || qty < 1) return fail('That is not for sale.');
-  const cost = ITEMS[id].value * qty;
+  const cost = buyPrice(state, id) * qty;
   if (state.gold < cost) return fail('Not enough gold.');
-  if (spaceFor(state, id) < qty) return fail('Not enough bag space.');
+  const item = ITEMS[id], worn = item.type === 'tool' && state.equipment[item.tool];
+  const toSlot = item.type === 'tool' && qty === 1 && (!worn || ITEMS[worn].power < item.power);
+  if (!toSlot && spaceFor(state, id) < qty) return fail('Not enough bag space.');
   state.gold -= cost;
-  add(state, id, qty);
+  if (!toSlot || !stowTool(state, id)) add(state, id, qty);
   game.events.emit('trade', { text: `Bought ${qty} × ${ITEMS[id].name} for ${cost}g` });
   return true;
 }
@@ -22,8 +25,24 @@ export function sell(game, id, qty = 1) {
   const { state } = game;
   if (!sellable(id) || !Number.isInteger(qty) || qty < 1 || count(state, id) < qty) return false;
   remove(state, id, qty);
-  const gold = ITEMS[id].sell * qty;
+  const gold = sellPrice(state, id) * qty;
   state.gold += gold;
   game.events.emit('trade', { text: `Sold ${qty} × ${ITEMS[id].name} for ${gold}g` });
   return true;
+}
+
+// Several bag slots at once. Returns the gold earned.
+export function sellSlots(game, indexes) {
+  const { state } = game;
+  let gold = 0, n = 0;
+  for (const i of new Set(indexes)) {
+    const s = state.inventory[i];
+    if (!s || !sellable(s.id)) continue;
+    gold += sellPrice(state, s.id) * s.qty; n += s.qty;
+    state.inventory[i] = null;
+  }
+  if (!n) return 0;
+  state.gold += gold;
+  game.events.emit('trade', { text: `Sold ${n} items for ${gold}g` });
+  return gold;
 }

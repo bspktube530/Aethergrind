@@ -5,12 +5,12 @@
 const weapon = (style, name, value, accuracy, power, speed, level, look, extra = {}) =>
   ({ name, type: 'weapon', slot: 'weapon', style, value, accuracy, power, speed,
      req: level > 1 ? { [style === 'melee' ? 'attack' : style]: level } : {},
-     look, icon: look, twoHanded: style !== 'melee', ...extra });
+     look, icon: look, twoHanded: style === 'ranged', ...extra });
 // gear(slot, style, name, [defence, accuracy, power], defence level, colour, trim, shape)
 const gear = (slot, style, name, [def = 0, accuracy = 0, power = 0], level, color, trim, shape, extra = {}) =>
   ({ name, type: 'armor', slot, style, def, accuracy, power, value: 30 + (def + accuracy + power) * 9,
      req: level > 1 ? { defence: level } : {}, look: { color, trim, shape },
-     icon: { kind: ['ring', 'amulet', 'bracelet'].includes(shape) ? shape : slot, color, trim, shape }, ...extra });
+     icon: { kind: ['ring', 'amulet', 'bracelet', 'orb', 'book'].includes(shape) ? shape : slot, color, trim, shape }, ...extra });
 const thing = (type, name, value, icon, extra = {}) => ({ name, type, value, icon, ...extra });
 const mat = (name, sell, icon, extra = {}) => thing('resource', name, sell * 2, icon, { sell, ...extra });
 
@@ -46,6 +46,12 @@ export const ITEMS = {
   iron_gauntlets: gear('hands', 'melee', 'Iron Gauntlets', [5, 0, 2], 5, '#aab4c2', '#c9a24b', 'plate'),
   plank_shield:   gear('shield', null, 'Plank Shield', [5], 1, '#a9743f', '#5f3f22', 'leather'),
   iron_shield:    gear('shield', null, 'Iron Kite Shield', [11], 5, '#8d97a6', '#b23a48', 'plate'),
+  // Magic off-hands: orbs add punch, books add mana
+  apprentice_orb: gear('shield', 'magic', 'Apprentice Orb', [1, 3, 2], 1, '#5ad1ff', '#d8f6ff', 'orb', { mana: 6 }),
+  ember_orb:      gear('shield', 'magic', 'Ember Orb', [2, 6, 5], 1, '#ff8a2a', '#ffe0a0', 'orb', { mana: 10 }),
+  storm_orb:      gear('shield', 'magic', 'Storm Orb', [3, 9, 8], 1, '#b66dff', '#eadcff', 'orb', { mana: 14 }),
+  apprentice_tome: gear('shield', 'magic', "Apprentice's Tome", [2, 2, 1], 1, '#3a5aa0', '#e8d9a0', 'book', { mana: 18, regen: 0.6 }),
+  grimoire:        gear('shield', 'magic', 'Blood Grimoire', [4, 4, 4], 1, '#7a1f35', '#ff8aa0', 'book', { mana: 28, regen: 1.1 }),
   // Jewellery
   fang_amulet:   gear('neck', 'melee', 'Fang Amulet', [1, 2, 3], 1, '#e08a4a', '#f3ead0', 'amulet'),
   hunter_amulet: gear('neck', 'ranged', "Hunter's Amulet", [1, 3, 2], 1, '#dfe6ee', '#7ccf5f', 'amulet'),
@@ -66,9 +72,9 @@ export const ITEMS = {
   arrow:       thing('ammo', 'Ash Arrows', 2, { kind: 'arrow' }, { sell: 0 }),
   spark_shard: thing('ammo', 'Spark Shard', 3, { kind: 'shard', color: '#7fdcff' }, { sell: 1, desc: 'Magic no longer needs these. A merchant will take them.' }),
 
-  bread:            thing('food', 'Hearth Bread', 8, { kind: 'bread' }, { heal: 8, sell: 2 }),
-  cooked_silverfin: thing('food', 'Cooked Silverfin', 16, { kind: 'fish', color: '#d98b45' }, { heal: 12, sell: 9 }),
-  cooked_mire_eel:  thing('food', 'Cooked Mire Eel', 34, { kind: 'fish', color: '#8a6a3a' }, { heal: 22, sell: 22 }),
+  bread:            thing('food', 'Hearth Bread', 8, { kind: 'bread' }, { heal: 8, mana: 6, sell: 2 }),
+  cooked_silverfin: thing('food', 'Cooked Silverfin', 16, { kind: 'fish', color: '#d98b45' }, { heal: 12, mana: 12, sell: 9 }),
+  cooked_mire_eel:  thing('food', 'Cooked Mire Eel', 34, { kind: 'fish', color: '#8a6a3a' }, { heal: 22, mana: 22, sell: 22 }),
 
   burnt_fish:    mat('Burnt Fish', 1, { kind: 'fish', color: '#3a3330' }),
   ash_log:       mat('Ashwood Log', 4, { kind: 'log', color: '#b98a55' }),
@@ -107,7 +113,27 @@ BROOD_SETS.forEach(([style, key, color, trim, shape, req], s) => {
   for (const [slot, names, , stats] of BROOD_PIECES) ITEMS[`${key}_${slot}`] = gear(slot, style, names[s], stats[s], req, color, trim, shape, { log: true });
 });
 
+// Mana from cloth gear and magic jewellery.
+for (const [id, mana, regen] of [['cloth_hood', 5, 0.2], ['cloth_robe', 10, 0.4], ['cloth_skirt', 7, 0.3], ['cloth_shoes', 3, 0.1], ['cloth_gloves', 3, 0.1],
+  ['sage_amulet', 10, 0.5], ['mind_ring', 6, 0.3], ['rune_bangle', 8, 0.4], ['apprentice_staff', 4, 0], ['ember_staff', 8, 0.3], ['eye_broodmother', 20, 1],
+  ['brood_magic_head', 10, 0.4], ['brood_magic_body', 20, 0.8], ['brood_magic_legs', 14, 0.6], ['brood_magic_feet', 6, 0.3], ['brood_magic_hands', 6, 0.3]]) {
+  Object.assign(ITEMS[id], { mana, regen });
+}
+
+// Rarity: everything not listed is common.
+const RARITIES = {
+  uncommon: ['iron_sword', 'hunter_bow', 'ember_staff', 'iron_helm', 'iron_body', 'iron_legs', 'iron_boots', 'iron_gauntlets', 'iron_shield', 'iron_axe', 'iron_pick',
+    'might_ring', 'keen_ring', 'mind_ring', 'apprentice_orb', 'apprentice_tome', 'dusk_log', 'iron_ore', 'nightbloom', 'raw_mire_eel', 'cooked_mire_eel', 'venom_sac'],
+  rare: ['war_bracelet', 'archer_bracer', 'rune_bangle', 'fang_amulet', 'hunter_amulet', 'sage_amulet', 'ember_orb', 'grimoire', 'rough_gem'],
+  epic: ['storm_orb', 'brood_hide', 'brood_sigil'],
+  legendary: ['brood_leg', 'brood_fang', 'brood_eye', 'brood_web'],
+  unique: ['broodfang_blade', 'eye_broodmother', 'widowstring_bow', ...Object.keys(ITEMS).filter((id) => /^brood_(melee|range|magic)_/.test(id))],
+};
+for (const item of Object.values(ITEMS)) item.rarity = 'common';
+for (const [rarity, ids] of Object.entries(RARITIES)) for (const id of ids) ITEMS[id].rarity = rarity;
+
 for (const [id, item] of Object.entries(ITEMS)) {
   item.id = id;
+  if (item.type === 'tool') item.slot = item.tool; // tools have their own gear slots
   item.sell ??= item.type === 'quest' ? 0 : Math.floor(item.value * 0.4);
 }
