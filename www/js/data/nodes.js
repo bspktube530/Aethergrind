@@ -14,7 +14,9 @@ export const NODES = {
   night_herb:  node('Nightbloom Patch', 'herbalism', 8, null, 'nightbloom', 48, 2000, 0.5, 0.3, 14000, { kind: 'herb', bloom: '#c08bff' }),
   cookfire:    { name: 'Cookfire', skill: 'cooking', level: 1, tool: null, time: 1500, cook: true, look: { kind: 'fire' } },
 };
-for (const [id, n] of Object.entries(NODES)) n.id = id;
+// Small chance of an extra material, so skilling supplies the workshop as well as fighting does.
+const BONUS = { woodcutting: ['spider_silk', 0.1], herbalism: ['spider_hide', 0.14], mining: ['rough_gem', 0.06], fishing: ['rough_gem', 0.03] };
+for (const [id, n] of Object.entries(NODES)) { n.id = id; n.bonus = BONUS[n.skill]; }
 
 export const RECIPES = [
   { from: 'raw_mire_eel', to: 'cooked_mire_eel', level: 10, xp: 75, burn: 0.4 },

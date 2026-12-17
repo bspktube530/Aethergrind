@@ -11,6 +11,9 @@ export const SKILLS = {
   mining:      s('Mining', '#d9a066', 'Tap an ore rock. Needs a pickaxe.'),
   fishing:     s('Fishing', '#4fd0d0', 'Tap a fishing spot. Needs a rod.'),
   herbalism:   s('Herbalism', '#9be37a', 'Tap a herb patch.'),
+  smithing:    s('Smithing', '#c9d2dd', 'Forge metal weapons and plate at the Crafter.'),
+  crafting:    s('Crafting', '#d8a0ff', 'Make leather, robes, staves and jewellery at the Crafter.'),
+  fletching:   s('Fletching', '#a8e06a', 'Make bows and arrows at the Crafter.'),
   cooking:     s('Cooking', '#ffb347', 'Take raw fish to the Greyhaven cookfire.'),
 };
-export const PLANNED_SKILLS = ['Smithing', 'Crafting', 'Fletching', 'Firemaking', 'Runecrafting'];
+export const PLANNED_SKILLS = ['Firemaking', 'Runecrafting'];

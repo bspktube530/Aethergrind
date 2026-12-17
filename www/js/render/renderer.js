@@ -1,7 +1,7 @@
 import { NPCS } from '../data/npcs.js';
-import { AREAS } from '../data/areas.js';
 import { ITEMS } from '../data/items.js';
 import { drawHero, drawNpc, drawSpider } from './sprites.js';
+import { skillIcon } from './icons.js';
 import { drawBackdrop, drawGround, drawProps, drawNode, drawExit, drawWaypoint } from './scenery.js';
 import { shape, oval, line, glow } from './draw.js';
 
@@ -103,7 +103,7 @@ export class Renderer {
     for (const node of g.nodes) at(node.x, () => {
       const busy = g.gather?.node === node;
       drawNode(c, node, t, busy);
-      const tall = node.def.look.kind === 'tree' ? -140 : -54;
+      const tall = node.def.look.kind === 'tree' ? -134 : node.def.look.kind === 'water' ? -30 : -50;
       label(node.def.name, tall, node.depleted ? '#aaa' : '#eaffd0', 10);
       if (busy) {
         c.fillStyle = '#1c1420'; c.fillRect(-26, tall + 6, 52, 7);
@@ -114,9 +114,7 @@ export class Renderer {
       const npc = NPCS[spot.id];
       oval(c, '#0004', 0, 1, 14, 4, null);
       drawNpc(c, npc.look, t, spot.x);
-      label(npc.name, -84, '#ffe9a8'); label(npc.title, -74, '#d8d0e8', 9);
-      const mark = this.questMark?.(spot.id);
-      if (mark) label(mark, -94 + Math.sin(t / 200) * 2, mark === '?' ? '#7dff9a' : '#ffd23f', 20);
+      label(npc.name, -81, '#ffe9a8'); label(npc.title, -71, '#d8d0e8', 9);
     });
     for (const m of g.monsters) if (m.alive || m.anim.dead > 0) at(m.x, () => {
       const s = m.def.look.scale;
@@ -153,7 +151,7 @@ export class Renderer {
     at(state.x, () => {
       if (g.stunned > 0) { for (let i = 0; i < 6; i++) line(c, '#f4f0ff', 1.5, [[-16, -60 + i * 10], [16, -52 + i * 10]]); label('Webbed!', -86, '#e8dcff'); }
       if (g.poison) label('Poisoned', -74, '#b6ff6a', 10);
-      if (this.levelFx) { c.globalAlpha = this.levelFx / 1600; glow(c, '#ffe25a', 0, -35, 70); label('LEVEL UP!', -90 - (1600 - this.levelFx) / 60, '#ffe25a', 16); c.globalAlpha = 1; }
+      if (this.levelFx) { c.globalAlpha = this.levelFx / 1600; glow(c, '#ffe25a', 0, -35, 70); c.globalAlpha = 1; }
       if (this.rareFx) for (let i = 0; i < 14; i++) { const a = i * 0.449 + t / 500, r = 30 + ((t / 9 + i * 23) % 50); oval(c, '#ff9af5', Math.cos(a) * r, -40 + Math.sin(a) * r, 2.5, 2.5, null); }
     });
     for (const s of this.shots) at(s.x0 + (s.x1 - s.x0) * (s.age / s.life), () => {
@@ -163,6 +161,7 @@ export class Renderer {
       else { for (let a = 0; a < 6; a++) line(c, '#f4f0ff', 1.5, [[0, y], [Math.cos(a) * 16, y + Math.sin(a) * 16]]); }
     });
     for (const f of this.floats) if (f.age >= 0) at(f.x, () => { c.globalAlpha = Math.min(1, (1100 - f.age) / 300); label(f.text, f.y - f.age / 28, f.color, f.big ? 15 : 11); c.globalAlpha = 1; });
+    for (const s of this.symbols()) if (s.x - cam > -40 && s.x - cam < viewW + 40) this.drawSymbol(c, s, t);
     this.drawUnlock();
   }
 
@@ -186,16 +185,41 @@ export class Renderer {
     c.restore();
   }
 
-  // Screen tap -> what the player meant.
+  // The only places a tap does something other than walk. Drawing and tapping share this list.
+  symbols() {
+    const g = this.game, out = [];
+    const add = (x, y, kind, goal, extra) => out.push({ x, y, kind, goal, ...extra });
+    for (const e of g.area.exits) add(e.x + (e.x < 100 ? 26 : -26), -100, e.x < 100 ? 'left' : 'right', { type: 'exit', ref: e, x: e.x });
+    for (const n of g.nodes) {
+      if (n.depleted > 0 || g.gather?.node === n) continue;
+      const k = n.def.look.kind;
+      add(n.x, k === 'tree' ? -160 : k === 'water' ? -52 : -76, 'skill', { type: 'node', ref: n, x: n.x }, { skill: n.def.skill });
+    }
+    for (const s of g.area.npcs) add(s.x, -110, this.questMark?.(s.id) || 'chat', { type: 'npc', ref: s.id, x: s.x });
+    for (const m of g.monsters) if (m.alive && g.target !== m) add(m.x, m.def.boss ? -150 : -40 * m.def.look.scale - 40, 'fight', { type: 'monster', ref: m, x: m.x });
+    return out;
+  }
+  drawSymbol(c, s, t) {
+    const y = s.y + Math.sin(t / 260 + s.x) * 2.5;
+    c.save(); c.translate(s.x - this.camX, y);
+    const quest = s.kind === '!' || s.kind === '?';
+    const ring = quest ? '#ffd23f' : s.kind === 'fight' ? '#ff6b6b' : s.kind === 'skill' ? '#9dff8a' : '#dfe8ff';
+    if (quest) glow(c, '#ffd23f', 0, 0, 26);
+    shape(c, null, [[-5, 11], [0, 19], [5, 11]], null); shape(c, '#17121fdd', [[-5, 11], [0, 19], [5, 11]], ring, 1.5);
+    oval(c, '#17121fdd', 0, 0, 14, 14, ring);
+    if (quest) { c.font = '900 21px Georgia, serif'; c.textAlign = 'center'; c.fillStyle = s.kind === '?' ? '#7dff9a' : '#ffd23f'; c.fillText(s.kind, 0, 7.5); }
+    else if (s.kind === 'chat') { shape(c, '#eef2ff', [[-8, -6], [8, -6], [8, 3], [0, 3], [-5, 8], [-4, 3], [-8, 3]], null); for (const x of [-4, 0, 4]) oval(c, '#3a3450', x, -1.5, 1.2, 1.2, null); }
+    else if (s.kind === 'fight') for (const d of [-1, 1]) { line(c, '#e6ecf2', 2.6, [[d * 7, 7], [d * -7, -7]]); line(c, '#c9a24b', 2.6, [[d * 7, 2], [d * 2, 7]]); }
+    else if (s.kind === 'skill') { this.images ||= {}; const img = (this.images[s.skill] ||= Object.assign(new Image(), { src: skillIcon(s.skill) })); if (img.complete) c.drawImage(img, -11, -11, 22, 22); }
+    else { const d = s.kind === 'left' ? -1 : 1; line(c, '#ffe9a8', 3.5, [[-7 * d, 0], [6 * d, 0]]); line(c, '#ffe9a8', 3.5, [[1 * d, -6], [7 * d, 0], [1 * d, 6]]); }
+    c.restore();
+  }
+
+  // Screen tap -> what the player meant. Anything that is not a symbol is just walking.
   pick(sx, sy) {
     const g = this.game, x = sx / this.scale + this.camX, y = (sy - this.groundY) / this.scale;
-    const hits = [];
-    const test = (cx, halfW, height, goal) => { if (Math.abs(x - cx) <= halfW && y >= -height && y <= 34) hits.push({ goal, d: Math.abs(x - cx) }); };
-    for (const m of g.monsters) if (m.alive) { const s = m.def.look.scale; test(m.x, Math.max(30, 34 * s), Math.max(62, 55 * s), { type: 'monster', ref: m, x: m.x }); }
-    for (const s of g.area.npcs) test(s.x, 30, 100, { type: 'npc', ref: s.id, x: s.x });
-    for (const n of g.nodes) test(n.x, 38, n.def.look.kind === 'tree' ? 145 : 70, { type: 'node', ref: n, x: n.x });
-    for (const e of g.area.exits) test(e.x + (e.x < 100 ? 30 : -30), 80, 90, { type: 'exit', ref: e, x: AREAS[g.area.id].width < e.x ? g.area.width : e.x });
-    hits.sort((a, b) => a.d - b.d);
-    return hits[0]?.goal || { type: 'move', x: Math.max(30, Math.min(g.area.width - 30, x)) };
+    const reach = Math.max(19, 24 / this.scale);
+    const hit = this.symbols().map((s) => ({ s, d: Math.hypot(x - s.x, y - (s.y + 3)) })).filter((h) => h.d <= reach).sort((a, b) => a.d - b.d)[0];
+    return hit ? hit.s.goal : { type: 'move', x: Math.max(30, Math.min(g.area.width - 30, x)) };
   }
 }

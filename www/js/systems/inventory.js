@@ -45,10 +45,8 @@ export function give(game, id, qty = 1) {
     if (p) p.qty += left; else game.state.pending.push({ id, qty: left });
     game.events.emit('message', { text: `Bag full: ${ITEMS[id].name} is waiting in your reward chest.` });
   }
-  if (ITEMS[id].rare) {
-    game.state.collection[id] = (game.state.collection[id] || 0) + qty;
-    game.events.emit('rare', { id });
-  }
+  if (ITEMS[id].log) game.state.collection[id] = (game.state.collection[id] || 0) + qty;
+  if (ITEMS[id].rare) game.events.emit('rare', { id });
 }
 
 export function claimPending(game) {

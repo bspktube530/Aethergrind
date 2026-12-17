@@ -23,6 +23,7 @@ export function drawHero(c, equipment, pose) {
   const body = eq('body') || { color: '#2f7f86', trim: '#e6c46a' };
   const legs = eq('legs') || { color: '#4d4258', trim: '#2f2836' };
   const boots = eq('feet') || { color: '#4a2f22' };
+  const gloves = eq('hands');
   const step = moving ? Math.sin(t / 90) * 8 : 0;
   const bob = moving ? Math.abs(Math.cos(t / 90)) * -2 : Math.sin(t / 500) * 0.8;
 
@@ -31,11 +32,14 @@ export function drawHero(c, equipment, pose) {
     limb(c, boots.color, eq('feet') ? 6.5 : 5, [[s * 4 + s * step, -3], [s * 4 + s * step + 5, -2]]);
   }
   c.translate(0, bob);
-  // cape
-  shape(c, '#a93c46', [[-5, -41], [-16 - Math.abs(step) * 0.7, -15 + Math.sin(t / 200) * 2], [-5, -19]]);
-  shape(c, body.color, [[-10, -42], [9, -42], [11, -20], [-10, -20]]);
-  line(c, body.trim, 2.5, [[-9, -23], [10, -23]]);
-  line(c, body.trim, 2, [[1, -41], [1, -25]]);
+  if (body.shape === 'robe') shape(c, body.color, [[-10, -40], [9, -40], [13, -9], [-12, -9]]);
+  else shape(c, body.color, [[-10, -42], [9, -42], [11, -20], [-10, -20]]);
+  shape(c, body.color, [[-10, -42], [9, -42], [10, -24], [-10, -24]]);
+  line(c, body.trim, 2.5, [[-10, -23], [10, -23]]);
+  line(c, body.trim, 2, [[1, -41], [1, body.shape === 'robe' ? -10 : -25]]);
+  if (body.shape === 'plate') for (const x of [-10, 9]) oval(c, body.color, x, -40, 5, 4);
+  const amulet = eq('neck');
+  if (amulet) { line(c, amulet.color, 1.2, [[-4, -42], [1, -35], [6, -42]]); oval(c, amulet.trim, 1, -34, 2.5, 2.5); }
   head(c, '#f0bd94', '#8a4b25', eq('head'), null);
 
   const shield = eq('shield');
@@ -63,7 +67,9 @@ export function drawHero(c, equipment, pose) {
     oval(c, '#c9d2dd', Math.sin(angle) * 20, -Math.cos(angle) * 20, 5, 4);
   } else if (w) { c.rotate(angle); c.scale(1.08, 1.08); drawWeapon(c, w.look, t, pull); }
   c.restore();
-  oval(c, '#f0bd94', hand[0], hand[1], 3, 3);
+  oval(c, gloves && !['ring', 'bracelet'].includes(gloves.shape) ? gloves.color : '#f0bd94', hand[0], hand[1], 3.4, 3.4);
+  if (gloves?.shape === 'ring') oval(c, gloves.trim, hand[0] + 2, hand[1], 1.3, 1.3, null);
+  if (gloves?.shape === 'bracelet') line(c, gloves.color, 2.5, [[hand[0] - 4, hand[1] - 2], [hand[0] - 2, hand[1] + 3]]);
 }
 
 export function drawNpc(c, look, t, seed) {

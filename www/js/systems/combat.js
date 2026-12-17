@@ -2,6 +2,7 @@
 // Formulas are documented in docs/BALANCE.md.
 import { CONFIG } from '../data/config.js';
 import { MONSTERS } from '../data/monsters.js';
+import { ITEMS } from '../data/items.js';
 import { weapon, defenceBonus } from './equipment.js';
 import { level, addXp, maxHp } from './progression.js';
 import { count, remove, give } from './inventory.js';
@@ -22,10 +23,12 @@ export function playerStats(state) {
   const w = playerWeapon(state);
   const accuracySkill = w.style === 'melee' ? 'attack' : w.style;
   const damageSkill = w.style === 'melee' ? 'strength' : w.style;
+  // Gloves, amulets and armour only add accuracy/power for their own combat style.
+  const bonus = (key) => Object.entries(state.equipment).reduce((n, [slot, id]) => n + (id && slot !== 'weapon' && ITEMS[id].style === w.style ? ITEMS[id][key] || 0 : 0), 0);
   return {
     style: w.style, speed: w.speed,
-    attack: (level(state, accuracySkill) + 8) * (w.accuracy + 40),
-    maxHit: Math.floor(3 + level(state, damageSkill) * 0.3 + w.power * 0.4),
+    attack: (level(state, accuracySkill) + 8) * (w.accuracy + bonus('accuracy') + 40),
+    maxHit: Math.floor(3 + level(state, damageSkill) * 0.3 + (w.power + bonus('power')) * 0.4),
     defence: (level(state, 'defence') + 8) * (defenceBonus(state) + 40),
   };
 }

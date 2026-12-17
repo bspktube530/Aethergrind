@@ -15,7 +15,7 @@ export function newState() {
     xp: Object.fromEntries(Object.keys(SKILLS).map((k) => [k, 0])),
     hp: 30,
     inventory: inv,
-    equipment: { weapon: null, head: null, body: null, legs: null, feet: null, shield: null },
+    equipment: { weapon: null, head: null, neck: null, body: null, shield: null, legs: null, hands: null, feet: null },
     pending: [],        // rewards that did not fit in the bag
     quests: {},         // id -> { active, progress: [], done }
     kills: {},

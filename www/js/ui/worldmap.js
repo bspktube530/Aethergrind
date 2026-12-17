@@ -87,8 +87,8 @@ function details(ui, id) {
   });
   const people = a.npcs.map((n) => `<span class="chip">${NPCS[n.id].name}<small>${NPCS[n.id].title}</small></span>`);
   if (a.nodes.some((n) => NODES[n.id].cook)) people.push('<span class="chip">Cookfire<small>Cooking</small></span>');
-  const rares = a.monsters.flatMap((m) => MONSTERS[m.id].drops).filter((d) => ITEMS[d.item].rare)
-    .map((d) => `<span class="chip"><img src="${iconURL(d.item)}" alt="">${ITEMS[d.item].name}<small>1% boss drop</small></span>`);
+  const rares = a.monsters.flatMap((m) => MONSTERS[m.id].drops).filter((d) => ITEMS[d.item].log)
+    .map((d) => `<span class="chip"><img src="${iconURL(d.item)}" alt="">${ITEMS[d.item].name}<small>${Number((d.chance * 100).toFixed(1))}% boss drop</small></span>`);
   const travel = a.waypoints.map((w) => {
     const known = state.waypoints.includes(w.id);
     const action = !known ? '<small class="dim">🔒 walk up to it to unlock</small>'
@@ -100,7 +100,7 @@ function details(ui, id) {
   const section = (title, list) => (list.length ? `<h3>${title}</h3>${chips(list)}` : '');
   return `<div class="card zonecard ${ui.popZone ? 'pop' : ''}"><b class="zonename">${a.name}</b><br><small>${a.blurb} · <b class="gold">${way}</b></small>
     <h3>Teleport</h3>${travel}${!area.safe && id !== 'greyhaven' ? '<p class="dim">Teleporting works from Greyhaven. Use Portal first.</p>' : ''}
-    ${section('Monsters', monsters)}${section('Resources', resources)}${section('People and places', people)}${section('Rare weapons', rares)}</div>`;
+    ${section('Monsters', monsters)}${section('Resources', resources)}${section('People and places', people)}${section('Boss materials', rares)}</div>`;
 }
 
 export function map(ui) {

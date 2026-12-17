@@ -21,6 +21,16 @@ const paint = {
   body: (c, i) => { shape(c, i.color, [[-13, -10], [-5, -13], [0, -8], [5, -13], [13, -10], [10, -2], [9, 13], [-9, 13], [-10, -2]]); line(c, i.trim, 2.5, [[0, -7], [0, 12]]); line(c, i.trim, 2, [[-9, 7], [9, 7]]); },
   legs: (c, i) => { shape(c, i.color, [[-10, -12], [10, -12], [11, 13], [3, 13], [0, -2], [-3, 13], [-11, 13]]); line(c, i.trim, 3, [[-10, -9], [10, -9]]); },
   feet: (c, i) => { for (const x of [-9, 4]) shape(c, i.color, [[x - 4, -10], [x + 3, -10], [x + 3, 3], [x + 9, 6], [x + 9, 11], [x - 4, 11]]); line(c, i.trim, 2, [[-13, -6], [-6, -6]]); line(c, i.trim, 2, [[0, -6], [7, -6]]); },
+  hands: (c, i) => { shape(c, i.color, [[-8, 12], [-9, -2], [-12, -7], [-9, -9], [-6, -4], [-5, -13], [-1, -13], [0, -5], [2, -13], [6, -12], [5, -4], [9, -9], [11, -6], [7, 3], [7, 12]]); line(c, i.trim, 3, [[-8, 8], [7, 8]]); },
+  ring: (c, i) => { c.beginPath(); c.ellipse(0, 4, 10, 9, 0, 0, Math.PI * 2); c.strokeStyle = '#1c1420'; c.lineWidth = 7; c.stroke(); c.strokeStyle = i.color; c.lineWidth = 4; c.stroke(); shape(c, i.trim, [[0, -13], [6, -7], [0, -2], [-6, -7]]); },
+  amulet: (c, i) => { line(c, i.color, 2, [[-11, -13], [-7, -1], [0, 3], [7, -1], [11, -13]]); oval(c, i.color, 0, 8, 7, 7); oval(c, i.trim, 0, 8, 3.5, 3.5, null); },
+  bracelet: (c, i) => { c.beginPath(); c.ellipse(0, 0, 13, 8, -0.35, 0, Math.PI * 2); c.strokeStyle = '#1c1420'; c.lineWidth = 8; c.stroke(); c.strokeStyle = i.color; c.lineWidth = 5; c.stroke(); for (const [x, y] of [[-8, 7], [1, 8], [9, 3]]) oval(c, i.trim, x, y, 2.2, 2.2); },
+  hide: (c, i) => { shape(c, i.color, [[-12, -11], [-4, -7], [4, -12], [12, -9], [9, -1], [13, 10], [4, 8], [-2, 13], [-12, 9], [-8, 0]]); line(c, '#0006', 1.5, [[-5, -3], [5, 3]]); line(c, '#0006', 1.5, [[-6, 4], [2, 7]]); },
+  gem: (c, i) => { shape(c, i.color, [[-8, -10], [8, -10], [13, -2], [0, 13], [-13, -2]]); line(c, '#ffffffaa', 1.5, [[-8, -9], [-3, -2], [0, 11]]); line(c, '#ffffffaa', 1.5, [[-12, -2], [12, -2]]); },
+  leg: (c) => { limb(c, '#3a2050', 4.5, [[-12, 12], [-4, -6], [6, -11], [13, 8]]); for (const [x, y] of [[-4, -6], [6, -11]]) oval(c, '#c14bff', x, y, 2.5, 2.5); },
+  broodfang: (c) => { shape(c, '#f3ead0', [[-10, -12], [3, -13], [10, -2], [5, 14], [2, 3], [-7, -3]]); line(c, '#9dff6a', 2, [[-4, -9], [3, -2], [4, 8]]); oval(c, '#9dff6a', 5, 14, 2, 3, null); },
+  eye: (c) => { oval(c, '#ffd9fb', 0, 0, 12, 12); oval(c, '#ff3df2', 1, 0, 7, 7); oval(c, '#1c1420', 1, 0, 2.5, 6); oval(c, '#fff', -3, -4, 2, 2, null); },
+  broodweb: (c) => { for (let a = 0; a < 8; a++) line(c, '#e8d9ff', 1.3, [[0, 0], [Math.cos(a * 0.785) * 14, Math.sin(a * 0.785) * 14]]); for (const k of [5, 10]) line(c, '#c14bff', 1.3, Array.from({ length: 9 }, (_, a) => [Math.cos(a * 0.785) * k, Math.sin(a * 0.785) * k])); },
   shield: (c, i) => { shape(c, i.color, [[-11, -12], [11, -12], [10, 3], [0, 14], [-10, 3]]); line(c, i.trim, 3, [[0, -9], [0, 10]]); line(c, i.trim, 3, [[-7, -4], [7, -4]]); },
 };
 
@@ -37,7 +47,9 @@ export function iconURL(id) {
     c.rotate(bow ? -0.6 : 0.75);
     if (bow) c.scale(0.48, 0.48); else { c.scale(0.6, 0.6); c.translate(0, look.kind === 'sword' || look.kind === 'fang' ? 17 : 15); }
     drawWeapon(c, look, 500);
-  } else paint[look.kind](c, look);
+  } else if (look.shape === 'robe' && look.kind === 'head') { shape(c, look.color, [[-12, 11], [-10, -4], [0, -13], [10, -4], [12, 11], [5, 9], [5, -1], [-5, -1], [-5, 9]]); line(c, look.trim, 2, [[-10, 8], [-8, -3], [0, -10], [8, -3], [10, 8]]); }
+  else if (look.shape === 'robe' && look.kind === 'body') { shape(c, look.color, [[-7, -13], [7, -13], [14, -3], [8, 0], [11, 14], [-11, 14], [-8, 0], [-14, -3]]); line(c, look.trim, 2.5, [[0, -10], [0, 13]]); line(c, look.trim, 2, [[-8, 3], [8, 3]]); }
+  else paint[look.kind](c, look);
   const url = canvas.toDataURL();
   cache.set(id, url);
   return url;
@@ -54,6 +66,9 @@ const skillArt = {
   mining: (c) => paint.pick(c, { head: '#c9d2dd' }),
   fishing: (c) => paint.fish(c, { color: '#4fd0d0' }),
   herbalism: (c) => paint.herb(c, { color: '#8ee06a' }),
+  smithing: (c) => { shape(c, '#9aa4b2', [[-14, -2], [14, -2], [8, 3], [5, 3], [8, 11], [-8, 11], [-5, 3], [-9, 2]]); limb(c, '#8a5a2b', 3, [[4, -5], [13, -14]]); shape(c, '#c9d2dd', [[-4, -12], [3, -5], [0, -2], [-7, -9]]); },
+  crafting: (c) => { shape(c, '#c9a0ff', [[-9, -2], [5, -2], [9, 4], [-2, 14], [-13, 4]]); line(c, '#fff', 1.2, [[-9, 4], [5, 4]]); limb(c, '#dfe6ee', 2, [[2, -4], [13, -14]]); line(c, '#e5604d', 1.3, [[13, -14], [6, -15], [0, -8]]); },
+  fletching: (c) => { limb(c, '#c9a26a', 2.5, [[-11, 11], [8, -8]]); shape(c, '#dfe6ee', [[13, -13], [11, -3], [3, -11]]); for (const d of [0, 4]) line(c, '#a8e06a', 3, [[-13 + d, 7 - d], [-7 + d, 13 - d]]); line(c, '#a8e06a', 3, [[-13, 8], [-9, 12]]); },
   cooking: (c) => { shape(c, '#6c6a72', [[-12, -2], [12, -2], [9, 11], [-9, 11]]); shape(c, '#9a96a0', [[-14, -5], [14, -5], [14, -1], [-14, -1]]); for (const x of [-5, 2, 8]) line(c, '#ffb347', 2, [[x, -9], [x - 2, -12], [x, -15]]); },
 };
 export function skillIcon(id) {

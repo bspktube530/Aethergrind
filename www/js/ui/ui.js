@@ -13,9 +13,14 @@ import { newState } from '../core/state.js';
 import { iconURL, skillIcon } from '../render/icons.js';
 import * as audio from '../audio.js';
 import * as panels from './panels.js';
+import { celebrate } from './levelup.js';
+import { craft } from '../systems/crafting.js';
+import { CRAFT_RECIPES } from '../data/recipes.js';
+import { powerLevel } from '../systems/gear.js';
 import { $, esc, btn, bar } from './dom.js';
 
-const TITLES = { bag: 'Items', skills: 'Skills', quests: 'Quests', bestiary: 'Bestiary', map: 'World Map', settings: 'Settings' };
+const TITLES = { bag: 'Items', skills: 'Skills', quests: 'Quests', bestiary: 'Bestiary', map: 'World Map', settings: 'Settings', craft: 'Workshop', log: 'Collection Log' };
+const OVERLAYS = ['map', 'shop', 'craft', 'log']; // closing these returns to the open tab
 const CONFIRM_ABOVE = 100;
 
 export class UI {
@@ -76,7 +81,8 @@ export class UI {
     on('message', ({ text }) => this.toast(text));
     on('trade', ({ text }) => { this.toast(text); audio.play('gold'); });
     on('xp', ({ skill, amount }) => this.xpDrop(skill, amount));
-    on('levelup', ({ skill, level }) => { this.toast(`${SKILLS[skill].name} level ${level}!`, 'level'); audio.play('levelup'); });
+    on('levelup', ({ skill, level }) => { celebrate(skill, level); audio.play('levelup'); });
+    on('crafted', ({ recipe }) => { this.toast(`Made ${recipe.qty > 1 ? recipe.qty + ' × ' : ''}${ITEMS[recipe.out].name}`, 'loot'); audio.play('chop'); changed(); });
     on('kill', ({ monster, drops }) => {
       audio.play('death');
       if (drops.length) this.toast(`Loot: ${drops.map((d) => `${d.qty > 1 ? d.qty + '× ' : ''}${ITEMS[d.id].name}`).join(', ')}`, 'loot');
@@ -119,14 +125,15 @@ export class UI {
   }
   rare(id) {
     audio.play('rare');
-    this.modal(`<div class="rarebox"><small>✦ RARE DROP ✦</small><img src="${iconURL(id)}" alt=""><h2>${esc(ITEMS[id].name)}</h2><p>${esc(ITEMS[id].desc)}</p>${btn('Magnificent!', 'dismiss', '', 'primary')}</div>`);
+    this.modal(`<div class="rarebox"><small>✦ RARE ITEM ✦</small><img src="${iconURL(id)}" alt=""><h2>${esc(ITEMS[id].name)}</h2><p>${esc(ITEMS[id].desc)}</p>${btn('Magnificent!', 'dismiss', '', 'primary')}</div>`);
   }
   modal(html, onYes) { this.onYes = onYes; $('#modal').innerHTML = `<div>${html}</div>`; $('#modal').hidden = false; }
   confirm(text, onYes) { this.modal(`<p>${esc(text)}</p><div class="actions">${btn('Cancel', 'dismiss')}${btn('Confirm', 'yes', '', 'primary')}</div>`, onYes); }
 
   open(panel) {
     this.panel = panel; this.inspect = null; this.selected = null; this.zone = null; this.openSkill = null;
-    if (panel !== 'map' && panel !== 'shop') this.tab = panel;
+    if (!OVERLAYS.includes(panel)) this.tab = panel;
+    this.closeItem();
     this.collapsed = false;
     $('#dialog').hidden = true;
     this.render(true);
@@ -134,19 +141,21 @@ export class UI {
   // Leaving the map, a shop or a conversation returns to whichever tab was open before.
   close() {
     $('#dialog').hidden = true;
-    if (this.panel === 'map' || this.panel === 'shop') { this.panel = this.collapsed ? null : this.tab; this.render(true); }
+    this.closeItem();
+    if (OVERLAYS.includes(this.panel)) { this.panel = this.collapsed ? null : this.tab; this.render(true); }
   }
   toggle(panel) {
     if (panel === 'bag') this.game.events.emit('action', { type: 'openBag' });
     if (this.panel !== panel) return this.open(panel);
-    if (panel === 'map') return this.close();
+    if (OVERLAYS.includes(panel)) return this.close();
     this.collapsed = true; this.panel = null; this.render();
   }
   // Android back button. False means there was nothing to close.
   back() {
     if (!$('#modal').hidden) { $('#modal').hidden = true; return true; }
-    if (!$('#dialog').hidden || this.panel === 'map' || this.panel === 'shop') { this.close(); return true; }
-    if (this.inspect || this.openSkill || this.selected != null) { this.inspect = this.openSkill = this.selected = null; this.render(true); return true; }
+    if (!$('#item').hidden) { this.closeItem(); return true; }
+    if (!$('#dialog').hidden || OVERLAYS.includes(this.panel)) { this.close(); return true; }
+    if (this.inspect || this.openSkill) { this.inspect = this.openSkill = null; this.render(true); return true; }
     return false;
   }
 
@@ -162,8 +171,16 @@ export class UI {
     panels.paintPortraits(body);
     body.scrollTop = top ? 0 : scroll;
     $('#sheet').dataset.panel = this.panel;
-    $('#sheet').classList.toggle('wide', this.panel === 'map');
+    $('#sheet').classList.toggle('wide', ['map', 'log'].includes(this.panel));
   }
+
+  showItem(ref) {
+    this.card = ref;
+    const box = $('#item');
+    box.innerHTML = `<div class="itemcard">${panels.itemCard(this, ref)}</div>`;
+    box.hidden = false;
+  }
+  closeItem() { this.card = null; $('#item').hidden = true; }
 
   talk(npcId, extra = '') {
     const npc = NPCS[npcId], { state } = this.game;
@@ -172,6 +189,7 @@ export class UI {
     offered.sort((a, b) => ['ready', 'active', 'available'].indexOf(status(state, a.id)) - ['ready', 'active', 'available'].indexOf(status(state, b.id)));
     let body = `<p>${esc(extra || npc.lines[0])}</p>${offered.map((q) => panels.questCard(this, q.id, true)).join('')}`;
     let actions = npc.shop ? btn(`Browse wares`, 'shop', npcId, 'primary') : '';
+    if (npc.craft) actions = btn('Open workshop', 'workshop', npcId, 'primary');
     if (npc.trainer) actions = Object.entries(SKILLS).map(([id, s]) => btn(s.name, 'ask', id)).join('');
     this.talking = npcId;
     $('#dialog').innerHTML = `<header><b>${npc.name}</b> <small>${npc.title}</small>${btn('✕', 'closeDialog', '', 'x')}</header>${body}<div class="actions wrap">${actions}</div>`;
@@ -188,10 +206,27 @@ export class UI {
       case 'back': return this.close();
       case 'dismiss': $('#modal').hidden = true; return;
       case 'yes': $('#modal').hidden = true; this.onYes?.(); return after();
-      case 'select': this.selected = arg === '' ? null : /^\d+$/.test(arg) ? Number(arg) : arg; return this.render();
-      case 'equip': if (equip(g, Number(arg))) this.selected = null; return after();
-      case 'unequip': if (unequip(g, arg)) this.selected = null; return after();
-      case 'eat': g.eat(arg || undefined); return after();
+      case 'select': { const i = Number(arg); return this.game.state.inventory[i] && this.showItem({ id: this.game.state.inventory[i].id, index: i }); }
+      case 'worn': return this.showItem({ id: g.state.equipment[arg], slot: arg });
+      case 'item': return this.showItem({ id: arg });
+      case 'closeItem': return this.closeItem();
+      case 'equip': if (equip(g, Number(arg))) this.closeItem(); return after();
+      case 'unequip': if (unequip(g, arg)) this.closeItem(); return after();
+      case 'workshop': this.open('craft'); return;
+      case 'cstyle': this.craftStyle = arg; return this.render(true);
+      case 'cslot': this.craftSlot = arg; return this.render(true);
+      case 'make': craft(g, CRAFT_RECIPES.find((r) => r.id === arg)); return after();
+      case 'walk': {
+        const [kind, key] = arg.split(':');
+        const near = (list) => list.sort((a, b) => Math.abs(a.x - g.state.x) - Math.abs(b.x - g.state.x))[0];
+        const spot = kind === 'npc' ? near(g.area.npcs.filter((n) => n.id === key)) : near(g.monsters.filter((m) => m.type === key));
+        if (!spot) return;
+        const side = g.state.x < spot.x ? -1 : 1;
+        this.closeItem();
+        g.command({ type: 'move', x: Math.max(30, Math.min(g.area.width - 30, spot.x + side * (kind === 'npc' ? 40 : 95))) });
+        return;
+      }
+      case 'eat': g.eat(arg || undefined); this.closeItem(); return after();
       case 'dodge': g.dodge(); return;
       case 'portal': this.close(); g.portal(); return;
       case 'teleport': if (g.teleport(arg)) this.close(); return;
@@ -235,7 +270,7 @@ export class UI {
   tracker() {
     const { state } = this.game;
     const active = Object.values(QUESTS).find((q) => ['ready', 'active'].includes(status(state, q.id)));
-    if (!active) return status(state, 'first_steps') === 'available' ? 'Tap Maren, the Town Guide, to begin.' : '';
+    if (!active) return status(state, 'first_steps') === 'available' ? 'Tap the ! above Maren, the Town Guide, to begin.' : '';
     if (status(state, active.id) === 'ready') return `${active.name}: return to ${NPCS[active.giver].name}`;
     const i = active.steps.findIndex((s, k) => progressOf(state, active.id, k) < s.count);
     return `${active.steps[i].text} ${progressOf(state, active.id, i)}/${active.steps[i].count}`;
@@ -255,7 +290,7 @@ export class UI {
     this.key = key; this.dirty = false;
     const max = maxHp(state);
     $('#hp').innerHTML = `${bar(state.hp / max, '#e5484d')}<span>HP ${state.hp}/${max}</span>`;
-    $('#info').innerHTML = `<b>${g.area.name}</b><span>Lv ${combatLevel(state)} · <span class="gold">${state.gold}g</span>${ammo ? ` · ${count(state, ammo)} arrows` : ''}</span>`;
+    $('#info').innerHTML = `<b>${g.area.name}</b><span>Lv ${combatLevel(state)} · ⚔ ${powerLevel(state).total} · <span class="gold">${state.gold}g</span>${ammo ? ` · ${count(state, ammo)} arrows` : ''}</span>`;
     $('#target').innerHTML = boss ? `<div class="boss"><b>☠ ${boss.def.name}</b>${bar(boss.hp / boss.def.hp, '#b14bff')}<small>${boss.hp} / ${boss.def.hp}</small></div>`
       : t?.alive ? `<div><b>${t.def.name}</b>${bar(t.hp / t.def.hp, '#e5484d')}</div>` : '';
     $('#eat').textContent = `Eat (${food})`;
@@ -272,7 +307,7 @@ export class UI {
         }
       }
       // Other panels re-render only when their contents can have changed.
-      const sig = JSON.stringify([state.inventory, state.equipment, state.gold, state.quests, state.pending, state.kills, state.waypoints]);
+      const sig = JSON.stringify([state.inventory, state.equipment, state.gold, state.quests, state.pending, state.kills, state.waypoints, state.collection]);
       if (this.stale && this.panel && !['settings', 'skills'].includes(this.panel) && sig !== this.sig) this.render();
       this.sig = sig;
     }

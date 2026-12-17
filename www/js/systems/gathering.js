@@ -55,6 +55,7 @@ export function updateNodes(game, dt) {
   if (rng() >= successChance(state, d)) return;
   give(game, d.item, 1);
   addXp(game, d.skill, d.xp);
+  if (d.bonus && rng() < d.bonus[1]) { give(game, d.bonus[0], 1); game.events.emit('gathered', { node: g.node, id: d.bonus[0] }); }
   game.events.emit('gathered', { node: g.node, id: d.item });
   game.events.emit('action', { type: 'gather' });
   notify(game, 'gather', d.item);

@@ -8,6 +8,9 @@ import { MONSTERS } from '../www/js/data/monsters.js';
 import { NODES, RECIPES } from '../www/js/data/nodes.js';
 import { AREAS } from '../www/js/data/areas.js';
 import { NPCS, SHOPS } from '../www/js/data/npcs.js';
+import { CRAFT_RECIPES } from '../www/js/data/recipes.js';
+import { craft, craftBlocker } from '../www/js/systems/crafting.js';
+import { powerLevel, compareStats } from '../www/js/systems/gear.js';
 import { QUESTS } from '../www/js/data/quests.js';
 import { SKILLS } from '../www/js/data/skills.js';
 import { levelFor, xpForLevel, addXp, maxHp } from '../www/js/systems/progression.js';
@@ -141,17 +144,57 @@ test('loot chance is exactly what it says', () => {
   assert.equal(chanceText(1), '100%');
 });
 
-test('boss weapons are three independent 1% rolls', () => {
-  const uniques = MONSTERS.broodmother.drops.filter((d) => ITEMS[d.item].rare);
-  assert.deepEqual(uniques.map((d) => [d.item, d.chance]), [['broodfang_blade', 0.01], ['eye_broodmother', 0.01], ['widowstring_bow', 0.01]]);
-  assert.deepEqual(new Set(uniques.map((d) => ITEMS[d.item].style)), new Set(['melee', 'magic', 'ranged']));
-  assert.equal(rollDrops(uniques, () => 0).length, 3); // all three can drop together
-  const rng = seeded(7), N = 200000;
-  let any = 0;
-  const each = {};
-  for (let i = 0; i < N; i++) { const got = rollDrops(uniques, rng); if (got.length) any++; got.forEach((g) => { each[g.id] = (each[g.id] || 0) + 1; }); }
-  for (const v of Object.values(each)) assert.ok(Math.abs(v / N - 0.01) < 0.001);
-  assert.ok(Math.abs(any / N - (1 - 0.99 ** 3)) < 0.002);
+test('monsters drop materials, never equipment', () => {
+  for (const m of Object.values(MONSTERS)) for (const d of m.drops) assert.ok(!ITEMS[d.item].slot, `${m.id} drops ${d.item}`);
+  const boss = MONSTERS.broodmother.drops.map((d) => d.item);
+  for (const part of ['brood_leg', 'brood_fang', 'brood_eye', 'brood_web', 'brood_hide']) assert.ok(boss.includes(part), part);
+});
+
+test('Broodmother weapons need a leg plus one more part; armour sets use hide', () => {
+  const mats = (id) => CRAFT_RECIPES.find((r) => r.out === id).mats;
+  for (const [weapon, part] of [['broodfang_blade', 'brood_fang'], ['eye_broodmother', 'brood_eye'], ['widowstring_bow', 'brood_web']]) assert.ok(mats(weapon).brood_leg && mats(weapon)[part], weapon);
+  for (const slot of ['head', 'body', 'legs', 'feet', 'hands']) {
+    assert.ok(mats(`brood_melee_${slot}`).brood_hide && mats(`brood_melee_${slot}`).iron_ore);
+    assert.ok(mats(`brood_magic_${slot}`).brood_hide && mats(`brood_magic_${slot}`).spider_silk);
+    assert.deepEqual(Object.keys(mats(`brood_range_${slot}`)), ['brood_hide']);
+  }
+});
+
+test('crafting takes materials and gold, gives the item and xp, and never profits on resale', () => {
+  for (const r of CRAFT_RECIPES) {
+    const cost = r.gold + Object.entries(r.mats).reduce((n, [id, q]) => n + ITEMS[id].sell * q, 0);
+    assert.ok(ITEMS[r.out].sell * r.qty <= cost, r.out);
+    assert.ok(ITEMS[r.out] && SKILLS[r.skill] && r.xp > 0);
+  }
+  const game = newGame();
+  const sword = CRAFT_RECIPES.find((r) => r.id === 'bronze_sword');
+  assert.equal(craftBlocker(game.state, sword), 'Missing materials');
+  assert.equal(craft(game, sword), false);
+  inv.add(game.state, 'copper_ore', 3); inv.add(game.state, 'tin_ore', 2);
+  assert.ok(craft(game, sword));
+  assert.equal(inv.count(game.state, 'bronze_sword'), 1);
+  assert.equal(inv.count(game.state, 'copper_ore'), 0);
+  assert.equal(game.state.gold, 15);
+  assert.equal(game.state.xp.smithing, 45);
+  assert.equal(craftBlocker(game.state, CRAFT_RECIPES.find((r) => r.id === 'iron_body')), 'Needs Smithing 8');
+});
+
+test('power level follows the weapon style; comparisons point the right way', () => {
+  const game = newGame();
+  const s = game.state;
+  addXp(game, 'attack', 1154); addXp(game, 'magic', 83);
+  s.equipment.weapon = 'rusty_sword';
+  assert.deepEqual(powerLevel(s), { total: 11 + 11, gear: 11, skills: 11, style: 'melee' });
+  s.equipment.weapon = 'apprentice_staff';
+  assert.equal(powerLevel(s).skills, 2);
+  const before = playerStats(s);
+  s.equipment.neck = 'fang_amulet';
+  assert.equal(playerStats(s).attack, before.attack); // melee bonus does nothing for a staff
+  s.equipment.neck = 'sage_amulet';
+  assert.ok(playerStats(s).attack > before.attack);
+  const rows = Object.fromEntries(compareStats('iron_sword', 'rusty_sword').map(([k, , d]) => [k, d]));
+  assert.ok(rows.Accuracy > 0 && rows.Power > 0);
+  assert.ok(compareStats('rusty_sword', 'iron_sword')[0][2] < 0);
 });
 
 test('one death pays out once', () => {

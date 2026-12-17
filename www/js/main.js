@@ -42,7 +42,7 @@ async function start() {
 
   const persist = () => { if (!ui.locked) save(game.state); };
   let sinceSave = 0, soon = false;
-  for (const name of ['kill', 'gathered', 'trade', 'action', 'questComplete', 'area', 'eat', 'changed', 'quest', 'waypoint']) game.events.on(name, () => { soon = true; });
+  for (const name of ['kill', 'gathered', 'trade', 'action', 'questComplete', 'area', 'eat', 'changed', 'quest', 'waypoint', 'crafted']) game.events.on(name, () => { soon = true; });
   addEventListener('pagehide', persist);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { persist(); audio.pause(); } else audio.unlock(); });
 

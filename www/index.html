@@ -15,22 +15,25 @@
   <div id="xp"></div>
   <div id="toasts" aria-live="polite"></div>
   <div id="side">
-    <button data-act="open" data-arg="map">🗺️<span>Map</span></button>
-    <button id="portal" data-act="portal" hidden>🌀<span>Portal</span></button>
+    <button data-act="open" data-arg="map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg><span>Map</span></button>
+    <button data-act="open" data-arg="log"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6-4.5-4.1 6-.7z"/></svg><span>Log</span></button>
+    <button id="portal" data-act="portal" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12m-1 0a1 1 0 1 0 2 0 3 3 0 1 0-6 0 5 5 0 1 0 10 0 7 7 0 1 0-14 0 9 9 0 0 0 9 9"/></svg><span>Portal</span></button>
   </div>
   <div id="context">
     <button id="dodge" data-act="dodge" hidden>DODGE</button>
     <button id="eat" data-act="eat">Eat</button>
   </div>
   <nav>
-    <button data-act="open" data-arg="bag">🎒<span>Items</span></button>
-    <button data-act="open" data-arg="skills">📈<span>Skills</span></button>
-    <button data-act="open" data-arg="quests">📜<span>Quests</span></button>
-    <button data-act="open" data-arg="bestiary">🕷️<span>Bestiary</span></button>
-    <button data-act="open" data-arg="settings">⚙️<span>Menu</span></button>
+    <button data-act="open" data-arg="bag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12l1 12H5zM9 8a3 3 0 0 1 6 0M9 13h6"/></svg><span>Items</span></button>
+    <button data-act="open" data-arg="skills"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M22 20H2"/></svg><span>Skills</span></button>
+    <button data-act="open" data-arg="quests"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6zM6 3a2 2 0 0 0-2 2v1h2M9 8h7M9 12h7M9 16h4"/></svg><span>Quests</span></button>
+    <button data-act="open" data-arg="bestiary"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="4"/><circle cx="12" cy="7" r="2"/><path d="M8 11 4 8 2 10M16 11l4-3 2 2M8 14H3l-1 3M16 14h5l1 3M9 16l-3 5M15 16l3 5"/></svg><span>Bestiary</span></button>
+    <button data-act="open" data-arg="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></button>
   </nav>
   <section id="dialog" class="box" hidden></section>
   <section id="sheet" class="box" hidden><header><b id="title"></b><button class="x" data-act="back" aria-label="Close">✕</button></header><div id="body"></div></section>
+  <div id="levelup" hidden></div>
+  <div id="item" hidden></div>
   <div id="tip" hidden></div>
   <div id="modal" hidden></div>
   <script type="module" src="js/main.js"></script>

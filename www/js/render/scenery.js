@@ -30,10 +30,22 @@ export function drawBackdrop(c, theme, camX, w, top, t) {
   layer(0.4, 62, (x, i) => {
     const h = 60 + noise(i + 3) * 70;
     if (theme === 'town') { if (i % 3 === 0) oval(c, th.mid, x, -h * 0.35, 44, 36, null); return; }
-    if (theme === 'forest') { shape(c, th.mid, [[x - 34, -8], [x, -h - 40], [x + 34, -8]], null); oval(c, th.mid, x, -20, 40, 24, null); return; }
+    if (theme === 'forest') {     // small, pale and far away: clearly not something to chop
+      c.globalAlpha = 0.42; const s = 0.4 + noise(i + 8) * 0.25;
+      shape(c, '#3f7d78', [[x - 26 * s, -30], [x, -30 - 120 * s], [x + 26 * s, -30]], null);
+      c.globalAlpha = 1; return;
+    }
+    c.globalAlpha = 0.5;
     line(c, th.mid, 9 + noise(i) * 8, [[x, 0], [x + noise(i + 1) * 20 - 10, -h - 90]]);
     line(c, th.mid, 4, [[x, -h], [x + 30, -h - 30]]); line(c, th.mid, 4, [[x, -h * 0.7], [x - 28, -h]]);
+    c.globalAlpha = 1;
   });
+  if (theme === 'forest') {       // haze and a low hedge line separate the backdrop from the playfield
+    const haze = c.createLinearGradient(0, -130, 0, 0);
+    haze.addColorStop(0, 'rgba(214,240,200,0)'); haze.addColorStop(1, 'rgba(214,240,200,0.55)');
+    c.fillStyle = haze; c.fillRect(0, -130, w, 130);
+    layer(0.6, 46, (x, i) => oval(c, '#5d9a62', x, -4, 34, 12 + noise(i + 31) * 10, null));
+  }
 }
 
 function web(c, x, y, r) {
@@ -57,44 +69,99 @@ export function drawGround(c, area, camX, w, bottom, t) {
   }
 }
 
+// Town buildings: stone footing, timber frame, shingled roof and a hanging sign showing the trade.
 const HOUSES = [
-  { x: 150, w: 150, wall: '#e8d3a8', roof: '#b34a3c' }, { x: 490, w: 170, wall: '#dfc49a', roof: '#4a6e9a', sign: 'GOODS' },
-  { x: 700, w: 160, wall: '#a9a3a0', roof: '#4b4450', sign: 'SMITHY' }, { x: 910, w: 160, wall: '#cdb385', roof: '#4f7a3a', sign: 'BOWYER' },
-  { x: 1120, w: 140, wall: '#b9aadb', roof: '#4a3a86', sign: 'ARCANA' }, { x: 1450, w: 190, wall: '#e8d3a8', roof: '#8a5a2b' },
+  { x: 150, w: 150, wall: '#c9bda2', roof: '#6e3b34' }, { x: 490, w: 170, wall: '#c4b394', roof: '#3d5266', sign: 'bag' },
+  { x: 700, w: 160, wall: '#a8a29a', roof: '#3f3a44', sign: 'melee' }, { x: 910, w: 160, wall: '#bda987', roof: '#435a3c', sign: 'bow' },
+  { x: 1120, w: 150, wall: '#aea6bd', roof: '#40345e', sign: 'magic' }, { x: 1450, w: 200, wall: '#c9bda2', roof: '#6b4a30' },
+  { x: 1760, w: 170, wall: '#9d968c', roof: '#4a3a34', sign: 'anvil', forge: true },
 ];
+const block = (c, fill, x, y, w, h, edge = '#2a2028') => { c.fillStyle = fill; c.fillRect(x, y, w, h); c.strokeStyle = edge; c.lineWidth = 1; c.strokeRect(x, y, w, h); };
+
+function emblem(c, kind) {   // drawn about (0,0), roughly 24 px square
+  if (kind === 'bag') { shape(c, '#c99a52', [[-4, -6], [4, -6], [10, 4], [7, 10], [-7, 10], [-10, 4]]); shape(c, '#c99a52', [[-3, -6], [-6, -11], [6, -11], [3, -6]]); line(c, '#5a3a20', 2, [[-4, -6], [4, -6]]); oval(c, '#ffd86a', 0, 3, 3.5, 3.5); }
+  if (kind === 'melee') {
+    shape(c, '#8d97a6', [[-8, -8], [8, -8], [7, 3], [0, 10], [-7, 3]]);
+    for (const s of [-1, 1]) { line(c, '#2a2028', 4, [[s * 11, 11], [s * -11, -11]]); line(c, '#e6ecf2', 2.2, [[s * 11, 11], [s * -11, -11]]); line(c, '#c9a24b', 2.5, [[s * 10, 5], [s * 5, 10]]); }
+  }
+  if (kind === 'bow') { c.beginPath(); c.moveTo(-6, -12); c.quadraticCurveTo(14, 0, -6, 12); c.strokeStyle = '#c99a52'; c.lineWidth = 3; c.stroke(); line(c, '#eee', 1, [[-6, -12], [-6, 12]]); line(c, '#e6ecf2', 2, [[-11, 0], [9, 0]]); shape(c, '#e6ecf2', [[13, 0], [7, -4], [7, 4]]); line(c, '#e5604d', 2, [[-11, -3], [-8, 0], [-11, 3]]); }
+  if (kind === 'magic') { line(c, '#c99a52', 2.5, [[-9, -9], [9, -9]]); oval(c, '#7fdcff', 10, -10, 3, 3); shape(c, '#6b4fbb', [[-12, 10], [12, 10], [5, 6], [1, -7], [-5, 6]]); line(c, '#ffd86a', 2, [[-5, 6], [5, 6]]); }
+  if (kind === 'anvil') { shape(c, '#aeb7c4', [[-12, -5], [12, -5], [7, 1], [4, 1], [7, 9], [-7, 9], [-4, 1], [-8, 0]]); line(c, '#e6ecf2', 1.5, [[-9, -3], [10, -3]]); }
+}
+
+function house(c, x, h, t) {
+  const half = h.w / 2, wallTop = -108;
+  // chimney and smoke behind the roof
+  block(c, '#7d746c', x + half * 0.42, -184, 18, 52);
+  block(c, '#5d554e', x + half * 0.42 - 3, -188, 24, 7);
+  for (let i = 0; i < 3; i++) { const p = (t / 3200 + i / 3 + h.x * 0.001) % 1; c.globalAlpha = 0.35 * (1 - p); oval(c, '#e8e4ea', x + half * 0.42 + 9 + p * 18, -192 - p * 46, 5 + p * 9, 4 + p * 7, null); c.globalAlpha = 1; }
+  // walls, footing and timber frame
+  block(c, h.wall, x - half, wallTop, h.w, 102);
+  c.fillStyle = '#00000018'; c.fillRect(x - half, wallTop, h.w, 16);
+  block(c, '#777069', x - half - 3, -24, h.w + 6, 18);
+  for (let k = 0; k < h.w / 22; k++) line(c, '#4a443f', 1, [[x - half + k * 22 + 6, -24], [x - half + k * 22 + 6, -15]]);
+  line(c, '#4a443f', 1, [[x - half, -15], [x + half, -15]]);
+  for (const bx of [-half + 3, -24, 24, half - 3]) line(c, '#4f3826', 5, [[x + bx, -26], [x + bx, wallTop]]);
+  line(c, '#4f3826', 5, [[x - half, -88], [x + half, -88]]);
+  for (const s of [-1, 1]) line(c, '#4f3826', 3, [[x + s * (half - 4), -87], [x + s * (half - 24), -26]]);
+  // door
+  shape(c, '#4a3222', [[x - 16, -6], [x - 16, -50], [x - 9, -61], [x + 9, -61], [x + 16, -50], [x + 16, -6]], '#8a8078', 3);
+  for (const k of [-8, 0, 8]) line(c, '#2e1f14', 1, [[x + k, -58], [x + k, -8]]);
+  for (const y of [-44, -20]) line(c, '#3a3a40', 2.5, [[x - 14, y], [x - 3, y]]);
+  oval(c, '#c9a24b', x + 9, -32, 2, 2, null);
+  // windows
+  for (const wx of [-half * 0.62, half * 0.62]) {
+    block(c, '#3a2a1e', x + wx - 12, -78, 24, 30);
+    block(c, h.forge ? '#ff9a3c' : '#f2cf7a', x + wx - 9, -75, 18, 24);
+    line(c, '#3a2a1e', 2, [[x + wx, -75], [x + wx, -51]]); line(c, '#3a2a1e', 2, [[x + wx - 9, -63], [x + wx + 9, -63]]);
+    block(c, '#6a5848', x + wx - 15, -48, 30, 5);
+  }
+  // roof with shingle courses
+  const eave = half + 18, ridge = half * 0.4;
+  shape(c, h.roof, [[x - eave, -104], [x - ridge, -170], [x + ridge, -170], [x + eave, -104]], '#1f1820', 2);
+  for (let row = 1; row < 6; row++) {
+    const y = -104 - row * 11, span = eave - (eave - ridge) * (row * 11) / 66;
+    line(c, '#00000055', 1.5, [[x - span, y], [x + span, y]]);
+    for (let k = -span + 8 + (row % 2) * 7; k < span - 4; k += 15) line(c, '#00000040', 1, [[x + k, y], [x + k, y + 10]]);
+  }
+  line(c, '#2e2430', 6, [[x - ridge - 3, -170], [x + ridge + 3, -170]]);
+  line(c, '#5a4030', 5, [[x - eave, -103], [x + eave, -103]]);
+  if (h.sign) {            // wooden board hanging on chains from a bracket at the roof's edge
+    const sx = x + half + 14, sway = Math.sin(t / 900 + h.x) * 0.05;
+    line(c, '#2a2028', 4, [[x + half - 4, -103], [sx + 16, -103]]);
+    line(c, '#2a2028', 2, [[x + half, -84], [x + half + 14, -102]]);
+    c.save(); c.translate(sx, -102); c.rotate(sway);
+    line(c, '#55505a', 1.5, [[-12, 0], [-12, 10]]); line(c, '#55505a', 1.5, [[12, 0], [12, 10]]);
+    shape(c, '#7a5232', [[-18, 10], [18, 10], [18, 40], [0, 46], [-18, 40]], '#2e1f14', 2.5);
+    line(c, '#00000033', 1, [[-16, 20], [16, 20]]); line(c, '#00000033', 1, [[-16, 31], [16, 31]]);
+    c.translate(0, 27); emblem(c, h.sign); c.restore();
+  }
+  if (h.forge) {           // anvil and quench barrel out front
+    const ax = x - half + 22;
+    block(c, '#5a4030', ax - 9, -16, 18, 16);
+    shape(c, '#8d97a6', [[ax - 16, -27], [ax + 14, -27], [ax + 8, -21], [ax + 5, -21], [ax + 7, -16], [ax - 7, -16], [ax - 5, -21], [ax - 9, -22]]);
+    block(c, '#6b4a2e', x + half - 30, -26, 20, 26); line(c, '#3a3a40', 2, [[x + half - 30, -18], [x + half - 10, -18]]); line(c, '#3a3a40', 2, [[x + half - 30, -6], [x + half - 10, -6]]);
+  }
+}
 
 export function drawProps(c, area, camX, w, t) {
   if (area.theme === 'town') {
-    for (const h of HOUSES) {
-      const x = h.x - camX;
-      if (x < -200 || x > w + 200) continue;
-      const half = h.w / 2;
-      shape(c, h.wall, [[x - half, -6], [x - half, -112], [x + half, -112], [x + half, -6]]);
-      shape(c, h.roof, [[x - half - 16, -108], [x - half * 0.45, -168], [x + half * 0.45, -168], [x + half + 16, -108]]);
-      for (const bx of [-half + 8, half - 8]) line(c, '#7a5230', 5, [[x + bx, -8], [x + bx, -108]]);
-      shape(c, '#6b4426', [[x - 16, -6], [x - 16, -52], [x, -64], [x + 16, -52], [x + 16, -6]]);
-      for (const wx of [-half * 0.6, half * 0.6]) { shape(c, '#ffe9a0', [[x + wx - 11, -82], [x + wx + 11, -82], [x + wx + 11, -58], [x + wx - 11, -58]]); line(c, OUTLINE, 1.2, [[x + wx, -82], [x + wx, -58]]); }
-      if (h.sign) {
-        shape(c, '#8a5a2b', [[x - 34, -104], [x + 34, -104], [x + 34, -88], [x - 34, -88]]);
-        c.fillStyle = '#ffe9b0'; c.font = 'bold 11px Georgia, serif'; c.textAlign = 'center'; c.fillText(h.sign, x, -92);
-      }
-    }
-    const fx = 1700 - camX;      // central well and banner
-    limb(c, '#7a5230', 5, [[fx - 22, 0], [fx - 22, -62]]); limb(c, '#7a5230', 5, [[fx + 22, 0], [fx + 22, -62]]);
-    shape(c, '#b34a3c', [[fx - 36, -58], [fx, -84], [fx + 36, -58]]);
-    shape(c, '#9a96a0', [[fx - 28, 0], [fx - 28, -26], [fx + 28, -26], [fx + 28, 0]]);
+    for (const h of HOUSES) { const x = h.x - camX; if (x > -220 && x < w + 220) house(c, x, h, t); }
+    const fx = 1950 - camX;      // well
+    limb(c, '#5a4030', 5, [[fx - 22, -20], [fx - 22, -62]]); limb(c, '#5a4030', 5, [[fx + 22, -20], [fx + 22, -62]]);
+    shape(c, '#6e3b34', [[fx - 36, -58], [fx, -84], [fx + 36, -58]]);
+    block(c, '#7d746c', fx - 28, -26, 56, 26); block(c, '#8d857c', fx - 31, -30, 62, 6);
     return;
   }
-  for (let i = Math.floor(camX / 210) - 1; i * 210 < camX + w + 200; i++) {
-    const x = i * 210 - camX + noise(i + 21) * 120;
-    if (area.theme === 'forest') {
-      limb(c, '#5f4028', 12, [[x, -4], [x, -90]]);
-      for (const [dx, dy, r] of [[-24, -100, 30], [22, -105, 32], [0, -132, 36]]) oval(c, noise(i) > 0.5 ? '#3f8a45' : '#4c9a3f', x + dx, dy, r, r * 0.8);
-      oval(c, '#3f8a45', x + 90, -10, 24, 14);
+  for (let i = Math.floor(camX / 190) - 1; i * 190 < camX + w + 200; i++) {
+    const x = i * 190 - camX + noise(i + 21) * 110, pick = noise(i + 40);
+    if (area.theme === 'forest') {      // ground clutter only: every standing tree here can be chopped
+      if (pick < 0.3) { for (const [dx, r] of [[-10, 11], [8, 14], [22, 9]]) oval(c, '#3f7f45', x + dx, -6, r, r * 0.75, null); oval(c, '#d94f5c', x + 6, -10, 2, 2, null); oval(c, '#d94f5c', x + 15, -5, 2, 2, null); }
+      else if (pick < 0.55) for (let k = -3; k <= 3; k++) line(c, '#4f9148', 2, [[x, -2], [x + k * 6, -20 + Math.abs(k) * 3]]);
+      else if (pick < 0.75) { shape(c, '#8d8a86', [[x - 14, 0], [x - 8, -10], [x + 6, -12], [x + 14, 0]], '#55524e', 1); }
+      else if (pick < 0.9) for (const [dx, s] of [[0, 1], [11, 0.7]]) { line(c, '#e8dcc0', 3 * s, [[x + dx, 0], [x + dx, -9 * s]]); oval(c, '#c4553c', x + dx, -10 * s, 7 * s, 4 * s); }
     } else {
-      limb(c, '#2c2036', 14, [[x, -2], [x + 8, -90], [x - 6, -170]]);
-      limb(c, '#2c2036', 6, [[x + 6, -80], [x + 48, -130]]);
-      web(c, x + 30, -112, 36);
+      web(c, x + 30, -112, 30);
       if (noise(i + 4) > 0.5) { oval(c, '#cfc8e0', x + 70, -8, 14, 18); oval(c, '#cfc8e0', x + 88, -4, 10, 12); line(c, '#8b84a0', 1, [[x + 60, -14], [x + 82, -4]]); }
     }
   }
@@ -131,7 +198,11 @@ export function drawNode(c, node, t, active) {
   if (look.kind === 'tree') {
     limb(c, look.trunk, 15, [[0, 0], [0, empty ? -18 : -70]]);
     if (empty) oval(c, '#e8cc98', 0, -19, 9, 4);
-    else for (const [x, y, r] of [[-22, -76, 24], [22, -78, 24], [0, -103, 30], [0, -78, 26]]) oval(c, look.leaf, x, y, r, r * 0.82);
+    else {
+      for (const [x, y, r] of [[-22, -76, 24], [22, -78, 24], [0, -103, 30], [0, -78, 26]]) oval(c, look.leaf, x, y, r, r * 0.82);
+      for (const [x, y] of [[-20, -84], [6, -112], [18, -72]]) oval(c, '#ffffff30', x, y, 9, 6, null);
+      shape(c, '#e8cc98', [[-7, -26], [3, -22], [-7, -18]]);   // axe notch: this one can be chopped
+    }
   } else if (look.kind === 'rock') {
     shape(c, empty ? '#5a5860' : '#85828c', [[-28, 2], [-22, -22], [-4, -34], [18, -26], [30, 2]]);
     if (!empty) for (const [x, y] of [[-10, -16], [8, -22], [14, -7], [-2, -5]]) shape(c, look.ore, [[x, y - 6], [x + 6, y], [x, y + 5], [x - 6, y]]);

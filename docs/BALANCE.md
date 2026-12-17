@@ -9,6 +9,8 @@ All numbers live in `www/js/data/`. Change them there.
 - Player max hit = floor(3 + level × 0.3 + weapon power × 0.4). Level is Strength, Ranged or Magic.
 - Max HP = 27 + 3 × Hitpoints level.
 - XP per damage: melee 3 Attack + 3 Strength; ranged 6; magic 6; always 2 Hitpoints + 1.5 Defence.
-- Loot: every drop row is rolled separately. The three Broodmother weapons are 1% each, about 2.97% to see at least one per kill. No pity system.
+- Loot: every drop row is rolled separately. Monsters drop materials only. Broodmother: leg 5%, fang / eye / web 3% each, hide 75% (1-3). No pity system.
+- Recipes are in `data/recipes.js`. Gear accuracy and power only count with a weapon of the same style.
+- Gear score = defence + accuracy + power. Power level = equipped gear score + Attack and Strength (melee), Ranged, or Magic.
 
 The boss is tuned so that a new character loses, iron gear plus dodging wins comfortably, and standing still needs roughly level 17. Check with `npm run balance`.
