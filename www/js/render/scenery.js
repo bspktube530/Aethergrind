@@ -203,7 +203,7 @@ export function drawNode(c, node, t, active) {
     shape(c, empty ? '#5a5860' : '#85828c', [[-28, 2], [-22, -22], [-4, -34], [18, -26], [30, 2]]);
     if (!empty) for (const [x, y] of [[-10, -16], [8, -22], [14, -7], [-2, -5]]) shape(c, look.ore, [[x, y - 6], [x + 6, y], [x, y + 5], [x - 6, y]]);
   } else if (look.kind === 'water') {
-    oval(c, '#3f9fc9', 0, 8, 58, 13);
+    oval(c, '#3f9fc9', 0, 8, 62, 14);
     if (!empty) for (let k = 0; k < 3; k++) {
       const p = (t / 1400 + k / 3) % 1;
       c.globalAlpha = 1 - p; oval(c, '#0000', Math.sin(k * 2) * 25, 8, 6 + p * 18, 2 + p * 4, look.fish); c.globalAlpha = 1;

@@ -438,7 +438,7 @@ test('every ability can be learned and cast; respec is free', () => {
     if (a.parent) assert.equal(learn(game, a.id), false, `${a.id} needs its parent`);
     const chain = []; for (let x = a; x; x = ABILITIES[x.parent]) chain.unshift(x.id);
     chain.forEach((id) => assert.ok(learn(game, id), id));
-    game.enter('woods', 600);
+    game.enter('woods', 1250);
     assert.equal(cast(game, a.id), true, a.id);
     run(game, 3000);
     assert.ok(state.mana >= 0);

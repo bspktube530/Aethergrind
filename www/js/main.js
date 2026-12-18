@@ -24,8 +24,27 @@ async function start() {
     ev.preventDefault();
     if (ui.boardOpen) return; // the quest board covers the world: taps behind it do nothing
     ui.close();
-    game.command(renderer.pick(ev.clientX, ev.clientY));
+    const goal = renderer.pick(ev.clientX, ev.clientY);
+    game.command(goal);
+    // holding on empty ground keeps walking toward the finger
+    stopHold();
+    if (goal.type === 'move') {
+      hold = { x: ev.clientX, id: ev.pointerId };
+      holdTimer = setTimeout(() => { holdTimer = setInterval(walkHeld, 90); }, 200);
+    }
   });
+  let hold = null, holdTimer = null;
+  const stopHold = () => { clearTimeout(holdTimer); clearInterval(holdTimer); hold = null; holdTimer = null; };
+  function walkHeld() {
+    if (!hold || ui.boardOpen || game.dead) return stopHold();
+    const px = (game.state.x - renderer.camX) * renderer.scale;
+    const x = game.state.x + (hold.x < px ? -170 : 170);
+    const exit = game.area.exits.find((e) => Math.abs(e.x - x) < 90);
+    game.command(exit ? { type: 'exit', ref: exit, x: exit.x } : { type: 'move', x: Math.max(30, Math.min(game.area.width - 30, x)) });
+  }
+  addEventListener('pointermove', (ev) => { if (hold && ev.pointerId === hold.id) hold.x = ev.clientX; });
+  addEventListener('pointerup', stopHold);
+  addEventListener('pointercancel', stopHold);
   addEventListener('pointerdown', audio.unlock);
   addEventListener('keydown', (ev) => {
     if (ev.target.tagName === 'TEXTAREA') return;
