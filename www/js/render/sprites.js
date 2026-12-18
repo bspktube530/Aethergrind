@@ -76,7 +76,7 @@ function workPose(c, gather, t) {
   }
   if (gather.kind === 'forage') {        // crouch, reach down, pluck, drop into the basket
     const p = cycle(1100), reach = Math.sin(p * Math.PI);
-    const hand = [6 + reach * 20, -22 + reach * 15];
+    const hand = [8 + reach * 9, -26 + reach * 9];
     return { hand, angle: null, twist: 0.22, crouch: 6, after: () => {
       shape(c, '#b98a4a', [[-24, -11], [-8, -11], [-10, 0], [-22, 0]]); line(c, '#6b4a2a', 1.5, [[-23, -6], [-9, -6]]);
       c.beginPath(); c.moveTo(-23, -11); c.quadraticCurveTo(-16, -21, -9, -11); c.strokeStyle = '#6b4a2a'; c.lineWidth = 2; c.stroke();
@@ -144,8 +144,7 @@ export function drawHero(c, equipment, pose) {
   if (pose.casting) { hand = [16, -44]; angle = 0.1; glow(c, pose.casting, 18, -52, 18); }
 
   let job = null;
-  if (work) {          // tool in the main hand, weapon slung on the back
-    if (w) { c.save(); c.translate(-9, -34); c.rotate(-0.8); c.scale(0.85, 0.85); drawWeapon(c, w.look, t); c.restore(); }
+  if (work) {          // tool in the main hand, weapon hidden until the work is done
     job = workPose(c, work, t);
     hand = job.hand; angle = job.angle;
   }

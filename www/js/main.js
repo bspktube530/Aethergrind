@@ -22,6 +22,7 @@ async function start() {
 
   canvas.addEventListener('pointerdown', (ev) => {
     ev.preventDefault();
+    if (ui.boardOpen) return; // the quest board covers the world: taps behind it do nothing
     ui.close();
     game.command(renderer.pick(ev.clientX, ev.clientY));
   });
