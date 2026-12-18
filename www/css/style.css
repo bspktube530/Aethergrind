@@ -98,13 +98,13 @@ body.collapsed #board { height: 56vh; }
 .nail { position: absolute; left: 50%; top: 4px; width: 9px; height: 9px; margin-left: -4px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #8d97a6 55%, #3a3f4a); box-shadow: 0 2px 3px #0009; }
 button.paper { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 12px 2px 3px; color: #3a2a18; border: 1px solid #a08a60; border-radius: 3px; background: linear-gradient(170deg, #fbf2d8, #e6d3a4); box-shadow: 0 4px 8px #0007; }
 .paper.p0, .paper.p4 { transform: rotate(-2deg); } .paper.p2, .paper.p3 { transform: rotate(1.6deg); } .paper.p1, .paper.p5 { transform: rotate(-.6deg); }
-.paper img { flex: 1; min-height: 0; max-width: 100%; max-height: 60px; object-fit: contain; pointer-events: none; }
+.paper img { flex: 1; min-height: 0; max-width: 100%; max-height: 96px; object-fit: contain; pointer-events: none; }
 .paper small { font-weight: 800; font-size: 12px; } .paper em { font-size: 9px; color: #7a5a28; } .paper.tier2 em { color: #9a3b1c; } .paper.tier3 em { color: #7a1fa0; }
 .redx { position: absolute; inset: 0; display: grid; place-items: center; font-size: 54px; font-weight: 900; color: #d0282ecc; pointer-events: none; }
 .paper u { position: absolute; right: 4px; top: 3px; text-decoration: none; font-size: 10px; font-weight: 800; color: #9a1c22; }
 .pin.empty .nail { top: 14px; width: 11px; height: 11px; }
 .note { position: absolute; left: 14px; right: 14px; top: 50%; transform: translateY(-42%); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 18px 12px 10px; color: #3a2a18; background: linear-gradient(170deg, #fdf6e0, #e9d8ac); border: 1px solid #a08a60; border-radius: 4px; box-shadow: 0 10px 24px #000b; }
-.note > img { width: 64px; height: 64px; } .note > div:not(.actions) { flex: 1; min-width: 150px; } .note .actions { width: 100%; margin: 0; } .note .actions button { flex: 1; } .pay { font-weight: 800; color: #7a5200; }
+.note > img { width: 84px; height: 84px; } .note > div:not(.actions) { flex: 1; min-width: 150px; } .note .actions { width: 100%; margin: 0; } .note .actions button { flex: 1; } .pay { font-weight: 800; color: #7a5200; }
 
 /* bottom panel */
 nav { position: fixed; left: 0; right: 0; bottom: 0; height: var(--nav); display: flex; justify-content: center; gap: 4px; padding: 5px 8px calc(5px + var(--safe-b)); background: var(--bg); border-top: 1px solid var(--line); }

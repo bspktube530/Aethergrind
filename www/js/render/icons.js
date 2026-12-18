@@ -1,3 +1,4 @@
+import { drawSketch } from './sketch.js';
 import { ITEMS } from '../data/items.js';
 import { shape, oval, line, limb, glow } from './draw.js';
 import { ABILITIES } from '../data/abilities.js';
@@ -128,17 +129,10 @@ export function paperArt(art, target) {
   const key = `paper:${art}:${target}`;
   if (cache.has(key)) return cache.get(key);
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 96;
+  canvas.width = canvas.height = 300;
   const c = canvas.getContext('2d');
-  c.scale(2.6, 2.6); c.translate(18.5, 18.5);
-  if (art === 'spider' || art === 'broodmother') {
-    const big = art === 'broodmother';
-    c.scale(big ? 1.2 : 0.75, big ? 1.2 : 0.75);
-    for (const s of [-1, 1]) for (let k = 0; k < 4; k++) line(c, '#2a1d2e', big ? 1.8 : 1.5, [[s * 4, -4 + k * 3], [s * (11 + (k % 2) * 3), -11 + k * 6], [s * 14, -7 + k * 7]]);
-    oval(c, big ? '#4a2560' : '#2a1d2e', 0, 3, 7, 8); oval(c, '#2a1d2e', 0, -7, 5, 4.5);
-    for (const x of [-2, 2]) oval(c, big ? '#ff2f6d' : '#e8e0c8', x, -8, 1.3, 1.3, null);
-    if (big) { shape(c, '#c14bff', [[-3, 0], [0, 3], [3, 0], [0, 9]], null); for (const x of [-5, 0, 5]) shape(c, '#c9a24b', [[x - 2, -11], [x, -16], [x + 2, -11]], null); }
-  } else paint[ITEMS[target].icon.kind](c, ITEMS[target].icon);
+  c.scale(3, 3);
+  drawSketch(c, art, target);
   const url = canvas.toDataURL();
   cache.set(key, url);
   return url;
