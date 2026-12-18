@@ -22,7 +22,7 @@ import { rollDrops, chanceText } from '../www/js/systems/loot.js';
 import { kill, spawnMonster, playerStats } from '../www/js/systems/combat.js';
 import { startGather } from '../www/js/systems/gathering.js';
 import { ABILITIES } from '../www/js/data/abilities.js';
-import { learn, respec, cast, points, maxMana } from '../www/js/systems/abilities.js';
+import { learn, respec, cast, points, maxMana, toggleBar, cooldownOf } from '../www/js/systems/abilities.js';
 import { refreshBoard, takeQuest, BOARD_SIZE, REFILL_MS } from '../www/js/systems/board.js';
 import { addRep, perks, buyPrice, sellPrice } from '../www/js/systems/reputation.js';
 import { deposit, depositMany, withdraw, stashCount } from '../www/js/systems/stash.js';
@@ -429,7 +429,7 @@ test('tools have their own slots and old saves move theirs across', () => {
 });
 
 test('every ability can be learned and cast; respec is free', () => {
-  for (const a of Object.values(ABILITIES)) {
+  for (const a of Object.values(ABILITIES).filter((x) => !x.passive)) {
     const game = newGame(9), { state } = game;
     for (const k of ['attack', 'strength', 'ranged', 'magic', 'hitpoints']) state.xp[k] = xpForLevel(99);
     state.hp = maxHp(state); state.mana = maxMana(state);
@@ -455,4 +455,34 @@ test('food restores mana and mana refills over time', () => {
   assert.equal(state.mana, 6);
   run(game, 3000);
   assert.ok(state.mana > 6);
+});
+
+test('skill tree layout is sound and passives work', () => {
+  const seen = new Set();
+  for (const a of Object.values(ABILITIES)) {
+    const key = `${a.tree}:${a.row}:${a.col}`;
+    assert.ok(!seen.has(key), `two nodes at ${key}`); seen.add(key);
+    if (a.parent) { assert.equal(ABILITIES[a.parent].tree, a.tree); assert.ok(ABILITIES[a.parent].row < a.row, `${a.id} sits above its parent`); }
+  }
+  assert.ok(Object.values(ABILITIES).some((a) => a.passive) && Object.values(ABILITIES).length >= 70);
+  const game = newGame(3), { state } = game;
+  for (const k of ['magic']) state.xp[k] = xpForLevel(99);
+  state.equipment.weapon = 'ember_staff'; state.hp = maxHp(state);
+  assert.ok(learn(game, 'magic_bolt'));
+  assert.equal(learn(game, 'p_arcane'), true);
+  assert.deepEqual(state.abilities.bar.magic, ['magic_bolt'], 'passives never take a bar slot');
+  assert.equal(toggleBar(game, 'p_arcane'), false);
+  assert.equal(cast(game, 'p_arcane'), false);
+  assert.ok(learn(game, 'fireball') && learn(game, 'p_kindle') && learn(game, 'flame_wave') && learn(game, 'p_inferno') && learn(game, 'chain_lightning') && learn(game, 'p_conduct'));
+  assert.equal(cooldownOf(state, ABILITIES.fireball), Math.round(6000 * 0.92));
+});
+
+test('rare or better drops raise the pop-up, common ones do not', () => {
+  const game = newGame(4), seen = [];
+  game.events.on('rare', (e) => seen.push(e.id));
+  inv.give(game, 'ash_log', 1, 'drop');
+  inv.give(game, 'rough_gem', 1, 'drop');       // rare (blue)
+  inv.give(game, 'rough_gem', 1);               // not a drop and below epic: quiet
+  inv.give(game, 'brood_leg', 1, 'drop');       // legendary
+  assert.deepEqual(seen, ['rough_gem', 'brood_leg']);
 });

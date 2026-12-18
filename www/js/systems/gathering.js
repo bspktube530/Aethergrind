@@ -54,9 +54,9 @@ export function updateNodes(game, dt) {
   game.events.emit('swing', { node: g.node });
   if (d.cook) return cook(game, g.node);
   if (rng() >= successChance(state, d)) return;
-  give(game, d.item, 1);
+  give(game, d.item, 1, 'drop');
   addXp(game, d.skill, d.xp);
-  if (d.bonus && rng() < d.bonus[1] * dropMultiplier(state)) { give(game, d.bonus[0], 1); game.events.emit('gathered', { node: g.node, id: d.bonus[0] }); }
+  if (d.bonus && rng() < d.bonus[1] * dropMultiplier(state)) { give(game, d.bonus[0], 1, 'drop'); game.events.emit('gathered', { node: g.node, id: d.bonus[0] }); }
   game.events.emit('gathered', { node: g.node, id: d.item });
   game.events.emit('action', { type: 'gather' });
   notify(game, 'gather', d.item);

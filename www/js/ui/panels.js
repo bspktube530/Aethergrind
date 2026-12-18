@@ -16,8 +16,8 @@ import { REGIONS, REP_TIERS } from '../data/reputation.js';
 import { repOf, nextTier, buyPrice, sellPrice, dropMultiplier } from '../systems/reputation.js';
 import { owned, stashCount } from '../systems/stash.js';
 import { BOARD_SIZE } from '../systems/board.js';
-import { TREES, ABILITIES, BAR_SIZE } from '../data/abilities.js';
-import { points, earned, learned, canLearn, maxMana, manaRegen } from '../systems/abilities.js';
+import { TREES, ABILITIES, BAR_SIZE, ROWS, COLS } from '../data/abilities.js';
+import { points, earned, learned, canLearn, maxMana, manaRegen, costOf, cooldownOf } from '../systems/abilities.js';
 import { sellable } from '../systems/shop.js';
 import { craftBlocker } from '../systems/crafting.js';
 import { powerLevel, gearScore, compareStats } from '../systems/gear.js';
@@ -222,17 +222,25 @@ export function spells(ui) {
   const tabs = `<div class="actions tabs">${Object.entries(TREES).map(([id, t]) => btn(`${t.name}${points(state, id) ? ` <span class="badge">${points(state, id)}</span>` : ''}`, 'tree', id, tree === id ? 'on' : '')).join('')}</div>`;
   const T = TREES[tree], mine = Object.values(ABILITIES).filter((a) => a.tree === tree), barIds = state.abilities.bar[tree];
   const slots = Array.from({ length: BAR_SIZE }, (_, i) => (barIds[i] ? `<button class="abil" data-act="equipability" data-arg="${barIds[i]}"><img src="${abilityIcon(barIds[i])}" alt="${ABILITIES[barIds[i]].name}"></button>` : '<div class="abil none"></div>')).join('');
-  const node = (a, depth) => {
-    const has = learned(state, a.id), can = canLearn(state, a.id), open = !a.parent || learned(state, a.parent);
-    const on = barIds.includes(a.id);
-    const picked = ui.ability === a.id;
-    const kids = mine.filter((k) => k.parent === a.id);
-    const card = `<div class="node ${has ? 'has' : open ? '' : 'shut'} ${picked ? 'picked' : ''}"><button class="nodehead" data-act="ability" data-arg="${a.id}"><img src="${abilityIcon(a.id)}" alt=""><span><b>${a.name}</b><small>${depth === 1 ? `<i class="path">${a.path}</i> · ` : ''}${a.mana} mana · ${a.cd / 1000}s</small></span><u>${on ? 'ON BAR' : has ? 'learned' : !open ? '🔒' : points(state, tree) ? '1 point' : 'no points'}</u></button>
-      ${picked ? `<p><small>${esc(a.desc)}</small></p><div class="actions">${has ? btn(on ? 'Take off bar' : 'Put on bar', 'equipability', a.id, 'primary') : btn(can ? 'Learn (1 point)' : !open ? `Learn ${ABILITIES[a.parent].name} first` : 'No points yet', 'learn', a.id, 'primary', !can)}</div>` : ''}</div>`;
-    return card + (kids.length ? `<div class="branch">${kids.map((k) => node(k, depth + 1)).join('')}</div>` : '');
-  };
+  const PITCH = 78, at = (a) => [(a.col + 0.5) / COLS * 100, a.row * PITCH + PITCH / 2];
+  const lines = mine.filter((a) => a.parent).map((a) => {
+    const b = ABILITIES[a.parent], state2 = learned(state, a.id) ? 'on' : learned(state, a.parent) ? 'open' : '';
+    return `<line class="${state2}" x1="${b.col + 0.5}" y1="${b.row + 0.5}" x2="${a.col + 0.5}" y2="${a.row + 0.5}"/>`;
+  }).join('');
+  const nodes = mine.map((a) => {
+    const has = learned(state, a.id), can = canLearn(state, a.id), [x, y] = at(a), onBar = barIds.includes(a.id);
+    return `<button class="tn ${a.passive ? 'pas' : ''} ${has ? 'has' : ''} ${can ? 'can' : ''} ${ui.ability === a.id ? 'picked' : ''} ${onBar ? 'onbar' : ''}" style="left:${x}%;top:${y}px;--c:${a.color}" data-act="ability" data-arg="${a.id}" aria-label="${esc(a.name)}"><img src="${abilityIcon(a.id)}" alt=""></button><span class="tl" style="left:${x}%;top:${y + (a.passive ? 21 : 29)}px">${esc(a.name)}</span>`;
+  }).join('');
+  const sel = ui.ability && ABILITIES[ui.ability]?.tree === tree ? ABILITIES[ui.ability] : null;
+  let detail = '<div class="card tdetail dim"><small>Tap an icon to read it. Lines show what unlocks what: diamonds are passives, round icons are abilities you can cast.</small></div>';
+  if (sel) {
+    const has = learned(state, sel.id), can = canLearn(state, sel.id), open = !sel.parent || learned(state, sel.parent);
+    const facts = sel.passive ? `Passive · ${sel.path}` : `${sel.path} · ${costOf(state, sel)} mana · ${(cooldownOf(state, sel) / 1000).toFixed(cooldownOf(state, sel) % 1000 ? 1 : 0)}s cooldown`;
+    const act = has ? (sel.passive ? '' : btn(barIds.includes(sel.id) ? 'Take off bar' : 'Put on bar', 'equipability', sel.id, 'primary')) : btn(can ? 'Learn · 1 pt' : !open ? 'Locked' : 'No points', 'learn', sel.id, 'primary', !can);
+    detail = `<div class="card tdetail"><div class="treerow"><img class="icon big" src="${abilityIcon(sel.id)}" alt=""><div class="grow"><b>${esc(sel.name)}</b> ${has ? '<em class="ok">learned</em>' : !open ? `<em class="lock">needs ${esc(ABILITIES[sel.parent].name)}</em>` : ''}<br><small class="dim">${facts}</small><br><small>${esc(sel.desc)}</small></div>${act}</div></div>`;
+  }
   return `${tabs}<div class="card treehead"><div><b style="color:${T.color}">${points(state, tree)} point${points(state, tree) === 1 ? '' : 's'} to spend</b><br><small class="dim">${earned(state, tree)} earned · one ${T.per} of ${T.skills}</small></div>${btn('Respec (free)', 'respec', tree, 'mini')}</div>
-    <div class="barpick">${slots}</div>${mine.filter((a) => !a.parent).map((a) => node(a, 0)).join('')}`;
+    <div class="barpick">${slots}</div>${detail}<div class="tree" style="height:${ROWS * PITCH}px"><svg viewBox="0 0 ${COLS} ${ROWS}" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${nodes}</div>`;
 }
 
 // The stash: bag on top, everything stored below.

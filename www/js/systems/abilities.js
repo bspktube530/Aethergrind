@@ -7,8 +7,12 @@ import { count, remove } from './inventory.js';
 
 export const GLOBAL_CD = 700;
 const gearSum = (state, key) => Object.values(state.equipment).reduce((n, id) => n + (id ? ITEMS[id][key] || 0 : 0), 0);
-export const maxMana = (state) => 30 + 2 * level(state, 'magic') + gearSum(state, 'mana');
-export const manaRegen = (state) => Math.round((1 + level(state, 'magic') * 0.06 + gearSum(state, 'regen')) * 100) / 100; // per second
+// Sum of one passive bonus over every passive you have learned.
+export const passive = (state, key) => state.abilities.learned.reduce((n, id) => n + (ABILITIES[id]?.passive?.[key] || 0), 0);
+export const maxMana = (state) => 30 + 2 * level(state, 'magic') + gearSum(state, 'mana') + passive(state, 'mana');
+export const manaRegen = (state) => Math.round((1 + level(state, 'magic') * 0.06 + gearSum(state, 'regen') + passive(state, 'regen')) * 100) / 100; // per second
+export const costOf = (state, a) => Math.max(1, Math.ceil(a.mana * (1 - Math.min(0.4, passive(state, 'cost')))));
+export const cooldownOf = (state, a) => Math.round(a.cd * (1 - Math.min(0.4, passive(state, 'cdr'))));
 
 export const earned = (state, tree) => Math.floor(tree === 'melee' ? (level(state, 'attack') + level(state, 'strength')) / 10 : level(state, tree) / 5);
 export const learned = (state, id) => state.abilities.learned.includes(id);
@@ -23,13 +27,13 @@ export function learn(game, id) {
   if (!canLearn(state, id)) return false;
   state.abilities.learned.push(id);
   const bar = state.abilities.bar[ABILITIES[id].tree];
-  if (bar.length < BAR_SIZE) bar.push(id);
+  if (!ABILITIES[id].passive && bar.length < BAR_SIZE) bar.push(id);
   game.events.emit('changed', {});
   return true;
 }
 export function toggleBar(game, id) {
   const { state } = game;
-  if (!learned(state, id)) return false;
+  if (!learned(state, id) || ABILITIES[id].passive) return false;
   const bar = state.abilities.bar[ABILITIES[id].tree], at = bar.indexOf(id);
   if (at >= 0) bar.splice(at, 1);
   else if (bar.length < BAR_SIZE) bar.push(id);
@@ -52,10 +56,11 @@ const nearest = (game, range) => game.monsters.filter((m) => m.alive && Math.abs
 export function cast(game, id) {
   const { state } = game, a = ABILITIES[id];
   const say = (text) => { game.events.emit('message', { text }); return false; };
-  if (!a || !learned(state, id) || game.dead || game.stunned > 0) return false;
+  if (!a || a.passive || !learned(state, id) || game.dead || game.stunned > 0) return false;
   if (playerWeapon(state).style !== a.tree) return say(`Equip a ${a.tree === 'melee' ? 'melee weapon' : a.tree === 'ranged' ? 'bow' : 'staff'} to use ${a.name}.`);
   if (game.gcd > 0 || game.cooldowns[id] > 0) return false;
-  if (state.mana < a.mana) return say('Not enough mana.');
+  const cost = costOf(state, a);
+  if (state.mana < cost) return say('Not enough mana.');
   const offensive = !!a.hits;
   let target = null;
   if (offensive) {
@@ -71,15 +76,15 @@ export function cast(game, id) {
     game.facing = Math.sign(target.x - state.x) || game.facing;
   }
   game.queued = null;
-  state.mana -= a.mana;
-  game.cooldowns[id] = a.cd;
+  state.mana -= cost;
+  game.cooldowns[id] = cooldownOf(state, a);
   game.gcd = GLOBAL_CD;
   if (a.hpCost) state.hp = Math.max(1, state.hp - Math.ceil(maxHp(state) * a.hpCost));
   const foes = !offensive ? [] : a.aoe ? game.monsters.filter((m) => m.alive && Math.abs(m.x - target.x) <= a.aoe) : [target];
   game.events.emit('cast', { ability: a, target, foes: foes.map((m) => m.x) });
   if (offensive) {
     if (AMMO[a.tree]) remove(state, AMMO[a.tree], a.hits);
-    const max = playerStats(state, game).maxHit * a.mult;
+    const max = playerStats(state, game).maxHit * a.mult * (1 + passive(state, 'dmg'));
     for (const m of foes) {
       for (let h = 0; h < a.hits && m.alive; h++) {
         const big = a.execute && m.hp / m.def.hp < a.execute ? 2 : 1;
@@ -87,8 +92,8 @@ export function cast(game, id) {
         strike(game, m, damage, XP_STYLE[a.tree], { color: a.color, delay: 150 + h * 90, leech: a.leech });
       }
       if (!m.alive) continue;
-      if (a.stun) m.stun = Math.max(m.stun || 0, m.def.boss ? a.stun / 2 : a.stun);
-      if (a.dot) m.dots.push({ damage: Math.max(1, Math.round(playerStats(state, game).maxHit * a.dot.mult)), left: a.dot.ticks, timer: 800, color: a.color, style: XP_STYLE[a.tree], leech: a.leech });
+      if (a.stun) { const ms = a.stun * (1 + passive(state, 'stun')); m.stun = Math.max(m.stun || 0, m.def.boss ? ms / 2 : ms); }
+      if (a.dot) m.dots.push({ damage: Math.max(1, Math.round(playerStats(state, game).maxHit * a.dot.mult * (1 + passive(state, 'dot') + passive(state, 'dmg')))), left: a.dot.ticks, timer: 800, color: a.color, style: XP_STYLE[a.tree], leech: a.leech });
     }
   }
   if (a.heal) { const n = Math.ceil(maxHp(state) * a.heal); state.hp = Math.min(maxHp(state), state.hp + n); game.events.emit('healed', { amount: n }); }
@@ -96,7 +101,7 @@ export function cast(game, id) {
   if (a.buff) game.buffs = [...game.buffs.filter((b) => b.id !== id), { id, name: a.name, color: a.color, left: a.buff.ms, ...a.buff }];
   if (a.summon) {
     game.summons = game.summons.filter((s) => s.id !== id);
-    for (let i = 0; i < a.summon.count; i++) game.summons.push({ id, kind: a.summon.kind, mult: a.summon.mult, left: a.summon.ms, x: state.x - game.facing * (26 + i * 18), cooldown: 500 + i * 250, facing: game.facing, style: XP_STYLE[a.tree], swing: 0, moving: false });
+    for (let i = 0; i < a.summon.count; i++) game.summons.push({ id, kind: a.summon.kind, mult: a.summon.mult * (1 + passive(state, 'summon')), left: a.summon.ms * (1 + passive(state, 'summon')), x: state.x - game.facing * (26 + i * 18), cooldown: 500 + i * 250, facing: game.facing, style: XP_STYLE[a.tree], swing: 0, moving: false });
   }
   game.events.emit('changed', {});
   return true;

@@ -2,6 +2,7 @@
 // Formulas are documented in docs/BALANCE.md.
 import { CONFIG } from '../data/config.js';
 import { MONSTERS } from '../data/monsters.js';
+import { ABILITIES } from '../data/abilities.js';
 import { ITEMS } from '../data/items.js';
 import { weapon, defenceBonus } from './equipment.js';
 import { level, addXp, maxHp } from './progression.js';
@@ -108,7 +109,7 @@ export function kill(game, m, style = 'melee') {
   const gold = randInt(rng, m.def.gold[0], m.def.gold[1]);
   state.gold += gold;
   const drops = rollDrops(m.def.drops, rng, dropMultiplier(state));
-  for (const d of drops) give(game, d.id, d.qty);
+  for (const d of drops) give(game, d.id, d.qty, 'drop');
   if (m.def.boss) game.poison = null;
   game.events.emit('kill', { monster: m, gold, drops });
   notify(game, 'kill', m.type);
@@ -118,7 +119,8 @@ export function kill(game, m, style = 'melee') {
 
 export function damagePlayer(game, amount, cause) {
   if (game.dead) return;
-  const guard = (game.buffs || []).reduce((n, b) => n + (b.guard || 0), 0);
+  const tough = game.state.abilities.learned.reduce((n, id) => n + (ABILITIES[id]?.passive?.dr || 0), 0);
+  const guard = Math.min(0.75, tough + (game.buffs || []).reduce((n, b) => n + (b.guard || 0), 0));
   if (guard && amount) amount = Math.max(1, Math.round(amount * (1 - guard)));
   if (game.ward && amount) { const soak = Math.min(game.ward.amount, amount); game.ward.amount -= soak; amount -= soak; }
   game.state.hp = Math.max(0, game.state.hp - amount);

@@ -106,6 +106,7 @@ const marks = {
   meteor: (c) => { oval(c, '#fff', 4, 5, 8, 8, null); for (const d of [0, 7, -7]) line(c, '#fff', 2.5, [[-13 + d / 2, -12 - d / 2], [-2 + d, -1 - d / 2]]); },
   lightning: (c) => shape(c, '#fff', [[3, -15], [-8, 2], [-1, 2], [-4, 15], [9, -4], [1, -4]], null),
   blizzard: (c) => { for (let k = 0; k < 3; k++) { const a = k * 1.047; line(c, '#fff', 2.5, [[-Math.cos(a) * 13, -Math.sin(a) * 13], [Math.cos(a) * 13, Math.sin(a) * 13]]); } },
+  passive: (c) => { for (const y of [-9, -1]) line(c, '#fff', 3, [[-9, y + 8], [0, y], [9, y + 8]]); oval(c, '#fff', 0, 12, 2.4, 2.4, null); },
   drain: (c) => shape(c, '#fff', [[0, -14], [9, 2], [7, 10], [0, 13], [-7, 10], [-9, 2]], null),
 };
 export function abilityIcon(id) {

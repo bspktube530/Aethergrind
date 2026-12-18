@@ -8,8 +8,9 @@ import { claimPending, count, sortInventory, moveSlot } from '../systems/invento
 import { deposit, depositItem, depositMany, withdraw } from '../systems/stash.js';
 import { takeQuest, dropQuest } from '../systems/board.js';
 import { repOf, nextTier, buyPrice, sellPrice } from '../systems/reputation.js';
-import { learn, toggleBar, respec, maxMana } from '../systems/abilities.js';
+import { learn, toggleBar, respec, maxMana, costOf, cooldownOf } from '../systems/abilities.js';
 import { ABILITIES } from '../data/abilities.js';
+import { RARITY } from '../data/rarity.js';
 import { REGIONS, REP_TIERS } from '../data/reputation.js';
 import { buy, sell, sellSlots } from '../systems/shop.js';
 import { accept, claim, status, progressOf, rewardText } from '../systems/quests.js';
@@ -140,7 +141,7 @@ export class UI {
     on('kill', ({ monster, drops }) => {
       audio.play('death');
       if (drops.length) this.toast(`Loot: ${drops.map((d) => `${d.qty > 1 ? d.qty + '× ' : ''}${ITEMS[d.id].name}`).join(', ')}`, 'loot');
-      if (monster.def.boss) this.toast('The Broodmother falls! She will rise again in 45s.', 'level');
+      if (monster.def.boss) this.toast(`The Broodmother falls! She will rise again in ${Math.round(monster.def.respawn / 1000)}s.`, 'level');
     });
     on('rare', ({ id }) => this.rare(id));
     on('questComplete', ({ id }) => { this.toast(`Quest complete: ${QUESTS[id].name}. ${rewardText(QUESTS[id])}`, 'level'); audio.play('levelup'); });
@@ -206,9 +207,26 @@ export class UI {
       this.xpQueue.clear(); this.xpTimer = null;
     }, 80);
   }
+  // A flashy, non-blocking pop-up for rare-or-better drops. Bigger rarity, bigger show. Several in a row queue up.
   rare(id) {
-    audio.play('rare');
-    this.modal(`<div class="rarebox"><small>✦ RARE ITEM ✦</small><img src="${iconURL(id)}" alt=""><h2>${esc(ITEMS[id].name)}</h2><p>${esc(ITEMS[id].desc)}</p>${btn('Magnificent!', 'dismiss', '', 'primary')}</div>`);
+    (this.dropQueue ||= []).push(id);
+    if (!this.dropShowing) this.nextDrop();
+  }
+  nextDrop() {
+    const id = this.dropQueue.shift();
+    if (!id) { this.dropShowing = false; return; }
+    this.dropShowing = true;
+    const item = ITEMS[id], r = RARITY[item.rarity], rank = r.rank;
+    audio.play(rank >= 3 ? 'rare' : 'levelup');
+    const box = document.createElement('div');
+    box.className = `dropfx rank${rank}`;
+    box.style.setProperty('--c', r.color);
+    const sparks = Array.from({ length: rank >= 3 ? 22 : 10 }, (_, k) => `<i style="--a:${Math.round((k / (rank >= 3 ? 22 : 10)) * 360)}deg;--d:${70 + (k * 37) % 90}px;--t:${(k % 5) * 0.06}s"></i>`).join('');
+    box.innerHTML = `<div class="flash"></div><div class="rays"></div><div class="card3"><small>${rank >= 5 ? '✦ UNIQUE DROP ✦' : rank >= 4 ? '✦ LEGENDARY DROP ✦' : rank >= 3 ? '✦ EPIC DROP ✦' : 'RARE DROP'}</small><div class="ico"><img src="${iconURL(id)}" alt="">${sparks}</div><h2>${esc(item.name)}</h2><em>${r.name}</em></div>`;
+    document.body.append(box);
+    const done = () => { box.classList.add('out'); setTimeout(() => { box.remove(); this.nextDrop(); }, 350); };
+    box.addEventListener('pointerdown', (e) => { e.stopPropagation(); done(); });
+    setTimeout(done, rank >= 3 ? 3600 : 2400);
   }
   modal(html, onYes) { this.onYes = onYes; $('#modal').innerHTML = `<div>${html}</div>`; $('#modal').hidden = false; }
   confirm(text, onYes) { this.modal(`<p>${esc(text)}</p><div class="actions">${btn('Cancel', 'dismiss')}${btn('Confirm', 'yes', '', 'primary')}</div>`, onYes); }
@@ -405,15 +423,17 @@ export class UI {
   updateAbilities() {
     const g = this.game, { state } = g;
     const style = playerWeapon(state).style, ids = state.abilities.bar[style] || [];
-    const sig = `${style}:${ids.join()}`, box = $('#abilities');
+    const sig = `${style}:${ids.join()}:${ids.map((id) => costOf(state, ABILITIES[id])).join()}`, box = $('#abilities');
     if (sig !== this.barSig) {
       this.barSig = sig;
-      box.innerHTML = ids.map((id) => `<button class="abil" data-act="cast" data-arg="${id}" aria-label="${ABILITIES[id].name}"><img src="${abilityIcon(id)}" alt=""><i></i><small>${ABILITIES[id].mana}</small></button>`).join('');
+      box.innerHTML = ids.map((id) => `<button class="abil" data-act="cast" data-arg="${id}" aria-label="${ABILITIES[id].name}"><img src="${abilityIcon(id)}" alt=""><i></i><b class="cdnum"></b><small>${costOf(state, ABILITIES[id])}</small></button>`).join('');
     }
     for (const el of box.children) {
       const id = el.dataset.arg, left = g.cooldowns[id] || 0;
-      el.firstElementChild.nextElementSibling.style.height = `${(left / ABILITIES[id].cd) * 100}%`;
-      el.classList.toggle('dry', state.mana < ABILITIES[id].mana);
+      const total = cooldownOf(state, ABILITIES[id]) || 1, text = left > 0 ? (left >= 10000 ? Math.ceil(left / 1000) : left >= 1000 ? Math.ceil(left / 1000) : (left / 1000).toFixed(1)) : '';
+      el.children[1].style.height = `${Math.min(100, (left / total) * 100)}%`;
+      if (el.children[2].textContent !== String(text)) el.children[2].textContent = text;
+      el.classList.toggle('dry', state.mana < costOf(state, ABILITIES[id]));
       el.classList.toggle('queued', g.queued === id);
     }
   }
@@ -446,6 +466,12 @@ export class UI {
         if (el && el.textContent !== text) el.textContent = text;
       }
     }
+    const away = g.monsters.find((m) => m.def.boss && !m.alive), timer = $('#bosstimer');
+    if (away) {
+      const sec = Math.ceil(away.respawnIn / 1000), text = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8.5"/><path d="M12 8v5l3 2M9 2.5h6"/></svg><span>${away.def.name}<b>${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}</b></span>`;
+      if (timer.dataset.t !== text) { timer.innerHTML = text; timer.dataset.t = text; }
+      timer.hidden = false;
+    } else if (!timer.hidden) { timer.hidden = true; timer.dataset.t = ''; }
     const boss = g.monsters.find((m) => m.def.boss && m.alive && (m.engaged || g.target === m));
     const t = g.target;
     const tele = g.monsters.some((m) => m.telegraph && !m.telegraph.dodged);

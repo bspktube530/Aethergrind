@@ -149,6 +149,13 @@ export class Renderer {
         c.fillStyle = '#e5484d'; c.fillRect(-20, y - 3, 40 * (m.hp / m.def.hp), 4);
       }
     });
+    for (const m of g.monsters) if (m.def.boss && !m.alive) at(m.x, () => {      // where the boss will return
+      const sec = Math.ceil(m.respawnIn / 1000), p = 1 - m.respawnIn / m.def.respawn;
+      c.globalAlpha = 0.5 + Math.sin(t / 300) * 0.15; oval(c, '#0000', 0, 0, 60, 10, '#b14bff'); c.globalAlpha = 1;
+      oval(c, '#1c1420e0', 0, -52, 19, 19); c.strokeStyle = '#b14bff'; c.lineWidth = 3; c.beginPath(); c.arc(0, -52, 15, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2); c.stroke();
+      line(c, '#fff', 2, [[0, -52], [0, -61]]); line(c, '#fff', 2, [[0, -52], [6, -48]]); shape(c, '#ffffff', [[-3, -75], [3, -75], [2, -72], [-2, -72]]);
+      label(`${m.def.name} returns in ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, -82, '#e2c4ff', 11);
+    });
     for (const sm of g.summons) at(sm.x, () => { c.globalAlpha = Math.min(1, sm.left / 1500); c.scale(sm.facing, 1); drawSummon(c, sm, t + sm.x); c.globalAlpha = 1; });
     at(state.x, () => {
       oval(c, '#0005', 0, 1, 15, 4, null);

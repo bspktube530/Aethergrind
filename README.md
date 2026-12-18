@@ -45,3 +45,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/BALANCE.md](docs/BALANCE
 ## Abilities and mana
 
 Three trees of eleven abilities each (`www/js/data/abilities.js`). Points: one per 5 Magic levels, one per 5 Ranged levels, one per 10 combined Attack and Strength levels. Respec is free. Keys 1 to 4 cast from the bar.
+
+
+## Ability trees
+Each tree is a WoW-style grid (`row`/`col` in `data/abilities.js`). Passives (diamonds) sit between the active abilities and cost a point like anything else; with 78 nodes and about 19 points at level 99 you cannot learn everything.

@@ -50,13 +50,14 @@ export function stowTool(state, id) {
   return true;
 }
 
-export function record(game, id, qty) {
+// Rare-or-better monster and gathering drops get the big pop-up; crafted or rewarded items only from epic up.
+export function record(game, id, qty, source = 'other') {
   if (ITEMS[id].log) game.state.collection[id] = (game.state.collection[id] || 0) + qty;
-  if (ITEMS[id].rare) game.events.emit('rare', { id });
+  if (ITEMS[id].rare || RARITY[ITEMS[id].rarity].rank >= (source === 'drop' ? 2 : 3)) game.events.emit('rare', { id, source });
 }
 
 // Never destroys anything: overflow waits in the reward chest.
-export function give(game, id, qty = 1) {
+export function give(game, id, qty = 1, source = 'other') {
   const tooled = qty === 1 && stowTool(game.state, id);
   const left = tooled ? 0 : add(game.state, id, qty);
   if (left) {
@@ -64,7 +65,7 @@ export function give(game, id, qty = 1) {
     if (p) p.qty += left; else game.state.pending.push({ id, qty: left });
     game.events.emit('message', { text: `Bag full: ${ITEMS[id].name} is waiting in your reward chest.` });
   }
-  record(game, id, qty);
+  record(game, id, qty, source);
   boardProgress(game, 'collect', id, qty);
 }
 
