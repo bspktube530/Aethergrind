@@ -4,7 +4,7 @@ import { NPCS, SHOPS } from '../data/npcs.js';
 import { QUESTS } from '../data/quests.js';
 import { maxHp, combatLevel } from '../systems/progression.js';
 import { equip, unequip } from '../systems/equipment.js';
-import { claimPending, count, sortInventory, moveSlot } from '../systems/inventory.js';
+import { count, sortInventory, moveSlot } from '../systems/inventory.js';
 import { deposit, depositItem, depositMany, withdraw } from '../systems/stash.js';
 import { takeQuest, dropQuest } from '../systems/board.js';
 import { repOf, nextTier, buyPrice, sellPrice } from '../systems/reputation.js';
@@ -299,7 +299,6 @@ export class UI {
     let body = `<p>${esc(extra || npc.lines[0])}</p>${offered.map((q) => panels.questCard(this, q.id, true)).join('')}`;
     let actions = npc.shop ? btn(`Browse wares`, 'shop', npcId, 'primary') : '';
     if (npc.craft) actions = btn('Open workshop', 'workshop', npcId, 'primary');
-    if (npc.trainer) actions = Object.entries(SKILLS).map(([id, s]) => btn(s.name, 'ask', id)).join('');
     this.talking = npcId;
     $('#dialog').innerHTML = `<header><b>${npc.name}</b> <small>${npc.title}</small>${btn('✕', 'closeDialog', '', 'x')}</header>${body}<div class="actions wrap">${actions}</div>`;
     $('#dialog').hidden = false;
@@ -374,17 +373,18 @@ export class UI {
       case 'dodge': g.dodge(); return;
       case 'portal': this.close(); g.portal(); return;
       case 'teleport': if (g.teleport(arg)) this.close(); return;
-      case 'collect': claimPending(g); return after();
       case 'zone': this.zone = this.zone === arg ? null : arg; this.popZone = true; return this.render();
       case 'skill': this.openSkill = arg || null; return this.render(true);
       case 'inspect': this.inspect = arg || null; return this.render(true);
       case 'shop': this.multi = null; this.shopNpc = arg; this.shopId = NPCS[arg].shop; this.shopTab = 'buy'; this.panel = 'shop'; this.collapsed = false; $('#dialog').hidden = true; return this.render(true);
+      case 'shopview': g.state.settings.shopList = !g.state.settings.shopList; return this.render(true);
+      case 'buypick': return this.showItem({ id: arg, buy: true });
       case 'tab': this.shopTab = arg; this.multi = null; return this.render(true);
       case 'buy': {
         const item = ITEMS[id], cost = buyPrice(g.state, id) * Number(qty);
         const go = () => buy(g, this.shopId, id, Number(qty));
         if (cost >= CONFIRM_ABOVE) return this.confirm(`Buy ${qty} × ${item.name} for ${cost} gold?`, go);
-        go(); return after();
+        go(); this.closeItem(); return after();
       }
             case 'accept': accept(g, arg); this.dirty = true; return this.talk(this.talking);
       case 'claim': claim(g, arg); this.dirty = true; return this.talk(this.talking);
@@ -431,7 +431,8 @@ export class UI {
     for (const el of box.children) {
       const id = el.dataset.arg, left = g.cooldowns[id] || 0;
       const total = cooldownOf(state, ABILITIES[id]) || 1, text = left > 0 ? (left >= 10000 ? Math.ceil(left / 1000) : left >= 1000 ? Math.ceil(left / 1000) : (left / 1000).toFixed(1)) : '';
-      el.children[1].style.height = `${Math.min(100, (left / total) * 100)}%`;
+      const hgt = `${Math.min(100, Math.round((left / total) * 50) * 2)}%`;
+      if (el.children[1].style.height !== hgt) el.children[1].style.height = hgt;
       if (el.children[2].textContent !== String(text)) el.children[2].textContent = text;
       el.classList.toggle('dry', state.mana < costOf(state, ABILITIES[id]));
       el.classList.toggle('queued', g.queued === id);
@@ -504,7 +505,7 @@ export class UI {
         }
       }
       // Other panels re-render only when their contents can have changed.
-      const sig = JSON.stringify([state.inventory, state.equipment, state.gold, state.quests, state.pending, state.kills, state.waypoints, state.collection, state.stash, state.board, state.abilities, state.settings.craftToStash, repOf(state)]);
+      const sig = JSON.stringify([state.inventory, state.equipment, state.gold, state.quests, state.kills, state.waypoints, state.collection, state.stash, state.board, state.abilities, state.settings.craftToStash, repOf(state)]);
       if (this.stale && this.panel && !['settings', 'skills'].includes(this.panel) && sig !== this.sig) this.render();
       this.sig = sig;
     }

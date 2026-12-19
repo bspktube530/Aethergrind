@@ -56,7 +56,7 @@ export function itemStats(item) {
 
 // The pop-up card: stats with green/red arrows against what is in that slot now.
 // ref: { id } plus where it came from: index (bag), slot (worn), stash, sale.
-export function itemCard(ui, { id, slot, index, stash, sale }) {
+export function itemCard(ui, { id, slot, index, stash, sale, buy }) {
   const { state } = ui.game, item = ITEMS[id];
   const gear = item.slot && item.type !== 'tool';
   const worn = item.slot ? state.equipment[item.slot] : null;
@@ -72,7 +72,10 @@ export function itemCard(ui, { id, slot, index, stash, sale }) {
   const needs = Object.entries(item.req || {}).map(([s, l]) => `<span class="${level(state, s) >= l ? 'good' : 'bad'}">${SKILLS[s].name} ${l}</span>`).join(' ');
   const price = sellPrice(state, id);
   let actions = '';
-  if (sale) {
+  if (buy) {
+    const cost = buyPrice(state, id), many = item.type === 'ammo' || item.type === 'food', amounts = many ? (item.type === 'ammo' ? [10, 100] : [1, 10]) : [1];
+    actions = amounts.map((n) => btn(`Buy ${n > 1 ? n : ''} · ${cost * n}g`.replace('Buy  ', 'Buy '), 'buy', `${id}:${n}`, 'primary', state.gold < cost * n)).join('');
+  } else if (sale) {
     const have = state.inventory[index]?.qty || 0;
     actions = `${btn(`Sell 1 · ${price}g`, 'sellslot', `${index}:1`, 'primary')}${have > 1 ? btn(`Sell ${have} · ${price * have}g`, 'sellslot', `${index}:${have}`, 'primary') : ''}`;
   } else if (stash === 'in') {
@@ -86,7 +89,7 @@ export function itemCard(ui, { id, slot, index, stash, sale }) {
   const rarity = RARITY[item.rarity];
   return `${head}<div class="row">${peek(id, 'icon big')}<div class="grow">${named(id)}<br><small><b style="color:${rarity.color}">${rarity.name}</b> · ${item.slot ? `${SLOT_NAMES[item.slot]}${item.style ? ` · ${STYLE_NAMES[item.style]}` : ''}` : item.type}${item.twoHanded ? ' · two-handed' : ''}</small></div></div>
     ${rows ? `<table class="stats">${rows}</table>` : ''}${versus}${needs ? `<p><small>Requires ${needs}</small></p>` : ''}${item.desc ? `<p><small class="dim">${esc(item.desc)}</small></p>` : ''}
-    <p><small class="dim">${item.noSell || !price ? 'Cannot be sold' : `Sells for ${price}g`} · in bag ${count(state, id)} · stashed ${stashCount(state, id)}</small></p>
+    <p><small class="dim">${buy ? `Costs ${buyPrice(state, id)}g · ` : ''}${item.noSell || !price ? 'Cannot be sold' : `Sells for ${price}g`} · in bag ${count(state, id)} · stashed ${stashCount(state, id)}</small></p>
     <div class="actions wrap">${actions}${btn('Close', 'closeItem')}</div>`;
 }
 
@@ -103,10 +106,9 @@ export function bag(ui) {
       : `<div class="slot empty ${slot}" role="img" aria-label="Empty ${SLOT_NAMES[slot]} slot"><img class="ghost" src="${iconURL(GHOSTS[slot])}" alt=""></div>`;
   }).join('');
   const cells = state.inventory.map((it, i) => (it ? cell(it.id, it.qty, 'select', i, `data-slot="${i}"`) : `<div class="slot" data-slot="${i}"></div>`)).join('');
-  const chest = state.pending.length ? `<div class="card"><b>Reward chest</b> ${state.pending.map((x) => `${icon(x.id)} ${x.qty}`).join(' ')}<div class="actions">${btn('Collect', 'collect')}</div></div>` : '';
   return `<div class="power"><span>POWER LEVEL</span><b>${p.total}</b><small>gear ${p.gear} + ${STYLE_NAMES[p.style].toLowerCase()} skills ${p.skills}</small></div>
     <div class="items"><div class="dollcol"><div class="doll">${doll}</div><small>Max hit <b>${s.maxHit}</b> · Def <b>+${defenceBonus(state)}</b><br>Mana ${maxMana(state)} · +${manaRegen(state)}/s</small></div>
-    <div class="bagcol"><div class="baghead"><small><span class="gold">${state.gold}g</span> · ${state.inventory.filter(Boolean).length}/${state.inventory.length}</small>${btn('⇅ Sort', 'sort', '', 'mini')}</div><div class="grid">${cells}</div></div></div>${chest}`;
+    <div class="bagcol"><div class="baghead"><small><span class="gold">${state.gold}g</span> · ${state.inventory.filter(Boolean).length}/${state.inventory.length}</small>${btn('⇅ Sort', 'sort', '', 'mini')}</div><div class="grid">${cells}</div></div></div>`;
 }
 
 function unlocks(state, skill) {
@@ -309,7 +311,15 @@ export function shop(ui) {
   const { state } = ui.game, tab = ui.shopTab || 'buy';
   const tabs = `<div class="actions">${btn('Buy', 'tab', 'buy', tab === 'buy' ? 'on' : '')}${btn('Sell', 'tab', 'sell', tab === 'sell' ? 'on' : '')}<span class="gold">${state.gold}g</span></div>`;
   if (tab === 'buy') {
-    return tabs + SHOPS[ui.shopId].map((id) => {
+    const list = !!state.settings.shopList, stock = SHOPS[ui.shopId];
+    const head = `<div class="togglerow">${btn(list ? '▦ Grid view' : '☰ List view', 'shopview', '', 'mini')}<small class="dim">Tap an item to see its stats and buy it.</small></div>`;
+    if (!list) {
+      return tabs + head + `<div class="grid sellgrid">${stock.map((id) => {
+        const cost = buyPrice(state, id), poor = state.gold < cost;
+        return `<button class="slot item ${ITEMS[id].rarity} ${poor ? 'poor' : ''}" style="${rc(id)}" data-act="buypick" data-arg="${id}" aria-label="${esc(ITEMS[id].name)}, ${cost} gold">${icon(id)}<em class="tag">${cost}g</em></button>`;
+      }).join('')}</div>`;
+    }
+    return tabs + head + stock.map((id) => {
       const item = ITEMS[id], many = item.type === 'ammo' || item.type === 'food', cost = buyPrice(state, id);
       const amounts = many ? (item.type === 'ammo' ? [10, 100] : [1, 10]) : [1];
       return row(peek(id), `<b>${named(id)}</b><br><small>${cost}g · have ${owned(state, id)}<br>${esc(itemStats(item))}</small>`,

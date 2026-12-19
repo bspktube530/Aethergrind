@@ -72,14 +72,14 @@ async function start() {
   const app = window.Capacitor?.Plugins?.App;
   app?.addListener('backButton', () => { if (!ui.back()) { persist(); app.exitApp(); } });
 
-  let last = performance.now();
+  let last = performance.now(), frameNo = 0;
   function frame(now) {
     const dt = Math.min(100, Math.max(0, now - last)); // clamped so resuming never fast-forwards
     last = now;
     game.update(dt);
     renderer.update(dt);
     renderer.draw();
-    ui.update();
+    if ((frameNo = (frameNo + 1) % 3) === 0 || ui.dirty) ui.update();   // the HUD needs about 20 refreshes a second, not 60
     sinceSave += dt;
     if (sinceSave > CONFIG.autosaveMs || (soon && sinceSave > 800)) { persist(); sinceSave = 0; soon = false; }
     requestAnimationFrame(frame);

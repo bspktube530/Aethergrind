@@ -1,17 +1,17 @@
 const at = (id, x) => ({ id, x });
 export const AREAS = {
   greyhaven: {
-    name: 'Greyhaven', blurb: 'Town · shops and quests', width: 2150,
+    name: 'Greyhaven', blurb: 'Town · shop, crafter and quests', width: 1400,
     waypoints: [{ id: 'greyhaven', name: 'Greyhaven Square', x: 115 }], theme: 'town', safe: true,
-    objects: [at('board', 1340), at('stash', 1950)],
-    exits: [{ x: 2090, to: 'woods', spawnX: 110, label: 'Whispering Woods' }],
-    npcs: [at('guide', 260), at('merchant', 490), at('smith', 700), at('fletcher', 910), at('arcanist', 1120), at('trainer', 1560), at('crafter', 1760)],
-    nodes: [at('cookfire', 375)], monsters: [],
+    objects: [at('stash', 1010), at('board', 1130)],
+    exits: [{ x: 1340, to: 'woods', spawnX: 110, label: 'Whispering Woods' }],
+    npcs: [at('guide', 260), at('merchant', 560), at('crafter', 800)],
+    nodes: [at('cookfire', 395)], monsters: [],
   },
   woods: {
     name: 'Whispering Woods', blurb: 'Levels 1–6 · gathering', width: 3300,
     waypoints: [{ id: 'woods', name: 'Woods Crossing', x: 1540 }], theme: 'forest',
-    exits: [{ x: 45, to: 'greyhaven', spawnX: 2020, label: 'Greyhaven' }, { x: 3255, to: 'nest', spawnX: 110, label: "Webwalker's Nest" }],
+    exits: [{ x: 45, to: 'greyhaven', spawnX: 1290, label: 'Greyhaven' }, { x: 3255, to: 'nest', spawnX: 110, label: "Webwalker's Nest" }],
     npcs: [],
     nodes: [
       // west clearing: a grove, a herb meadow and two ore outcrops

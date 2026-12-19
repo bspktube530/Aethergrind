@@ -55,6 +55,23 @@ function web(c, x, y, r) {
   c.globalAlpha = 1;
 }
 
+// One big pond behind a run of neighbouring fishing spots: shore, deep water, glints, lily pads and reeds.
+export function drawLake(c, x0, x1, t) {
+  const cx = (x0 + x1) / 2, rx = (x1 - x0) / 2 + 92, ry = 20;
+  oval(c, '#6f5a3c', cx, 8, rx + 9, ry + 6, null);              // muddy bank
+  oval(c, '#2f7fae', cx, 8, rx, ry, null);                       // water
+  oval(c, '#3f9fc9', cx, 6, rx - 14, ry - 6, null);              // shallows catch more light
+  oval(c, '#5dbbe0', cx - rx * 0.25, 3, rx * 0.4, ry * 0.4, null);
+  c.globalAlpha = 0.5;
+  for (let k = 0; k < Math.round(rx / 18); k++) {
+    const gx = cx - rx + 20 + ((k * 61 + t / 40) % (rx * 2 - 40)), gy = 6 + Math.sin(k * 7) * 8;
+    line(c, '#d8f4ff', 1.2, [[gx, gy], [gx + 7, gy]]);
+  }
+  c.globalAlpha = 1;
+  for (const f of [-0.62, -0.1, 0.45, 0.8]) { const lx = cx + f * rx, ly = 12 + Math.sin(f * 9) * 5; oval(c, '#3f8f4a', lx, ly, 9, 3.2, null); oval(c, '#52ad5c', lx - 1, ly - 0.5, 5, 1.6, null); }
+  for (const [x, s] of [[-rx + 6, 1], [-rx + 18, 0.8], [rx - 8, 1], [rx - 22, 0.75]]) for (const d of [-3, 0, 3]) line(c, '#5c8a3a', 2.2 * s, [[cx + x + d, 8], [cx + x + d * 1.8 + Math.sin(t / 700 + x) * 1.5, -20 * s - Math.abs(d) * 2]]);
+}
+
 export function drawGround(c, area, camX, w, bottom, t) {
   const th = THEMES[area.theme];
   c.fillStyle = th.dirt; c.fillRect(0, 0, w, bottom);
@@ -71,10 +88,9 @@ export function drawGround(c, area, camX, w, bottom, t) {
 
 // Town buildings: stone footing, timber frame, shingled roof and a hanging sign showing the trade.
 const HOUSES = [
-  { x: 150, w: 150, wall: '#c9bda2', roof: '#6e3b34' }, { x: 490, w: 170, wall: '#c4b394', roof: '#3d5266', sign: 'bag' },
-  { x: 700, w: 160, wall: '#a8a29a', roof: '#3f3a44', sign: 'melee' }, { x: 910, w: 160, wall: '#bda987', roof: '#435a3c', sign: 'bow' },
-  { x: 1120, w: 150, wall: '#aea6bd', roof: '#40345e', sign: 'magic' }, { x: 1450, w: 200, wall: '#c9bda2', roof: '#6b4a30' },
-  { x: 1760, w: 170, wall: '#9d968c', roof: '#4a3a34', sign: 'anvil', forge: true },
+  { x: 150, w: 150, wall: '#c9bda2', roof: '#6e3b34' },
+  { x: 560, w: 190, wall: '#c4b394', roof: '#3d5266', sign: 'bag' },
+  { x: 800, w: 170, wall: '#9d968c', roof: '#4a3a34', sign: 'anvil', forge: true },
 ];
 const block = (c, fill, x, y, w, h, edge = '#2a2028') => { c.fillStyle = fill; c.fillRect(x, y, w, h); c.strokeStyle = edge; c.lineWidth = 1; c.strokeRect(x, y, w, h); };
 
@@ -203,12 +219,13 @@ export function drawNode(c, node, t, active) {
     shape(c, empty ? '#5a5860' : '#85828c', [[-28, 2], [-22, -22], [-4, -34], [18, -26], [30, 2]]);
     if (!empty) for (const [x, y] of [[-10, -16], [8, -22], [14, -7], [-2, -5]]) shape(c, look.ore, [[x, y - 6], [x + 6, y], [x, y + 5], [x - 6, y]]);
   } else if (look.kind === 'water') {
-    oval(c, '#3f9fc9', 0, 8, 62, 14);
+    // the water itself is the area's one big lake (drawLake); a spot is just rising fish and a bobber
     if (!empty) for (let k = 0; k < 3; k++) {
       const p = (t / 1400 + k / 3) % 1;
-      c.globalAlpha = 1 - p; oval(c, '#0000', Math.sin(k * 2) * 25, 8, 6 + p * 18, 2 + p * 4, look.fish); c.globalAlpha = 1;
+      c.globalAlpha = 1 - p; oval(c, '#0000', Math.sin(k * 2) * 14, 8, 6 + p * 18, 2 + p * 4, '#e8fbff'); c.globalAlpha = 1;
     }
-    for (const x of [-52, -46, 50]) line(c, '#5c8a3a', 2.5, [[x, 8], [x + 2, -16]]);
+    oval(c, '#ffffffaa', -18 + Math.sin(t / 500) * 2, 6, 2.5, 1.2, null); oval(c, '#ffffff88', 20 + Math.sin(t / 650) * 2, 11, 3, 1.3, null);
+    line(c, '#6a4a2a', 1.5, [[0, 8], [0, -6]]); oval(c, '#e5484d', 0, -8, 3.5, 3.5, null); oval(c, '#fff', 0, -9.5, 3.5, 1.7, null);
   } else if (look.kind === 'herb') {
     for (const x of [-18, -6, 6, 18]) {
       line(c, '#2f6a30', 2.5, [[x, 2], [x + Math.sin(t / 600 + x) * 2, empty ? -5 : -18]]);

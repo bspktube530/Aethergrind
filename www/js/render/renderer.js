@@ -4,7 +4,7 @@ import { drawHero, drawNpc, drawSpider, drawSummon } from './sprites.js';
 import { castEffect, drawEffect } from './effects.js';
 import { bestTool } from '../systems/gathering.js';
 import { skillIcon } from './icons.js';
-import { drawBackdrop, drawGround, drawProps, drawNode, drawExit, drawWaypoint, drawBoard, drawStash } from './scenery.js';
+import { drawBackdrop, drawGround, drawProps, drawLake, drawNode, drawExit, drawWaypoint, drawBoard, drawStash } from './scenery.js';
 import { shape, oval, line, glow } from './draw.js';
 
 export class Renderer {
@@ -78,7 +78,8 @@ export class Renderer {
     for (const k of ['levelFx', 'rareFx', 'quake', 'arriveFx', 'repFx']) this[k] = Math.max(0, (this[k] || 0) - dt);
     const viewW = this.w / this.scale, area = this.game.area;
     const want = area.width <= viewW ? (area.width - viewW) / 2 : Math.max(0, Math.min(area.width - viewW, this.game.state.x - viewW / 2));
-    this.camX = this.snap || this.camX == null ? want : this.camX + (want - this.camX) * Math.min(1, dt / 120);
+    // Locked to the hero (no lag, no drifting after a stop), and rounded to whole device pixels so scenery never shimmers.
+    this.camX = Math.round(want * this.ratio * this.scale) / (this.ratio * this.scale);
     this.snap = false;
   }
 
@@ -109,6 +110,9 @@ export class Renderer {
       }
       label(w.name, -92, lit ? '#8ff0ff' : '#b8b4c4', 10);
     });
+    const ponds = [];      // neighbouring fishing spots share one lake
+    for (const n of g.nodes) if (n.def.look.kind === 'water') { const p = ponds.find((q) => n.x - q.x1 < 160); if (p) p.x1 = n.x; else ponds.push({ x0: n.x, x1: n.x }); }
+    for (const p of ponds) if (p.x1 - cam > -400 && p.x0 - cam < viewW + 400) { c.save(); c.translate(0 - cam, 0); drawLake(c, p.x0, p.x1, t); c.restore(); }
     for (const node of g.nodes) at(node.x, () => {
       const busy = g.gather?.node === node;
       drawNode(c, node, t, busy);

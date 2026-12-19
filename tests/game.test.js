@@ -81,18 +81,29 @@ test('inventory stacking and capacity', () => {
   assert.equal(inv.count(s, 'ash_log'), 0);
 });
 
-test('a full bag never destroys a rare drop', () => {
+test('a full bag sends the rest to the stash, never destroys it', () => {
   const game = newGame();
   game.state.inventory = game.state.inventory.map(() => ({ id: 'rusty_sword', qty: 1 }));
   inv.give(game, 'broodfang_blade', 1);
-  assert.deepEqual(game.state.pending, [{ id: 'broodfang_blade', qty: 1 }]);
+  assert.equal(game.state.stash.broodfang_blade, 1);
   assert.equal(game.state.collection.broodfang_blade, 1);
-  inv.claimPending(game);
-  assert.equal(game.state.pending.length, 1);
-  game.state.inventory[0] = null;
-  inv.claimPending(game);
-  assert.equal(game.state.pending.length, 0);
-  assert.equal(inv.count(game.state, 'broodfang_blade'), 1);
+  assert.equal(game.state.pending, undefined);
+  const old = migrate({ version: 2, pending: [{ id: 'brood_leg', qty: 2 }], stash: { brood_leg: 1 } });
+  assert.equal(old.stash.brood_leg, 3, 'an old reward chest moves into the stash');
+});
+
+test('the one general store sells only level 1 gear for every style', () => {
+  assert.deepEqual(Object.keys(SHOPS), ['general']);
+  const styles = new Set();
+  for (const id of SHOPS.general) {
+    const it = ITEMS[id];
+    if (it.slot && it.type !== 'tool') { assert.deepEqual(it.req, {}, `${id} must be level 1`); if (it.style) styles.add(it.style); }
+  }
+  assert.deepEqual([...styles].sort(), ['magic', 'melee', 'ranged']);
+  for (const slot of ['head', 'body', 'legs', 'feet', 'hands']) for (const st of ['melee', 'ranged', 'magic']) assert.ok(SHOPS.general.some((id) => ITEMS[id].slot === slot && ITEMS[id].style === st), `${st} ${slot}`);
+  assert.ok(Object.keys(NPCS).every((id) => !['smith', 'fletcher', 'arcanist', 'trainer'].includes(id)));
+  assert.ok(AREAS.greyhaven.npcs.every((n) => NPCS[n.id]) && AREAS.greyhaven.width <= 1500);
+  assert.ok(Math.max(...AREAS.greyhaven.npcs.map((n) => n.x), ...AREAS.greyhaven.objects.map((o) => o.x)) < AREAS.greyhaven.exits[0].x - 150, 'everything sits well left of the exit');
 });
 
 test('equipment swaps neither lose nor duplicate items', () => {
@@ -125,8 +136,8 @@ test('level requirements and better gear', () => {
 test('shops reject invalid trades', () => {
   const game = newGame();
   const s = game.state;
-  assert.equal(buy(game, 'smith', 'iron_body', 1), false);
-  assert.equal(buy(game, 'smith', 'broodfang_blade', 1), false);
+  assert.equal(buy(game, 'general', 'iron_body', 1), false);
+  assert.equal(buy(game, 'general', 'broodfang_blade', 1), false);
   assert.equal(buy(game, 'general', 'bread', -5), false);
   assert.equal(s.gold, 30);
   assert.ok(buy(game, 'general', 'bread', 2));

@@ -39,6 +39,11 @@ export const ITEMS = {
   cloth_shoes:  gear('feet', 'magic', 'Silk Slippers', [1, 1], 1, '#3a477e', '#cfd8ff', 'robe'),
   cloth_gloves: gear('hands', 'magic', 'Silk Gloves', [1, 2, 1], 1, '#4a5a9a', '#cfd8ff', 'robe'),
   // Plate (melee)
+  bronze_helm:    gear('head', 'melee', 'Bronze Helm', [5], 1, '#e0b54a', '#8a5a1e', 'plate'),
+  bronze_body:    gear('body', 'melee', 'Bronze Cuirass', [10], 1, '#e0b54a', '#8a5a1e', 'plate'),
+  bronze_legs:    gear('legs', 'melee', 'Bronze Greaves', [7], 1, '#d2a540', '#8a5a1e', 'plate'),
+  bronze_boots:   gear('feet', 'melee', 'Bronze Boots', [4], 1, '#e0b54a', '#8a5a1e', 'plate'),
+  bronze_gauntlets: gear('hands', 'melee', 'Bronze Gauntlets', [3], 1, '#e0b54a', '#8a5a1e', 'plate'),
   iron_helm:      gear('head', 'melee', 'Iron Helm', [9], 5, '#aab4c2', '#c9a24b', 'plate'),
   iron_body:      gear('body', 'melee', 'Iron Cuirass', [18, 0, 1], 5, '#aab4c2', '#c9a24b', 'plate'),
   iron_legs:      gear('legs', 'melee', 'Iron Greaves', [13], 5, '#8d97a6', '#c9a24b', 'plate'),

@@ -56,14 +56,13 @@ export function record(game, id, qty, source = 'other') {
   if (ITEMS[id].rare || RARITY[ITEMS[id].rarity].rank >= (source === 'drop' ? 2 : 3)) game.events.emit('rare', { id, source });
 }
 
-// Never destroys anything: overflow waits in the reward chest.
+// Never destroys anything: overflow goes to the stash.
 export function give(game, id, qty = 1, source = 'other') {
   const tooled = qty === 1 && stowTool(game.state, id);
   const left = tooled ? 0 : add(game.state, id, qty);
-  if (left) {
-    const p = game.state.pending.find((e) => e.id === id);
-    if (p) p.qty += left; else game.state.pending.push({ id, qty: left });
-    game.events.emit('message', { text: `Bag full: ${ITEMS[id].name} is waiting in your reward chest.` });
+  if (left) {            // a full bag never loses anything: the rest goes straight to your stash
+    game.state.stash[id] = (game.state.stash[id] || 0) + left;
+    game.events.emit('message', { text: `Bag full: ${ITEMS[id].name} sent to your stash.` });
   }
   record(game, id, qty, source);
   boardProgress(game, 'collect', id, qty);
@@ -93,13 +92,4 @@ export function moveSlot(state, from, to) {
     if (!a.qty) state.inventory[from] = null;
   } else { state.inventory[from] = b; state.inventory[to] = a; }
   return true;
-}
-
-export function claimPending(game) {
-  const waiting = game.state.pending.splice(0);
-  for (const { id, qty } of waiting) {
-    const left = add(game.state, id, qty);
-    if (left) game.state.pending.push({ id, qty: left });
-  }
-  if (game.state.pending.length) game.events.emit('message', { text: 'Make room in your bag to collect the rest.' });
 }

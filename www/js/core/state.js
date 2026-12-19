@@ -26,7 +26,6 @@ export function newState() {
     rep: Object.fromEntries(Object.keys(REGIONS).map((k) => [k, 0])),
     board: { filled: false, nextAt: 0, slots: [] },
     abilities: { learned: [], bar: { melee: [], ranged: [], magic: [] } },
-    pending: [],        // rewards that did not fit in the bag
     quests: {},         // id -> { active, progress: [], done }
     kills: {},
     collection: {},     // rare items ever obtained
@@ -72,14 +71,15 @@ export function migrate(saved) {
     s.abilities.bar[tree] = (saved.abilities?.bar?.[tree] || []).filter((id) => known2.includes(id) && ABILITIES[id].tree === tree).slice(0, BAR_SIZE);
   }
   s.mana = num(saved.mana, base.mana);
-  s.pending = (Array.isArray(saved.pending) ? saved.pending : []).map(stack).filter(Boolean);
+  // The old reward chest is gone: anything still waiting in it moves to the stash.
+  for (const e of (Array.isArray(saved.pending) ? saved.pending : []).map(stack).filter(Boolean)) s.stash[e.id] = (s.stash[e.id] || 0) + e.qty;
   const known = Array.isArray(saved.waypoints) ? saved.waypoints.filter((id) => WAYPOINTS.some((w) => w.id === id)) : [];
   s.waypoints = [...new Set([...base.waypoints, ...known])];
   s.settings = { ...base.settings, ...saved.settings };
   s.gold = num(saved.gold, base.gold);
   s.hp = num(saved.hp, base.hp);
   s.area = AREAS[saved.area] ? saved.area : 'greyhaven';
-  s.x = num(saved.x, base.x);
+  s.x = Math.min(num(saved.x, base.x), AREAS[s.area].width - 60);
   s.version = SAVE_VERSION;
   return s;
 }
