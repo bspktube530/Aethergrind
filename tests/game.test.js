@@ -468,24 +468,37 @@ test('food restores mana and mana refills over time', () => {
   assert.ok(state.mana > 6);
 });
 
-test('skill tree layout is sound and passives work', () => {
-  const seen = new Set();
-  for (const a of Object.values(ABILITIES)) {
+test('skill trees: every route is 19 nodes, layout is sound, passives work', () => {
+  const all = Object.values(ABILITIES), seen = new Set();
+  for (const a of all) {
     const key = `${a.tree}:${a.row}:${a.col}`;
     assert.ok(!seen.has(key), `two nodes at ${key}`); seen.add(key);
     if (a.parent) { assert.equal(ABILITIES[a.parent].tree, a.tree); assert.ok(ABILITIES[a.parent].row < a.row, `${a.id} sits above its parent`); }
   }
-  assert.ok(Object.values(ABILITIES).some((a) => a.passive) && Object.values(ABILITIES).length >= 70);
+  const depth = (a) => (a.parent ? 1 + depth(ABILITIES[a.parent]) : 1);
+  const leaves = all.filter((a) => !all.some((b) => b.parent === a.id));
+  assert.equal(leaves.length, 12);
+  for (const l of leaves) { assert.ok(!l.passive, `${l.id} ends a route`); assert.equal(depth(l), 19, `${l.id} is 19 nodes deep`); }
+  assert.equal(all.length, 159);
+  assert.equal(all.filter((a) => a.passive).length, 114);
+  // every node has its own picture recipe: actives by id, passives by kind + branch + route + position
+  const looks = new Set(all.map((a) => (a.passive ? `${a.tree}|${a.stat}|${a.branch}|${a.side}|${a.seg}|${a.rank}` : a.id)));
+  assert.equal(looks.size, all.length, 'no two nodes may share an icon recipe');
+  assert.equal(new Set(all.map((a) => `${a.tree}:${a.name}`)).size, all.length, 'names are unique inside a tree');
+  // 19 points are enough for exactly one full route and no more, at level 99
   const game = newGame(3), { state } = game;
-  for (const k of ['magic']) state.xp[k] = xpForLevel(99);
-  state.equipment.weapon = 'ember_staff'; state.hp = maxHp(state);
-  assert.ok(learn(game, 'magic_bolt'));
-  assert.equal(learn(game, 'p_arcane'), true);
-  assert.deepEqual(state.abilities.bar.magic, ['magic_bolt'], 'passives never take a bar slot');
-  assert.equal(toggleBar(game, 'p_arcane'), false);
-  assert.equal(cast(game, 'p_arcane'), false);
-  assert.ok(learn(game, 'fireball') && learn(game, 'p_kindle') && learn(game, 'flame_wave') && learn(game, 'p_inferno') && learn(game, 'chain_lightning') && learn(game, 'p_conduct'));
-  assert.equal(cooldownOf(state, ABILITIES.fireball), Math.round(6000 * 0.92));
+  state.xp.magic = xpForLevel(99); state.equipment.weapon = 'ember_staff';
+  assert.equal(points(state, 'magic'), 19);
+  const route = []; for (let x = ABILITIES.soul_siphon; x; x = ABILITIES[x.parent]) route.unshift(x.id);
+  route.forEach((id) => assert.ok(learn(game, id), id));
+  assert.equal(points(state, 'magic'), 0);
+  assert.equal(learn(game, 'bone_storm'), false);
+  assert.equal(state.abilities.bar.magic.length, 4, 'the bar holds four and never a passive');
+  assert.ok(state.abilities.bar.magic.every((id) => !ABILITIES[id].passive));
+  assert.equal(cast(game, route.find((id) => ABILITIES[id].passive)), false, 'passives cannot be cast');
+  assert.ok(maxMana(state) > 30 + 2 * 99 + 0, 'mana passives add up');
+  assert.ok(cooldownOf(state, ABILITIES.blood_lance) < ABILITIES.blood_lance.cd, 'cooldown passives shorten cooldowns');
+  assert.equal(migrate({ version: 2, abilities: { learned: ['rend', 'p_keen'], bar: { melee: ['rend'] } } }).abilities.learned.length, 0, 'older picks are refunded');
 });
 
 test('rare or better drops raise the pop-up, common ones do not', () => {

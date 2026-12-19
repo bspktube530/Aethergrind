@@ -8,7 +8,7 @@ import { REGIONS } from '../data/reputation.js';
 import { BOARD_SIZE } from '../systems/board.js';
 import { stowTool } from '../systems/inventory.js';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export function newState() {
   const inv = new Array(CONFIG.inventorySize).fill(null);
@@ -65,7 +65,8 @@ export function migrate(saved) {
   s.board = saved.board?.filled && slots.length === BOARD_SIZE
     ? { filled: true, nextAt: num(saved.board.nextAt, 0), slots: slots.map((q) => (q && (q.type === 'kill' ? MONSTERS[q.target] : ITEMS[q.target]) && q.count > 0 ? q : null)) }
     : { filled: false, nextAt: 0, slots: [] };
-  const known2 = (Array.isArray(saved.abilities?.learned) ? saved.abilities.learned : []).filter((id) => ABILITIES[id]);
+  // Version 3 rebuilt the ability trees (long routes, many passives): earlier picks are refunded for a free re-spend.
+  const known2 = (saved.version >= 3 && Array.isArray(saved.abilities?.learned) ? saved.abilities.learned : []).filter((id) => ABILITIES[id]);
   s.abilities = { learned: [...new Set(known2)], bar: {} };
   for (const tree of ['melee', 'ranged', 'magic']) {
     s.abilities.bar[tree] = (saved.abilities?.bar?.[tree] || []).filter((id) => known2.includes(id) && ABILITIES[id].tree === tree).slice(0, BAR_SIZE);

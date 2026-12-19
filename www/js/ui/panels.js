@@ -224,14 +224,14 @@ export function spells(ui) {
   const tabs = `<div class="actions tabs">${Object.entries(TREES).map(([id, t]) => btn(`${t.name}${points(state, id) ? ` <span class="badge">${points(state, id)}</span>` : ''}`, 'tree', id, tree === id ? 'on' : '')).join('')}</div>`;
   const T = TREES[tree], mine = Object.values(ABILITIES).filter((a) => a.tree === tree), barIds = state.abilities.bar[tree];
   const slots = Array.from({ length: BAR_SIZE }, (_, i) => (barIds[i] ? `<button class="abil" data-act="equipability" data-arg="${barIds[i]}"><img src="${abilityIcon(barIds[i])}" alt="${ABILITIES[barIds[i]].name}"></button>` : '<div class="abil none"></div>')).join('');
-  const PITCH = 78, at = (a) => [(a.col + 0.5) / COLS * 100, a.row * PITCH + PITCH / 2];
+  const PITCH = 62, at = (a) => [(a.col + 0.5) / COLS * 100, a.row * PITCH + PITCH / 2];
   const lines = mine.filter((a) => a.parent).map((a) => {
     const b = ABILITIES[a.parent], state2 = learned(state, a.id) ? 'on' : learned(state, a.parent) ? 'open' : '';
     return `<line class="${state2}" x1="${b.col + 0.5}" y1="${b.row + 0.5}" x2="${a.col + 0.5}" y2="${a.row + 0.5}"/>`;
   }).join('');
   const nodes = mine.map((a) => {
     const has = learned(state, a.id), can = canLearn(state, a.id), [x, y] = at(a), onBar = barIds.includes(a.id);
-    return `<button class="tn ${a.passive ? 'pas' : ''} ${has ? 'has' : ''} ${can ? 'can' : ''} ${ui.ability === a.id ? 'picked' : ''} ${onBar ? 'onbar' : ''}" style="left:${x}%;top:${y}px;--c:${a.color}" data-act="ability" data-arg="${a.id}" aria-label="${esc(a.name)}"><img src="${abilityIcon(a.id)}" alt=""></button><span class="tl" style="left:${x}%;top:${y + (a.passive ? 21 : 29)}px">${esc(a.name)}</span>`;
+    return `<button class="tn ${a.passive ? 'pas' : ''} ${has ? 'has' : ''} ${can ? 'can' : ''} ${ui.ability === a.id ? 'picked' : ''} ${onBar ? 'onbar' : ''}" style="left:${x}%;top:${y}px;--c:${a.color}" data-act="ability" data-arg="${a.id}" aria-label="${esc(a.name)}"><img src="${abilityIcon(a.id)}" alt=""></button>${a.passive ? '' : `<span class="tl" style="left:${x}%;top:${y + 27}px">${esc(a.name)}</span>`}`;
   }).join('');
   const sel = ui.ability && ABILITIES[ui.ability]?.tree === tree ? ABILITIES[ui.ability] : null;
   let detail = '<div class="card tdetail dim"><small>Tap an icon to read it. Lines show what unlocks what: diamonds are passives, round icons are abilities you can cast.</small></div>';

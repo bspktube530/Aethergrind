@@ -1,4 +1,5 @@
 import { drawSketch } from './sketch.js';
+import { ACTIVE_GLYPHS, drawPassive } from './abilityicons.js';
 import { ITEMS } from '../data/items.js';
 import { shape, oval, line, limb, glow } from './draw.js';
 import { ABILITIES } from '../data/abilities.js';
@@ -88,27 +89,7 @@ export function skillIcon(id) {
   return url;
 }
 
-// Ability buttons: a tinted disc with a simple mark for the kind of effect.
-const marks = {
-  slash: (c) => { for (const d of [0, 9]) line(c, '#fff', 3, [[-11 + d, 9], [3 + d, -11]]); },
-  spin: (c) => { c.strokeStyle = '#fff'; c.lineWidth = 3; for (const s of [0, Math.PI]) { c.beginPath(); c.arc(0, 0, 10, s, s + 2.3); c.stroke(); } },
-  crack: (c) => line(c, '#fff', 3, [[-13, 10], [-5, 4], [-8, -2], [2, -3], [0, -13], [9, -6], [13, -12]]),
-  aura: (c) => { oval(c, '#0000', 0, 0, 12, 12, '#fff'); shape(c, '#fff', [[0, -9], [6, 2], [2, 2], [2, 9], [-2, 9], [-2, 2], [-6, 2]], null); },
-  smite: (c) => { shape(c, '#fff', [[-4, -14], [4, -14], [2, 4], [-2, 4]], null); for (const d of [-1, 1]) line(c, '#fff', 2.5, [[d * 3, 7], [d * 12, 12]]); line(c, '#fff', 2.5, [[0, 8], [0, 13]]); },
-  burst: (c) => { for (let k = 0; k < 8; k++) line(c, '#fff', 2.5, [[Math.cos(k * 0.785) * 5, Math.sin(k * 0.785) * 5], [Math.cos(k * 0.785) * 13, Math.sin(k * 0.785) * 13]]); },
-  arrows: (c) => { for (const y of [-7, 0, 7]) { line(c, '#fff', 2, [[-12, y], [7, y]]); shape(c, '#fff', [[13, y], [6, y - 4], [6, y + 4]], null); } },
-  beam: (c) => { c.rotate(-0.6); line(c, '#fff', 3.5, [[-13, 0], [7, 0]]); shape(c, '#fff', [[15, 0], [6, -6], [6, 6]], null); c.rotate(0.6); },
-  rain: (c) => { for (const [x, y] of [[-8, -4], [0, 4], [8, -6], [6, 8], [-7, 9]]) { line(c, '#fff', 2, [[x - 3, y - 8], [x, y]]); oval(c, '#fff', x, y, 1.8, 1.8, null); } },
-  summon: (c) => { oval(c, '#fff', 0, -2, 10, 10, null); for (const x of [-4, 4]) oval(c, '#1c1420', x, -3, 2.6, 3, null); shape(c, '#fff', [[-5, 7], [5, 7], [4, 13], [-4, 13]], null); },
-  bolt: (c) => { oval(c, '#fff', 4, -4, 7, 7, null); line(c, '#fff', 3, [[-12, 12], [-1, 1]]); line(c, '#fff', 2, [[-12, 3], [-5, -2]]); },
-  fireball: (c) => shape(c, '#fff', [[0, -14], [8, -3], [10, 6], [4, 13], [-5, 13], [-10, 6], [-6, -3], [-3, 2]], null),
-  wave: (c) => { for (const y of [-7, 1, 9]) { c.beginPath(); c.moveTo(-13, y); c.quadraticCurveTo(-6, y - 8, 0, y); c.quadraticCurveTo(6, y + 8, 13, y); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(); } },
-  meteor: (c) => { oval(c, '#fff', 4, 5, 8, 8, null); for (const d of [0, 7, -7]) line(c, '#fff', 2.5, [[-13 + d / 2, -12 - d / 2], [-2 + d, -1 - d / 2]]); },
-  lightning: (c) => shape(c, '#fff', [[3, -15], [-8, 2], [-1, 2], [-4, 15], [9, -4], [1, -4]], null),
-  blizzard: (c) => { for (let k = 0; k < 3; k++) { const a = k * 1.047; line(c, '#fff', 2.5, [[-Math.cos(a) * 13, -Math.sin(a) * 13], [Math.cos(a) * 13, Math.sin(a) * 13]]); } },
-  passive: (c) => { for (const y of [-9, -1]) line(c, '#fff', 3, [[-9, y + 8], [0, y], [9, y + 8]]); oval(c, '#fff', 0, 12, 2.4, 2.4, null); },
-  drain: (c) => shape(c, '#fff', [[0, -14], [9, 2], [7, 10], [0, 13], [-7, 10], [-9, 2]], null),
-};
+// Ability buttons: a tinted disc with a picture drawn for that one ability (see abilityicons.js).
 export function abilityIcon(id) {
   const key = `ability:${id}`;
   if (cache.has(key)) return cache.get(key);
@@ -117,9 +98,9 @@ export function abilityIcon(id) {
   const c = canvas.getContext('2d');
   c.scale(2, 2); c.translate(20, 20);
   oval(c, a.color, 0, 0, 19, 19, null);
-  oval(c, '#000000a8', 0, 0, 19, 19, null);
+  oval(c, a.passive ? '#000000c8' : '#000000a8', 0, 0, a.passive ? 17.5 : 18, a.passive ? 17.5 : 18, null);
   glow(c, a.color, 0, 0, 22);
-  marks[a.fx](c);
+  if (a.passive) drawPassive(c, a); else ACTIVE_GLYPHS[id](c, a.color);
   const url = canvas.toDataURL();
   cache.set(key, url);
   return url;
