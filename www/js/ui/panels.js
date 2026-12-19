@@ -7,6 +7,7 @@ import { NODES, RECIPES } from '../data/nodes.js';
 import { CRAFT_RECIPES } from '../data/recipes.js';
 import { QUESTS } from '../data/quests.js';
 import { AREAS } from '../data/areas.js';
+import { BUILD } from '../version.js';
 import { level, xpForLevel, combatLevel } from '../systems/progression.js';
 import { playerStats, hitChance, monsterDefenceRoll, monsterAttackRoll } from '../systems/combat.js';
 import { defenceBonus } from '../systems/equipment.js';
@@ -344,7 +345,7 @@ export function settings(ui) {
   const { settings: s } = ui.game.state;
   const slider = (key, label) => `<label>${label}<input type="range" min="0" max="1" step="0.05" value="${s[key]}" data-volume="${key}"></label>`;
   return `${slider('sfx', 'Sound effects')}${slider('music', 'Music')}
-    <div class="actions wrap">${btn('★ Reputation', 'open', 'rep')}${btn(`Auto-hunt: ${s.autoHunt ? 'on' : 'off'}`, 'auto')}${btn('Save now', 'save')}${btn('Export save', 'export')}${btn('Import save', 'import')}${btn('Reset progress', 'reset', '', 'danger')}</div>
+    <div class="actions wrap">${btn('★ Reputation', 'open', 'rep')}${btn(`Auto-hunt: ${s.autoHunt ? 'on' : 'off'}`, 'auto')}${btn('Check for updates', 'checkupdate')}${btn('Save now', 'save')}${btn('Export save', 'export')}${btn('Import save', 'import')}${btn('Reset progress', 'reset', '', 'danger')}</div>
     <textarea id="savetext" rows="4" placeholder="Save codes appear here. Paste one to import."></textarea>
-    <p class="dim">Progress saves automatically on this device only. There is no cloud sync. Use Export to move it elsewhere.</p>`;
+    <p class="dim">Build ${BUILD}. Progress saves automatically on this device only. There is no cloud sync. Use Export to move it elsewhere.</p>`;
 }

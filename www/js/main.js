@@ -85,6 +85,7 @@ async function start() {
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+  setTimeout(() => ui.checkUpdate(false), 4000);   // quietly look for a newer build a few seconds after start
   window.aether = { game, ui, renderer }; // handy for debugging and browser tests
 }
 

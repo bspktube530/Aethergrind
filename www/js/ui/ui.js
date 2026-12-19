@@ -10,6 +10,7 @@ import { takeQuest, dropQuest } from '../systems/board.js';
 import { repOf, nextTier, buyPrice, sellPrice } from '../systems/reputation.js';
 import { learn, toggleBar, respec, maxMana, costOf, cooldownOf } from '../systems/abilities.js';
 import { ABILITIES } from '../data/abilities.js';
+import * as updater from '../updater.js';
 import { RARITY } from '../data/rarity.js';
 import { REGIONS, REP_TIERS } from '../data/reputation.js';
 import { buy, sell, sellSlots } from '../systems/shop.js';
@@ -229,6 +230,42 @@ export class UI {
     setTimeout(done, rank >= 3 ? 3600 : 2400);
   }
   modal(html, onYes) { this.onYes = onYes; $('#modal').innerHTML = `<div>${html}</div>`; $('#modal').hidden = false; }
+  // ---- In-app updates (Android app only)
+  async checkUpdate(manual = false) {
+    if (!updater.isApp()) { if (manual) this.toast('Updates install from inside the Android app.'); return; }
+    try {
+      const release = await updater.latestRelease();
+      if (updater.isNewer(release)) { this.offerUpdate(release); return; }
+      if (manual) this.toast(`You are up to date (build ${updater.BUILD}).`);
+    } catch (err) {
+      if (manual) this.toast(err.message === 'private' ? 'The update server cannot be read. The GitHub project has to be public for in-app updates.' : 'Could not check for updates. Are you online?', 'danger');
+    }
+  }
+  offerUpdate(release) {
+    this.release = release;
+    const mb = release.size ? ` (${(release.size / 1048576).toFixed(1)} MB)` : '';
+    this.modal(`<h2>Update available</h2><p>Build ${release.build} is ready${mb}. You have build ${updater.BUILD}.</p><p><small class="dim">It installs over this version and keeps your progress.</small></p><div class="actions">${btn('Not now', 'dismiss')}${btn('Download and install', 'updatenow', '', 'primary')}</div>`);
+  }
+  async runUpdate() {
+    const release = this.release;
+    if (!release) return;
+    if (!(await updater.canInstall())) {
+      return this.modal(`<h2>One quick permission</h2><p>Android needs you to allow Aethergrind to install updates. Turn on “Allow from this source”, then come back and tap Update again.</p><div class="actions">${btn('Cancel', 'dismiss')}${btn('Open settings', 'installsettings', '', 'primary')}</div>`);
+    }
+    await save(this.game.state);
+    this.modal(`<h2>Downloading build ${release.build}</h2><div class="upbar"><i id="upfill"></i></div><p id="uptext"><small class="dim">Starting…</small></p>`);
+    try {
+      await updater.downloadAndInstall(release.url, (loaded, total) => {
+        const f = $('#upfill'), t = $('#uptext');
+        if (!f) return;
+        f.style.width = `${total ? Math.round((loaded / total) * 100) : 50}%`;
+        t.innerHTML = `<small class="dim">${(loaded / 1048576).toFixed(1)}${total ? ` / ${(total / 1048576).toFixed(1)}` : ''} MB</small>`;
+      });
+      this.modal(`<h2>Ready to install</h2><p>Confirm the installation in the Android window. If it did not appear, tap below.</p><div class="actions">${btn('Close', 'dismiss')}${btn('Install again', 'updatenow', '', 'primary')}</div>`);
+    } catch (err) {
+      this.modal(`<h2>Update failed</h2><p>${esc(err.message || 'The download did not finish.')}</p><div class="actions">${btn('Close', 'dismiss')}${btn('Try again', 'updatenow', '', 'primary')}</div>`);
+    }
+  }
   confirm(text, onYes) { this.modal(`<p>${esc(text)}</p><div class="actions">${btn('Cancel', 'dismiss')}${btn('Confirm', 'yes', '', 'primary')}</div>`, onYes); }
 
   open(panel) {
@@ -386,7 +423,10 @@ export class UI {
         if (cost >= CONFIRM_ABOVE) return this.confirm(`Buy ${qty} × ${item.name} for ${cost} gold?`, go);
         go(); this.closeItem(); return after();
       }
-            case 'accept': accept(g, arg); this.dirty = true; return this.talk(this.talking);
+            case 'updatenow': return void this.runUpdate();
+      case 'installsettings': return void updater.openInstallSettings();
+      case 'checkupdate': return void this.checkUpdate(true);
+      case 'accept': accept(g, arg); this.dirty = true; return this.talk(this.talking);
       case 'claim': claim(g, arg); this.dirty = true; return this.talk(this.talking);
       case 'ask': return this.talk(this.talking, SKILLS[arg].how);
       case 'auto': g.state.settings.autoHunt = !g.state.settings.autoHunt; return after();

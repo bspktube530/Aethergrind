@@ -510,3 +510,14 @@ test('rare or better drops raise the pop-up, common ones do not', () => {
   inv.give(game, 'brood_leg', 1, 'drop');       // legendary
   assert.deepEqual(seen, ['rough_gem', 'brood_leg']);
 });
+
+test('update check understands GitHub releases', async () => {
+  const { parseRelease, isNewer, latestRelease } = await import('../www/js/updater.js');
+  const json = { tag_name: 'build-14', assets: [{ name: 'other.txt', browser_download_url: 'https://x/other' }, { name: 'aethergrind.apk', size: 4300000, browser_download_url: 'https://github.com/x/releases/download/build-14/aethergrind.apk' }] };
+  assert.deepEqual(parseRelease(json), { build: 14, url: json.assets[1].browser_download_url, size: 4300000 });
+  assert.equal(parseRelease({ tag_name: 'v2', assets: json.assets }), null);
+  assert.equal(parseRelease({ tag_name: 'build-3', assets: [{ name: 'aethergrind.apk', browser_download_url: 'http://insecure' }] }), null, 'only https downloads');
+  assert.ok(isNewer({ build: 14 }, 13) && !isNewer({ build: 13 }, 13) && !isNewer({ build: 12 }, 13) && !isNewer(null, 1));
+  assert.deepEqual((await latestRelease(async () => ({ ok: true, status: 200, json: async () => json }))).build, 14);
+  await assert.rejects(latestRelease(async () => ({ ok: false, status: 404 })), /private/);
+});

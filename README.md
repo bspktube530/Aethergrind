@@ -49,3 +49,6 @@ Three trees of eleven abilities each (`www/js/data/abilities.js`). Points: one p
 
 ## Ability trees
 Each tree is a WoW-style grid (`row`/`col` in `data/abilities.js`). Passives (diamonds) sit between the active abilities and cost a point like anything else; with 78 nodes and about 19 points at level 99 you cannot learn everything.
+
+## In-app updates
+On Android the app checks the newest GitHub release a few seconds after starting (and from Settings > Check for updates). If a newer build exists it offers to download it and hands it to Android's installer; progress is kept. This needs the repository to be **public** (the app reads `releases/latest` without signing in). The native part lives in `android-plugin/` and is copied into the generated Android project by `scripts/android-prepare.js`; the build number comes from `www/js/version.js`, which CI overwrites.
