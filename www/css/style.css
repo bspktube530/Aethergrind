@@ -134,7 +134,10 @@ body.collapsed #dialog { max-height: 60vh; }
 .power span { font-size: 10px; letter-spacing: .1em; color: var(--muted); } .power b { font-size: 24px; color: var(--accent); } .power small { color: var(--muted); }
 .items { display: flex; gap: 10px; }
 .dollcol { flex: none; width: 161px; text-align: center; }
-.doll { display: grid; grid-template-columns: repeat(4, 38px); grid-auto-rows: 38px; gap: 3px; grid-template-areas: ". head neck axe" "weapon body shield pick" ". legs . rod" "hands feet . ."; margin-bottom: 4px; }
+.doll { display: grid; grid-template-columns: repeat(4, 38px); grid-auto-rows: 38px; gap: 3px; grid-template-areas: "cape head . ammo" ". neck . axe" "weapon body shield pick" "ring1 legs ring2 rod" "hands feet . ." "food1 food2 food3 ."; margin-bottom: 4px; }
+.doll .cape { grid-area: cape; } .doll .ring1 { grid-area: ring1; } .doll .ring2 { grid-area: ring2; } .doll .ammo { grid-area: ammo; } .doll .food1 { grid-area: food1; } .doll .food2 { grid-area: food2; } .doll .food3 { grid-area: food3; }
+.doll .slot b { position: absolute; right: 2px; bottom: 0; font-size: 10px; text-shadow: 0 1px 2px #000; }
+.doll .slot.poor { opacity: .5; }
 .doll .axe { grid-area: axe; } .doll .pick { grid-area: pick; } .doll .rod { grid-area: rod; }
 .doll .head { grid-area: head; } .doll .neck { grid-area: neck; } .doll .weapon { grid-area: weapon; } .doll .body { grid-area: body; } .doll .shield { grid-area: shield; } .doll .legs { grid-area: legs; } .doll .hands { grid-area: hands; } .doll .feet { grid-area: feet; }
 .bagcol { flex: 1; min-width: 0; }
@@ -202,10 +205,11 @@ table { width: 100%; border-collapse: collapse; } td, th { padding: 5px 4px; bor
 @keyframes levelin { 0%, 34% { opacity: 0; transform: scale(.6); } 50%, 100% { opacity: 1; transform: scale(1); } }
 
 /* map */
-.atlas { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 14px; touch-action: manipulation; }
+.atlaswrap { overflow-x: auto; } .atlas { display: block; width: 260%; min-width: 900px; height: auto; border: 1px solid var(--line); border-radius: 14px; touch-action: manipulation; }
 .atlas text { font-family: Georgia, serif; font-weight: bold; pointer-events: none; }
 .maplabel { font-size: 11px; fill: #fff; stroke: #1c1420; stroke-width: 3px; paint-order: stroke; text-anchor: middle; }
 .compassw { font-size: 11px; fill: #ffe9a8; }
+.region.locked { filter: grayscale(1) brightness(.7); } .region.locked.sel { filter: grayscale(1) brightness(.8) drop-shadow(0 4px 6px #000a); } .lockmsg { color: var(--gold, #ffd23f); }
 .region { cursor: pointer; transition: opacity .2s; } .region.faded { opacity: .6; }
 .region.sel { transform: scale(1.22); filter: drop-shadow(0 4px 6px #000a); } .region.sel.pop { animation: grow .35s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes grow { from { transform: scale(1); } }

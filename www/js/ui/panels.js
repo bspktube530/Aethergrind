@@ -22,10 +22,11 @@ import { points, earned, learned, canLearn, maxMana, manaRegen, costOf, cooldown
 import { sellable } from '../systems/shop.js';
 import { craftBlocker } from '../systems/crafting.js';
 import { powerLevel, gearScore, compareStats } from '../systems/gear.js';
+import { slotFor } from '../systems/equipment.js';
 import { status, progressOf, rewardText } from '../systems/quests.js';
 import { chanceText, rarityName } from '../systems/loot.js';
 import { iconURL, skillIcon, abilityIcon, paperArt } from '../render/icons.js';
-import { drawSpider, drawNpc } from '../render/sprites.js';
+import { drawMonster, drawNpc } from '../render/sprites.js';
 import { esc, btn, bar } from './dom.js';
 export { map } from './worldmap.js';
 
@@ -37,7 +38,7 @@ const peek = (id, cls = 'icon') => `<button class="peek rframe" style="${rc(id)}
 // One square of a grid of items.
 const cell = (id, qty, act, arg, extra = '', cls = '') => `<button class="slot item ${ITEMS[id].rarity} ${cls}" style="${rc(id)}" data-act="${act}" data-arg="${arg}" ${extra} aria-label="${esc(ITEMS[id].name)}">${icon(id)}<b>${qty > 1 ? qty.toLocaleString('en-US') : ''}</b></button>`;
 const row = (left, main, right = '') => `<div class="row">${left}<div class="grow">${main}</div>${right}</div>`;
-const SLOT_NAMES = { axe: 'Axe', pick: 'Pickaxe', rod: 'Rod', weapon: 'Weapon', head: 'Head', neck: 'Neck', body: 'Chest', shield: 'Off-hand', legs: 'Legs', hands: 'Hands', feet: 'Boots', ammo: 'Ammo' };
+const SLOT_NAMES = { axe: 'Axe', pick: 'Pickaxe', rod: 'Rod', weapon: 'Weapon', head: 'Head', neck: 'Neck', cape: 'Cape', body: 'Chest', shield: 'Off-hand', legs: 'Legs', hands: 'Hands', ring: 'Ring', ring1: 'Ring', ring2: 'Ring', feet: 'Boots', ammo: 'Ammo' };
 const STYLE_NAMES = { melee: 'Melee', ranged: 'Range', magic: 'Magic', any: 'Any style' };
 
 export function itemStats(item) {
@@ -57,10 +58,10 @@ export function itemStats(item) {
 
 // The pop-up card: stats with green/red arrows against what is in that slot now.
 // ref: { id } plus where it came from: index (bag), slot (worn), stash, sale.
-export function itemCard(ui, { id, slot, index, stash, sale, buy }) {
+export function itemCard(ui, { id, slot, index, stash, sale, buy, ammo, food }) {
   const { state } = ui.game, item = ITEMS[id];
   const gear = item.slot && item.type !== 'tool';
-  const worn = item.slot ? state.equipment[item.slot] : null;
+  const worn = item.slot ? state.equipment[slotFor(state, item)] : null;
   const isWorn = slot != null;
   const arrow = (d) => (d > 0 ? `<span class="up">▲ ${typeof d === 'number' && Math.abs(d) < 100 ? d : ''}</span>` : d < 0 ? `<span class="down">▼ ${Math.abs(d) < 100 ? -d : ''}</span>` : '');
   const rows = compareStats(id, isWorn ? id : worn).map(([label, value, d]) => `<tr><td>${label}</td><td>${value}</td><td>${arrow(d)}</td></tr>`).join('');
@@ -79,6 +80,10 @@ export function itemCard(ui, { id, slot, index, stash, sale, buy }) {
   } else if (sale) {
     const have = state.inventory[index]?.qty || 0;
     actions = `${btn(`Sell 1 · ${price}g`, 'sellslot', `${index}:1`, 'primary')}${have > 1 ? btn(`Sell ${have} · ${price * have}g`, 'sellslot', `${index}:${have}`, 'primary') : ''}`;
+  } else if (ammo) {
+    actions = btn('Store in stash', 'stashammo', '', 'primary');
+  } else if (food != null) {
+    actions = `${btn('Eat', 'eat', id, 'primary')}${btn('Clear slot', 'clearfood', String(food), 'primary')}`;
   } else if (stash === 'in') {
     const have = state.inventory[index]?.qty || 0;
     actions = `${btn('Store 1', 'deposit', `${index}:1`, 'primary')}${have > 1 || count(state, id) > 1 ? btn(`Store all ${count(state, id)}`, 'depositall', id, 'primary') : ''}${item.slot ? btn('Equip', 'equip', index) : ''}`;
@@ -86,7 +91,7 @@ export function itemCard(ui, { id, slot, index, stash, sale, buy }) {
     const have = stashCount(state, id);
     actions = `${btn('Take 1', 'withdraw', `${id}:1`, 'primary')}${have > 1 ? btn(`Take ${have}`, 'withdraw', `${id}:${have}`, 'primary') : ''}${price && !item.noSell && item.type !== 'quest' ? `${btn(`Sell 1 · ${price}g`, 'sellstash', `${id}:1`)}${have > 1 ? btn(`Sell all ${have} · ${price * have}g`, 'sellstash', `${id}:${have}`) : ''}` : ''}`;
   } else if (isWorn) actions = item.type === 'tool' ? '' : btn('Remove', 'unequip', slot, 'primary');
-  else if (index != null) actions = `${item.slot ? btn('Equip', 'equip', index, 'primary') : ''}${item.heal ? btn('Eat', 'eat', id, 'primary') : ''}`;
+  else if (index != null) actions = `${item.slot ? btn('Equip', 'equip', index, 'primary') : ''}${item.heal ? btn('Eat', 'eat', id, 'primary') : ''}${item.heal ? btn('Food slot', 'equipfood', id) : ''}`;
   const rarity = RARITY[item.rarity];
   return `${head}<div class="row">${peek(id, 'icon big')}<div class="grow">${named(id)}<br><small><b style="color:${rarity.color}">${rarity.name}</b> · ${item.slot ? `${SLOT_NAMES[item.slot]}${item.style ? ` · ${STYLE_NAMES[item.style]}` : ''}` : item.type}${item.twoHanded ? ' · two-handed' : ''}</small></div></div>
     ${rows ? `<table class="stats">${rows}</table>` : ''}${versus}${needs ? `<p><small>Requires ${needs}</small></p>` : ''}${item.desc ? `<p><small class="dim">${esc(item.desc)}</small></p>` : ''}
@@ -94,9 +99,9 @@ export function itemCard(ui, { id, slot, index, stash, sale, buy }) {
     <div class="actions wrap">${actions}${btn('Close', 'closeItem')}</div>`;
 }
 
-const DOLL = ['head', 'neck', 'weapon', 'body', 'shield', 'legs', 'hands', 'feet', 'axe', 'pick', 'rod'];
+const DOLL = ['cape', 'head', 'neck', 'weapon', 'body', 'shield', 'ring1', 'legs', 'ring2', 'hands', 'feet', 'axe', 'pick', 'rod'];
 // What an empty slot shows: a shadow of the thing that belongs there.
-const GHOSTS = { head: 'iron_helm', neck: 'fang_amulet', weapon: 'bronze_sword', body: 'iron_body', shield: 'iron_shield', legs: 'iron_legs', hands: 'leather_gloves', feet: 'iron_boots', axe: 'bronze_axe', pick: 'bronze_pick', rod: 'fishing_rod' };
+const GHOSTS = { cape: 'brood_cape', head: 'iron_helm', neck: 'fang_amulet', weapon: 'bronze_sword', body: 'iron_body', shield: 'iron_shield', ring1: 'might_ring', ring2: 'might_ring', legs: 'iron_legs', hands: 'leather_gloves', feet: 'iron_boots', axe: 'bronze_axe', pick: 'bronze_pick', rod: 'fishing_rod', ammo: 'arrow', food: 'bread' };
 
 // Equipment laid out like a body on the left, the bag on the right.
 export function bag(ui) {
@@ -106,9 +111,15 @@ export function bag(ui) {
     return id ? `<button class="slot worn item ${slot} ${ITEMS[id].rarity}" style="${rc(id)}" data-act="worn" data-arg="${slot}" aria-label="${SLOT_NAMES[slot]}: ${esc(ITEMS[id].name)}">${icon(id)}</button>`
       : `<div class="slot empty ${slot}" role="img" aria-label="Empty ${SLOT_NAMES[slot]} slot"><img class="ghost" src="${iconURL(GHOSTS[slot])}" alt=""></div>`;
   }).join('');
+  const ammo = state.ammo
+    ? `<button class="slot worn item ammo ${ITEMS[state.ammo.id].rarity}" style="${rc(state.ammo.id)}" data-act="ammoslot" aria-label="Ammunition: ${esc(ITEMS[state.ammo.id].name)}">${icon(state.ammo.id)}<b>${state.ammo.qty.toLocaleString('en-US')}</b></button>`
+    : `<div class="slot empty ammo" role="img" aria-label="Empty ammo slot"><img class="ghost" src="${iconURL(GHOSTS.ammo)}" alt=""></div>`;
+  const foods = state.foods.map((id, i) => (id
+    ? `<button class="slot worn item food${i + 1} ${ITEMS[id].rarity} ${count(state, id) ? '' : 'poor'}" style="${rc(id)}" data-act="foodslot" data-arg="${i}" aria-label="Food slot: ${esc(ITEMS[id].name)}">${icon(id)}<b>${count(state, id)}</b></button>`
+    : `<div class="slot empty food${i + 1}" role="img" aria-label="Empty food slot"><img class="ghost" src="${iconURL(GHOSTS.food)}" alt=""></div>`)).join('');
   const cells = state.inventory.map((it, i) => (it ? cell(it.id, it.qty, 'select', i, `data-slot="${i}"`) : `<div class="slot" data-slot="${i}"></div>`)).join('');
   return `<div class="power"><span>POWER LEVEL</span><b>${p.total}</b><small>gear ${p.gear} + ${STYLE_NAMES[p.style].toLowerCase()} skills ${p.skills}</small></div>
-    <div class="items"><div class="dollcol"><div class="doll">${doll}</div><small>Max hit <b>${s.maxHit}</b> · Def <b>+${defenceBonus(state)}</b><br>Mana ${maxMana(state)} · +${manaRegen(state)}/s</small></div>
+    <div class="items"><div class="dollcol"><div class="doll">${doll}${ammo}${foods}</div><small>Max hit <b>${s.maxHit}</b> · Def <b>+${defenceBonus(state)}</b><br>Mana ${maxMana(state)} · +${manaRegen(state)}/s<br><span class="dim">Food slots: pick food in your bag, then Food slot.</span></small></div>
     <div class="bagcol"><div class="baghead"><small><span class="gold">${state.gold}g</span> · ${state.inventory.filter(Boolean).length}/${state.inventory.length}</small>${btn('⇅ Sort', 'sort', '', 'mini')}</div><div class="grid">${cells}</div></div></div>`;
 }
 
@@ -188,7 +199,7 @@ export function quests(ui) {
   const { state } = ui.game;
   const taken = state.board.slots.filter((q) => q?.taken).map((q) => `<div class="card quest"><img class="icon big" src="${paperArt(q.art, q.target)}" alt=""><div class="grow"><b>${esc(q.title)}</b> <em>${q.difficulty}</em><br><small>${esc(goalText(q))} · ${q.have}/${q.count}</small>${bar(q.have / q.count, '#f2c14e')}<small><span class="gold">${q.gold}g</span> · ★ ${q.rep} reputation</small></div></div>`).join('');
   const story = Object.keys(QUESTS).filter((id) => status(state, id) !== 'done').map((id) => (status(state, id) === 'available'
-    ? `<div class="card"><b>${QUESTS[id].name}</b><br><small>Speak to ${NPCS[QUESTS[id].giver].name} in Greyhaven.</small></div>` : questCard(ui, id, false))).join('');
+    ? `<div class="card"><b>${QUESTS[id].name}</b><br><small>Speak to ${NPCS[QUESTS[id].giver].name} in ${Object.values(AREAS).find((a) => a.npcs.some((n) => n.id === QUESTS[id].giver))?.name}.</small></div>` : questCard(ui, id, false))).join('');
   return `<h3>From the quest board</h3>${taken || '<p class="dim">No quests taken. Visit the quest board in Greyhaven. Quests finish and pay out by themselves.</p>'}${story ? `<h3>Story</h3>${story}` : ''}`;
 }
 
@@ -265,15 +276,15 @@ export function stash(ui) {
 export function bestiary(ui) {
   const { area, state } = ui.game;
   if (ui.inspect) return monsterDetail(ui, ui.inspect);
-  const types = [...new Set(area.monsters.map((m) => m.id))];
+  const types = area.roster;
   const monsters = types.map((id) => row(`<canvas data-portrait="${id}" width="96" height="72"></canvas>`, `<b>${MONSTERS[id].name}</b><br><small>${MONSTERS[id].boss ? 'Boss' : 'Monster'} · level ${MONSTERS[id].level} · defeated ${state.kills[id] || 0}</small>`,
-    `<div class="stack">${btn('Drops', 'inspect', id)}${btn('Walk to', 'walk', `monster:${id}`, 'primary')}</div>`)).join('');
+    `<div class="stack">${btn('Drops', 'inspect', id)}${(ui.game.monsters.some((m) => m.type === id && m.alive) && !area.arena ? btn('Walk to', 'walk', `monster:${id}`, 'primary') : '')}</div>`)).join('');
   const npcs = area.npcs.map(({ id }) => row(`<canvas data-npc="${id}" width="96" height="96"></canvas>`, `<b>${NPCS[id].name}</b><br><small>${NPCS[id].title} · friendly</small>`, btn('Walk to', 'walk', `npc:${id}`, 'primary'))).join('');
   return `<h3>${esc(area.name)}</h3>${monsters}${npcs}`;
 }
 function monsterDetail(ui, id) {
   const m = MONSTERS[id], s = playerStats(ui.game.state);
-  const where = Object.values(AREAS).filter((a) => a.monsters.some((x) => x.id === id)).map((a) => a.name).join(', ');
+  const where = Object.values(AREAS).filter((a) => a.roster.includes(id)).map((a) => a.name).join(', ');
   const bonus = dropMultiplier(ui.game.state);
   const drops = m.drops.map((d) => `<tr><td>${peek(d.item)}</td><td>${named(d.item)}<br><small>${rarityName(d.chance)}</small></td><td><b>${chanceText(Math.min(1, d.chance * bonus))}</b></td><td>${d.qty[0] === d.qty[1] ? d.qty[0] : `${d.qty[0]}–${d.qty[1]}`}</td></tr>`).join('');
   const sp = m.specials ? `<p><b>Special attacks:</b> ${m.specials.venom.name} (poison), ${m.specials.web.name} (stuns), ${m.specials.slam.name} (below half health). Tap <b>DODGE</b> while she winds up a snare or slam.</p>` : '';
@@ -287,7 +298,7 @@ export function paintPortraits(root) {
   for (const cv of root.querySelectorAll('canvas[data-portrait]')) {
     const c = cv.getContext('2d'), look = MONSTERS[cv.dataset.portrait].look, fit = 1 / Math.max(1, look.scale);
     c.translate(46, 62); c.scale(fit, fit);
-    drawSpider(c, look, { t: 0 });
+    drawMonster(c, look, { t: 0 });
   }
   for (const cv of root.querySelectorAll('canvas[data-npc]')) {
     const c = cv.getContext('2d');
@@ -304,8 +315,8 @@ export function log(ui) {
     const parts = m.drops.map((d) => d.item).filter((id) => ITEMS[id].log);
     const made = CRAFT_RECIPES.filter((r) => Object.keys(r.mats).some((x) => parts.includes(x))).map((r) => r.out);
     const all = [...parts, ...made], have = all.filter((id) => state.collection[id]).length;
-    return `<div class="card"><b class="zonename">${m.name}</b><br><small>Kills ${state.kills[m.id] || 0} · collected ${have}/${all.length}</small>${bar(have / all.length, '#c14bff')}</div>
-      <h3>Drops</h3><div class="trophies">${parts.map(tile).join('')}</div><h3>Crafted from her</h3><div class="trophies">${made.map(tile).join('')}</div>`;
+    return `<div class="card"><b class="zonename">${m.name}</b><br><small>${m.arena ? 'Arena boss' : 'Boss'} · Kills ${state.kills[m.id] || 0} · collected ${have}/${all.length}</small>${bar(all.length ? have / all.length : 0, '#c14bff')}</div>
+      <h3>Drops</h3><div class="trophies">${parts.map(tile).join('')}</div>${made.length ? `<h3>Crafted from its parts</h3><div class="trophies">${made.map(tile).join('')}</div>` : ''}`;
   }).join('');
 }
 

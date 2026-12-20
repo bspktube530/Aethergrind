@@ -1,5 +1,5 @@
 // Everything the Crafter can make. A recipe shows in the workshop even if you cannot make it yet.
-import { ITEMS, BROOD_PIECES, BROOD_SETS } from './items.js';
+import { ITEMS, BROOD_PIECES, BROOD_SETS, GOBLIN_SETS } from './items.js';
 
 const r = (out, skill, level, gold, xp, mats, qty = 1) => ({ id: out, out, skill, level, gold, xp, mats, qty });
 
@@ -58,6 +58,29 @@ BROOD_SETS.forEach(([style, key]) => {
     CRAFT_RECIPES.push(r(`${key}_${slot}`, style === 'melee' ? 'smithing' : 'crafting', 10, 100 * hide, 120 * hide, mats));
   }
 });
+
+// Goblin region sets. Tier 15 uses Mudfang Mire materials, tier 20 Grimtooth Warcamp ones.
+const PIECE_SIZE = [2, 4, 3, 2, 2]; // head, body, legs, feet, hands
+const GOBLIN_MATS = {
+  15: { melee: ['bogiron_ore', 'goblin_scrap'], ranged: ['goblin_hide', 'goblin_tooth'], magic: ['goblin_rags', 'gloomcap'] },
+  20: { melee: ['blackiron_ore', 'hobgoblin_plate'], ranged: ['hobgoblin_hide', 'ironbark_log'], magic: ['warbanner_cloth', 'hexbloom'] },
+};
+for (const [tier, , sets] of GOBLIN_SETS) {
+  for (const [style, key] of sets) {
+    const [main, second] = GOBLIN_MATS[tier][style];
+    BROOD_PIECES.forEach(([slot], i) => {
+      const n = PIECE_SIZE[i];
+      CRAFT_RECIPES.push(r(`${key}_${slot}`, style === 'melee' ? 'smithing' : 'crafting', tier, (tier === 15 ? 150 : 300) * n, (tier === 15 ? 300 : 600) * n, { [main]: n * 3, [second]: n * 2 }));
+    });
+  }
+}
+const W = (out, skill, tier, mats) => CRAFT_RECIPES.push(r(out, skill, tier, tier === 15 ? 1500 : 4000, tier === 15 ? 1800 : 3600, mats));
+W('mire_blade', 'smithing', 15, { bogiron_ore: 10, goblin_scrap: 6, mire_log: 3 });
+W('mire_bow', 'fletching', 15, { mire_log: 8, goblin_hide: 4, goblin_tooth: 3 });
+W('mire_staff', 'crafting', 15, { mire_log: 4, gloomcap: 8, goblin_rags: 4, goblin_tooth: 3 });
+W('war_cleaver', 'smithing', 20, { blackiron_ore: 12, hobgoblin_plate: 6, ironbark_log: 3, king_tusk: 1 });
+W('war_bow', 'fletching', 20, { ironbark_log: 10, hobgoblin_hide: 6, king_tusk: 1 });
+W('war_staff', 'crafting', 20, { ironbark_log: 4, hexbloom: 10, warbanner_cloth: 5, king_tusk: 1 });
 
 // Crafted gear is worth a little less than what went into it, so crafting never prints gold.
 for (const recipe of CRAFT_RECIPES) {

@@ -11,6 +11,7 @@ import { rollDrops, randInt } from './loot.js';
 import { dropMultiplier, addRep } from './reputation.js';
 import { boardProgress } from './board.js';
 import { notify } from './quests.js';
+import { arenaKill } from './arena.js';
 
 export const RANGE = { melee: 58, ranged: 240, magic: 220 };
 export const AMMO = { ranged: 'arrow' }; // magic is powered by the staff itself
@@ -30,7 +31,7 @@ export function playerStats(state, game) {
   const accuracySkill = w.style === 'melee' ? 'attack' : w.style;
   const damageSkill = w.style === 'melee' ? 'strength' : w.style;
   // Gloves, amulets and armour only add accuracy/power for their own combat style.
-  const bonus = (key) => Object.entries(state.equipment).reduce((n, [slot, id]) => n + (id && slot !== 'weapon' && ITEMS[id].style === w.style ? ITEMS[id][key] || 0 : 0), 0);
+  const bonus = (key) => Object.entries(state.equipment).reduce((n, [slot, id]) => n + (id && slot !== 'weapon' && (ITEMS[id].style === w.style || (!ITEMS[id].style && ITEMS[id].slot === 'cape')) ? ITEMS[id][key] || 0 : 0), 0);
   return {
     style: w.style, speed: w.speed * (1 - buff('haste')),
     attack: (level(state, accuracySkill) + 8) * (w.accuracy + bonus('accuracy') + 40),
@@ -108,10 +109,14 @@ export function kill(game, m, style = 'melee') {
   for (const skill of split) addXp(game, skill, m.def.xp / split.length);
   const gold = randInt(rng, m.def.gold[0], m.def.gold[1]);
   state.gold += gold;
-  const drops = rollDrops(m.def.drops, rng, dropMultiplier(state));
+  // In an arena nothing drops on the spot: kills are counted and the chest at the end pays out.
+  const arena = !!game.area.arena;
+  const drops = arena ? [] : rollDrops(m.def.drops, rng, dropMultiplier(state));
   for (const d of drops) give(game, d.id, d.qty, 'drop');
   if (m.def.boss) game.poison = null;
+  if (arena) arenaKill(game, m);
   game.events.emit('kill', { monster: m, gold, drops });
+  if (arena) return;
   notify(game, 'kill', m.type);
   boardProgress(game, 'kill', m.type);
   addRep(game, m.def.boss ? 40 : 1 + Math.floor(m.def.level / 4));
@@ -204,7 +209,7 @@ export function updateCombat(game, dt) {
     }
     if (!m.engaged) continue;
     const gap = state.x - m.x;
-    if (Math.abs(gap) > 420) { resetMonster(m); if (game.target === m) game.target = null; continue; }
+    if (Math.abs(gap) > m.def.leash) { resetMonster(m); if (game.target === m) game.target = null; continue; }
     if (m.telegraph) {
       if ((m.telegraph.left -= dt) <= 0) {
         const { kind, dodged } = m.telegraph, sp = m.def.specials[kind];

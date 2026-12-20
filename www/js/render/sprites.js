@@ -120,6 +120,12 @@ export function drawHero(c, equipment, pose) {
   c.translate(0, crouch); c.translate(0, -22); c.rotate(lean + (kindOfWork === 'forage' ? 0.22 : kindOfWork === 'mine' ? Math.max(0, Math.sin(t / 143)) * 0.1 : 0)); c.translate(0, 22);
 
   const shield = eq('shield');
+  const cape = eq('cape');
+  if (cape) {          // hangs from the shoulders, streams out behind when running
+    const flow = moving ? 9 + Math.sin(t / 75) * 3 : 2 + Math.sin(t / 500) * 1;
+    shape(c, cape.color, [[-8, -41], [3, -41], [-9 - flow, -14], [-15 - flow, -8], [-20 - flow * 0.5, -12]]);
+    line(c, cape.trim, 2, [[-9, -40], [-17 - flow, -10]]);
+  }
   const armSwing = moving ? Math.sin(t / 75) * 10 : 0;
   if (moving) limb(c, body.color, 4.5, [[-4, -39], [-7 - armSwing * 0.4, -31], [-6 - armSwing, -27]]);   // far arm pumps while running
   if (body.shape === 'robe') shape(c, body.color, [[-10, -40], [9, -40], [13, -9], [-12 - (moving ? 4 : 0), -9]]);
@@ -245,3 +251,54 @@ export function drawSpider(c, look, anim) {
   if (anim.hit > 0) { c.globalAlpha = 0.5; c.globalCompositeOperation = 'lighter'; oval(c, '#ff8080', -5, -17, 24, 15, null); }
   c.restore();
 }
+
+// ---- Goblins. Same conventions as drawSpider: feet at (0,0), facing right.
+export function drawGoblin(c, look, anim) {
+  const { t } = anim;
+  c.save();
+  c.scale(look.scale, look.scale);
+  if (anim.dead) { c.globalAlpha = 1 - anim.dead; c.rotate(-anim.dead * 1.4); }
+  const lunge = anim.attack != null ? Math.sin(anim.attack * Math.PI) : 0, bob = Math.sin(t / 330) * 1.1;
+  c.translate(lunge * 9 - (anim.rear || 0) * 6, -(anim.rear || 0) * 4);
+  const dark = '#2a2020', skin = look.skin;
+  if (look.crown || look.cape) {   // warlord's banner cape
+    shape(c, look.cloth, [[-8, -34], [2, -34], [-14, -9], [-19, -4], [-22, -10]]);
+  }
+  for (const side of [-1, 1]) {    // legs and feet
+    const sway = Math.sin(t / 280 + side) * 1.5;
+    limb(c, '#3a2c22', 4, [[side * 3, -14 + bob], [side * 4 + sway, -7], [side * 5, 0]]);
+    oval(c, dark, side * 5 + 3, 0, 4, 2, null);
+  }
+  limb(c, skin, 3.4, [[-5, -27 + bob], [-9, -20], [-8 - lunge * 2, -15]]);          // far arm, resting
+  if (look.shield) { shape(c, look.shield, [[-14, -30], [-4, -30], [-4, -18], [-9, -12], [-14, -18]]); line(c, '#c9a24b', 1.6, [[-9, -29], [-9, -14]]); }
+  shape(c, look.cloth, [[-10, -29 + bob], [8, -31 + bob], [10, -15], [-9, -13]]);     // hunched torso
+  oval(c, skin, 0, -22 + bob, 4, 3, null);                                          // belly peeking out
+  line(c, dark, 2.4, [[-9, -17], [10, -17]]);
+  if (look.plate) { oval(c, look.plate, 7, -31 + bob, 6, 4.5); oval(c, look.plate, -8, -30 + bob, 5, 4); shape(c, look.plate, [[-8, -29 + bob], [8, -30 + bob], [7, -19], [-7, -18]], OUTLINE, 1.2); }
+  // head: big pointed ears, yellow eyes, tusks
+  shape(c, skin, [[-1, -41 + bob], [-17, -50 + bob], [-3, -35 + bob]]);
+  oval(c, skin, 6, -39 + bob, 9.5, 8.5);
+  shape(c, skin, [[12, -42 + bob], [26, -49 + bob], [13, -36 + bob]]);
+  oval(c, '#ffe14a', 9.5, -41 + bob, 2.8, 2.4); oval(c, OUTLINE, 10.4, -41 + bob, 0.9, 1.9, null);
+  shape(c, skin, [[14, -39 + bob], [19, -35 + bob], [14, -34 + bob]]);
+  line(c, dark, 1.4, [[6, -33 + bob], [14, -33 + bob]]);
+  for (const x of [7.5, 12]) shape(c, '#f3ead0', [[x, -33 + bob], [x + 1.6, -33 + bob], [x + 0.8, -37 + bob - lunge * 1.5]], null);
+  if (look.helm) { shape(c, look.helm, [[-3, -42 + bob], [-1, -51 + bob], [9, -53 + bob], [15, -45 + bob], [12, -43 + bob], [5, -44 + bob]]); line(c, '#0005', 1.2, [[7, -52 + bob], [7, -44 + bob]]); }
+  if (look.crown) for (const x of [0, 5, 10]) shape(c, '#ffd23f', [[x - 2, -50 + bob], [x, -58 + bob], [x + 2, -50 + bob]]);
+  // weapon arm and weapon: raised at rest, a heavy swing when it attacks
+  const hand = [10 + lunge * 11, -25 - lunge * 6 + bob], angle = -0.55 + lunge * 2.5 + Math.sin(t / 400) * 0.05;
+  limb(c, skin, 3.4, [[6, -28 + bob], [(6 + hand[0]) / 2 + 1, -24], hand]);
+  c.save(); c.translate(hand[0], hand[1]); c.rotate(angle);
+  const w = look.weapon;
+  if (w === 'club') { limb(c, '#6b4a2a', 3.6, [[0, 4], [0, -22]]); oval(c, '#7a5530', 0, -22, 5, 7); for (const [x, y] of [[-3, -24], [3, -21], [0, -28]]) shape(c, '#c9c9d2', [[x - 1, y], [x, y - 3], [x + 1, y]], null); }
+  else if (w === 'sword') { limb(c, '#4a3a2a', 3, [[0, 5], [0, 0]]); line(c, '#c9a24b', 3, [[-4, 0], [4, 0]]); shape(c, '#d5dde6', [[-2.4, -1], [-1.5, -27], [0, -31], [1.5, -27], [2.4, -1]]); }
+  else if (w === 'axe') { limb(c, '#5a3a22', 3.4, [[0, 6], [0, -24]]); shape(c, '#aab4c2', [[0, -26], [11, -30], [12, -16], [0, -17]]); }
+  else { limb(c, '#4a3a2a', 4, [[0, 6], [0, -2]]); shape(c, '#8d97a6', [[-3, -2], [-4, -26], [2, -32], [8, -26], [6, -2]]); line(c, '#e8ecf2', 1.4, [[1, -4], [1, -28]]); line(c, '#c9a24b', 4, [[-6, -3], [8, -3]]); }
+  c.restore();
+  oval(c, skin, hand[0], hand[1], 3.4, 3.4);
+  if (anim.hit > 0) { c.globalAlpha = 0.5; c.globalCompositeOperation = 'lighter'; oval(c, '#ff8080', 2, -24, 14, 24, null); }
+  c.restore();
+}
+
+// Spiders and goblins share one entry point: the monster table says which body to draw.
+export const drawMonster = (c, look, anim) => (look.kind === 'goblin' ? drawGoblin(c, look, anim) : drawSpider(c, look, anim));

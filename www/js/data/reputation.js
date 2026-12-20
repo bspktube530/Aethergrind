@@ -1,7 +1,8 @@
 // Reputation is earned per region. Every area belongs to one region.
 // Each tier adds its bonus on top of the ones before. drop / buy / sell are percentages.
 export const REGIONS = {
-  greyhaven: { name: 'Greyhaven', note: 'Greyhaven, Whispering Woods and the Nest' },
+  greyhaven: { name: 'Greyhaven', note: 'Greyhaven, its Arena, Whispering Woods and the Nest' },
+  brindlewick: { name: 'Brindlewick', note: 'Brindlewick, its Pit, Mudfang Mire and Grimtooth Warcamp' },
 };
 const t = (at, text, bonus) => ({ at, text, ...bonus });
 export const REP_TIERS = [

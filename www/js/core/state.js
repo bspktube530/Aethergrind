@@ -5,10 +5,14 @@ import { MONSTERS } from '../data/monsters.js';
 import { AREAS, WAYPOINTS } from '../data/areas.js';
 import { ABILITIES, BAR_SIZE } from '../data/abilities.js';
 import { REGIONS } from '../data/reputation.js';
+import { ARENAS } from '../data/arenas.js';
 import { BOARD_SIZE } from '../systems/board.js';
 import { stowTool } from '../systems/inventory.js';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
+// Equipment slots. Rings fill ring1 then ring2; ammo and food have their own slots in the state.
+export const EQUIP_SLOTS = ['cape', 'head', 'neck', 'weapon', 'body', 'shield', 'ring1', 'legs', 'ring2', 'hands', 'feet', 'axe', 'pick', 'rod'];
+export const slotFits = (slot, id) => !!ITEMS[id] && (slot.startsWith('ring') ? ITEMS[id].slot === 'ring' : ITEMS[id].slot === slot);
 
 export function newState() {
   const inv = new Array(CONFIG.inventorySize).fill(null);
@@ -20,7 +24,11 @@ export function newState() {
     xp: Object.fromEntries(Object.keys(SKILLS).map((k) => [k, 0])),
     hp: 30,
     inventory: inv,
-    equipment: { weapon: null, head: null, neck: null, body: null, shield: null, legs: null, hands: null, feet: null, axe: 'bronze_axe', pick: 'bronze_pick', rod: 'fishing_rod' },
+    equipment: { cape: null, weapon: null, head: null, neck: null, body: null, shield: null, ring1: null, ring2: null, legs: null, hands: null, feet: null, axe: 'bronze_axe', pick: 'bronze_pick', rod: 'fishing_rod' },
+    ammo: null,         // { id, qty }: ammunition lives in its own slot, not the bag
+    foods: [null, null, null],
+    arena: null,        // the arena run in progress, if any
+    arenaWins: {},
     stash: {},          // id -> quantity, kept in Greyhaven
     mana: 32,
     rep: Object.fromEntries(Object.keys(REGIONS).map((k) => [k, 0])),
@@ -49,8 +57,22 @@ export function migrate(saved) {
   s.inventory = base.inventory.map((v, i) => (Array.isArray(saved.inventory) ? stack(saved.inventory[i]) : v));
   s.equipment = Object.fromEntries(Object.keys(base.equipment).map((slot) => {
     const id = saved.equipment?.[slot];
-    return [slot, ITEMS[id]?.slot === slot ? id : null];
+    return [slot, slotFits(slot, id) ? id : null];
   }));
+  // Rings used to share the hand slot.
+  if (ITEMS[saved.equipment?.hands]?.slot === 'ring' && !s.equipment.ring1) s.equipment.ring1 = saved.equipment.hands;
+  // Ammunition moves out of the bag into the ammo slot.
+  const sa = saved.ammo;
+  s.ammo = sa && ITEMS[sa.id]?.type === 'ammo' && Number.isInteger(sa.qty) && sa.qty > 0 ? { id: sa.id, qty: sa.qty } : null;
+  s.inventory.forEach((slot, i) => {
+    if (!slot || slot.id !== 'arrow' || (s.ammo && s.ammo.id !== slot.id)) return;
+    s.ammo = { id: slot.id, qty: (s.ammo?.qty || 0) + slot.qty };
+    s.inventory[i] = null;
+  });
+  s.foods = [0, 1, 2].map((i) => (ITEMS[saved.foods?.[i]]?.heal ? saved.foods[i] : null));
+  s.arenaWins = Object.fromEntries(Object.entries(saved.arenaWins || {}).filter(([k, v]) => ARENAS[k] && Number.isInteger(v) && v > 0));
+  const run = saved.arena;
+  s.arena = run && ARENAS[run.id] && ['fight', 'won'].includes(run.phase) ? { id: run.id, phase: run.phase, wave: num(run.wave, 0), kills: Object.fromEntries(Object.entries(run.kills || {}).filter(([k, v]) => MONSTERS[k] && v > 0)), chest: Array.isArray(run.chest) ? run.chest.map(stack).filter(Boolean) : null, opened: !!run.opened } : null;
   s.stash = {};
   for (const [id, n] of Object.entries(saved.stash || {})) if (ITEMS[id] && Number.isInteger(n) && n > 0) s.stash[id] = n;
   // Older saves carried tools in the bag: move the best of each into its tool slot.
@@ -80,7 +102,9 @@ export function migrate(saved) {
   s.gold = num(saved.gold, base.gold);
   s.hp = num(saved.hp, base.hp);
   s.area = AREAS[saved.area] ? saved.area : 'greyhaven';
-  s.x = Math.min(num(saved.x, base.x), AREAS[s.area].width - 60);
+  // An arena can only be resumed if its run was saved; otherwise walk out to the town.
+  if (AREAS[s.area].arena && (!s.arena || ARENAS[s.arena.id].area !== s.area)) { s.area = ARENAS[Object.keys(ARENAS).find((k) => ARENAS[k].area === s.area)].returnTo.area; s.x = AREAS[s.area].waypoints[0].x; s.arena = null; }
+  s.x = Math.min(num(s.x, base.x), AREAS[s.area].width - 60);
   s.version = SAVE_VERSION;
   return s;
 }

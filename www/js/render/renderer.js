@@ -1,16 +1,18 @@
 import { NPCS } from '../data/npcs.js';
 import { ITEMS } from '../data/items.js';
-import { drawHero, drawNpc, drawSpider, drawSummon } from './sprites.js';
+import { drawHero, drawNpc, drawMonster, drawSummon } from './sprites.js';
 import { castEffect, drawEffect } from './effects.js';
 import { bestTool } from '../systems/gathering.js';
-import { skillIcon } from './icons.js';
-import { drawBackdrop, drawGround, drawProps, drawLake, drawNode, drawExit, drawWaypoint, drawBoard, drawStash } from './scenery.js';
+import { skillIcon, iconURL } from './icons.js';
+import { RARITY } from '../data/rarity.js';
+import { isLocked } from '../data/areas.js';
+import { drawBackdrop, drawGround, drawProps, drawLake, drawNode, drawExit, drawWaypoint, drawBoard, drawStash, drawArenaPortal, drawArenaChest } from './scenery.js';
 import { shape, oval, line, glow } from './draw.js';
 
 export class Renderer {
   constructor(canvas, game) {
     this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.game = game;
-    this.t = 0; this.camX = 0; this.floats = []; this.shots = []; this.effects = []; this.playerAnim = { attack: 0, hit: 0 };
+    this.t = 0; this.camX = 0; this.loot = []; this.banner = null; this.floats = []; this.shots = []; this.effects = []; this.playerAnim = { attack: 0, hit: 0 };
     this.resize();
     new ResizeObserver(() => this.resize()).observe(canvas); // also fires when the bottom panel opens or closes
     this.listen();
@@ -28,7 +30,7 @@ export class Renderer {
 
   listen() {
     const g = this.game, e = g.events;
-    e.on('area', () => { this.floats = []; this.shots = []; this.effects = []; this.snap = true; this.unlockFx = null; });
+    e.on('area', () => { this.floats = []; this.shots = []; this.effects = []; this.loot = []; this.snap = true; this.unlockFx = null; });
     e.on('cast', (info) => { this.effects.push(castEffect(info, g.state.x)); this.playerAnim.cast = 320; this.playerAnim.castColor = info.ability.color; });
     e.on('damage', ({ monster, damage, color, delay }) => {
       const y = -30 * monster.def.look.scale - 14;
@@ -37,7 +39,7 @@ export class Renderer {
     });
     e.on('healed', ({ amount }) => this.float(g.state.x, -90, `+${amount} hp`, '#7dff9a', true));
     e.on('rep', ({ amount, big }) => { this.float(g.state.x + (big ? 0 : 16), big ? -108 : -96, `★ +${amount}${big ? ' reputation' : ''}`, '#ffd86a', big); if (big) this.repFx = 1400; });
-    e.on('waypoint', ({ waypoint }) => { this.unlockFx = { ...waypoint, age: 0 }; });
+    e.on('waypoint', ({ waypoint }) => { this.unlockFx = { ...waypoint, age: 0 }; this.banner = { title: 'WAYPOINT UNLOCKED', sub: waypoint.name, color: '#bdf6ff', glow: '#6fe8ff', age: 0, life: 2600 }; });
     e.on('arrive', () => { this.arriveFx = 700; });
     e.on('playerAttack', ({ monster, style }) => {
       const delay = style === 'melee' ? 150 : 260;
@@ -49,8 +51,12 @@ export class Renderer {
     });
     e.on('monsterAttack', ({ monster }) => { monster.anim.attack = 360; });
     e.on('playerHit', ({ damage }) => { if (damage) this.playerAnim.hit = 250; this.float(g.state.x, -80, damage ? `-${damage}` : 'blocked', damage ? '#ff5a5a' : '#9bb0c8', !!damage); });
-    e.on('kill', ({ monster, gold }) => { monster.anim.dead = 700; this.float(monster.x, -70, `+${gold}g`, '#ffd23f', true); });
-    e.on('gathered', ({ node, id }) => this.float(node.x, -90, `+1 ${ITEMS[id].name}`, '#d8ffb0'));
+    e.on('kill', ({ monster, gold, drops }) => { monster.anim.dead = 700; this.float(monster.x, -70, `+${gold}g`, '#ffd23f', true); this.spawnLoot(monster.x, drops, { height: -34 * monster.def.look.scale }); });
+    e.on('loot', ({ x, items, chest }) => this.spawnLoot(x, items, { chest, height: -40 }));
+    e.on('regionUnlocked', ({ title, sub }) => { this.banner = { title, sub, color: '#ffe27a', glow: '#ffb03c', age: 0, life: 4800 }; });
+    e.on('arenaWave', ({ wave, total, boss }) => { this.banner = { title: boss ? 'FINAL WAVE' : `WAVE ${wave} / ${total}`, sub: boss ? 'The champion enters the arena' : 'Hold the line', color: boss ? '#ff9a8a' : '#ffe9a8', glow: boss ? '#ff3d2f' : '#ffb03c', age: 0, life: 2300 }; });
+    e.on('arenaWon', () => { this.banner = { title: 'ARENA CLEARED', sub: 'Open the chest, then take the portal', color: '#ffe27a', glow: '#ffb03c', age: 0, life: 4200 }; });
+    e.on('gathered', ({ node, id }) => { this.float(node.x, -90, `+1 ${ITEMS[id].name}`, '#d8ffb0'); this.spawnLoot(node.x, [{ id, qty: 1 }], { height: node.def.look.kind === 'tree' ? -70 : -36 }); });
     e.on('depleted', ({ node }) => this.float(node.x, -60, 'depleted', '#bbb'));
     e.on('eat', ({ id }) => { this.float(g.state.x, -90, `+${ITEMS[id].heal} hp`, '#7dff9a', true); if (ITEMS[id].mana) this.float(g.state.x + 6, -74, `+${ITEMS[id].mana} mp`, '#6fc4ff'); });
     e.on('dodge', () => this.float(g.state.x, -92, 'DODGE!', '#7fdcff', true));
@@ -58,7 +64,8 @@ export class Renderer {
     e.on('rare', () => { this.rareFx = 2500; });
     e.on('special', ({ monster, kind, dodged }) => {
       monster.anim.attack = 420;
-      if (kind === 'web') this.shots.push({ x0: monster.x - 40, x1: dodged ? g.state.x - 90 : g.state.x, y0: -50, y1: -30, age: 0, life: 260, style: 'web' });
+      if (kind === 'web' && monster.def.look.kind === 'goblin') this.quake = 250;
+      else if (kind === 'web') this.shots.push({ x0: monster.x - 40, x1: dodged ? g.state.x - 90 : g.state.x, y0: -50, y1: -30, age: 0, life: 260, style: 'web' });
       if (kind === 'slam') this.quake = 350;
     });
   }
@@ -75,6 +82,8 @@ export class Renderer {
     for (const s of this.shots) s.age += dt;
     this.shots = this.shots.filter((s) => s.age < s.life);
     if (this.unlockFx && (this.unlockFx.age += dt) > 2600) this.unlockFx = null;
+    if (this.banner && (this.banner.age += dt) > this.banner.life) this.banner = null;
+    this.updateLoot(dt);
     for (const k of ['levelFx', 'rareFx', 'quake', 'arriveFx', 'repFx']) this[k] = Math.max(0, (this[k] || 0) - dt);
     const viewW = this.w / this.scale, area = this.game.area;
     const want = area.width <= viewW ? (area.width - viewW) / 2 : Math.max(0, Math.min(area.width - viewW, this.game.state.x - viewW / 2));
@@ -98,7 +107,10 @@ export class Renderer {
       c.font = `bold ${size}px system-ui, sans-serif`; c.textAlign = 'center';
       c.lineWidth = 3; c.strokeStyle = '#1c1420cc'; c.strokeText(text, 0, y); c.fillStyle = color; c.fillText(text, 0, y);
     };
-    for (const exit of area.exits) at(exit.x, () => drawExit(c, 0, exit.x < 100 ? `← ${exit.label}` : `${exit.label} →`, t));
+    for (const exit of area.exits) at(exit.x, () => {
+      const left = (exit.dir || (exit.x < 100 ? 'left' : 'right')) === 'left', sealed = exit.requires && !state.quests[exit.requires]?.done;
+      drawExit(c, 0, `${sealed ? '🔒 ' : ''}${left ? '← ' : ''}${exit.label}${left ? '' : ' →'}`, t, left, exit.confirm || sealed);
+    });
     for (const w of area.waypoints) at(w.x, () => {
       const lit = state.waypoints.includes(w.id), fx = this.unlockFx?.id === w.id ? this.unlockFx : null;
       drawWaypoint(c, lit, t);
@@ -123,8 +135,10 @@ export class Renderer {
         c.fillStyle = '#9dff6a'; c.fillRect(-25, tall + 7, 50 * Math.min(1, g.gather.elapsed / g.gather.total), 5);
       }
     });
-    for (const o of area.objects) at(o.x, () => {
+    for (const o of g.objects) at(o.x, () => {
       if (o.id === 'board') { drawBoard(c, state.board.slots, t); label('Quest Board', -101, '#ffe9a8'); }
+      else if (o.id === 'arenaportal') { drawArenaPortal(c, t); label('Portal out', -128, '#bdf6ff'); }
+      else if (o.id === 'arenachest') { drawArenaChest(c, t); label('Arena Chest', -66, '#ffe27a'); }
       else { drawStash(c, t); label('Your Stash', -52, '#ffe9a8'); }
     });
     for (const spot of area.npcs) at(spot.x, () => {
@@ -140,7 +154,7 @@ export class Renderer {
       const tg = m.telegraph, rear = tg ? 1 - tg.left / tg.total : 0;
       c.save();
       c.scale(state.x < m.x ? -1 : 1, 1);
-      drawSpider(c, m.def.look, { t: t + m.home * 7, attack: m.anim.attack ? 1 - m.anim.attack / 420 : null, hit: m.anim.hit, rear, dead: m.alive ? 0 : 1 - m.anim.dead / 700 });
+      drawMonster(c, m.def.look, { t: t + m.home * 7, attack: m.anim.attack ? 1 - m.anim.attack / 420 : null, hit: m.anim.hit, rear, dead: m.alive ? 0 : 1 - m.anim.dead / 700 });
       c.restore();
       if (!m.alive) return;
       if (m.stun > 0) for (let i = 0; i < 3; i++) { const a = t / 180 + i * 2.1; oval(c, '#fff38a', Math.cos(a) * 16 * s, -34 * s + Math.sin(a) * 5, 3, 3, null); }
@@ -187,6 +201,7 @@ export class Renderer {
       if (this.levelFx) { c.globalAlpha = this.levelFx / 1600; glow(c, '#ffe25a', 0, -35, 70); c.globalAlpha = 1; }
       if (this.rareFx) for (let i = 0; i < 14; i++) { const a = i * 0.449 + t / 500, r = 30 + ((t / 9 + i * 23) % 50); oval(c, '#ff9af5', Math.cos(a) * r, -40 + Math.sin(a) * r, 2.5, 2.5, null); }
     });
+    this.drawLoot(c, cam, viewW);
     for (const s of this.shots) at(s.x0 + (s.x1 - s.x0) * (s.age / s.life), () => {
       const p = s.age / s.life, y = s.y0 + (s.y1 - s.y0) * p, dir = Math.sign(s.x1 - s.x0);
       if (s.style === 'ranged') { line(c, '#e8d6a8', 2, [[-14 * dir, y], [6 * dir, y]]); shape(c, '#dfe6ee', [[12 * dir, y], [4 * dir, y - 4], [4 * dir, y + 4]]); }
@@ -197,6 +212,66 @@ export class Renderer {
     for (const f of this.floats) if (f.age >= 0) at(f.x, () => { c.globalAlpha = Math.min(1, (1100 - f.age) / 300); label(f.text, f.y - f.age / 28, f.color, f.big ? 15 : 11); c.globalAlpha = 1; });
     for (const s of this.symbols()) if (s.x - cam > -40 && s.x - cam < viewW + 40) this.drawSymbol(c, s, t);
     this.drawUnlock();
+  }
+
+  // ---- Loot that drops where something died or was gathered: bounces to either side, rests, then flies into the bag one by one.
+  spawnLoot(x, items, { chest = false, height = -34 } = {}) {
+    let k = 0;
+    for (const { id, qty } of items || []) {
+      const dir = k % 2 ? 1 : -1, reach = chest ? 28 + Math.random() * 120 : 22 + Math.random() * 42;
+      this.loot.push({ id, qty, x0: x, tx: x + dir * reach * (1 + Math.floor(k / 2) * 0.12), h0: height, hop: chest ? 95 + Math.random() * 40 : 44 + Math.random() * 16,
+        age: -k * (chest ? 110 : 70), flyAt: (chest ? 1500 : 950) + k * (chest ? 190 : 200), rank: RARITY[ITEMS[id].rarity].rank, color: RARITY[ITEMS[id].rarity].color, seed: Math.random() * 6 });
+      k++;
+    }
+    if (this.loot.length > 90) this.loot.splice(0, this.loot.length - 90);
+  }
+  updateLoot(dt) {
+    for (const l of this.loot) l.age += dt;
+    this.loot = this.loot.filter((l) => l.age < l.flyAt + 480);
+  }
+  lootPos(l) {
+    const FALL = 680;
+    if (l.age < FALL) {
+      const p = Math.max(0, l.age) / FALL, e = 1 - (1 - p) ** 2;
+      const arc = p < 0.62 ? Math.sin((p / 0.62) * Math.PI) * l.hop : Math.sin(((p - 0.62) / 0.38) * Math.PI) * l.hop * 0.3;
+      const y0 = l.h0 * (1 - Math.min(1, p * 2.2));            // starts at the body, drops to the ground
+      return { x: l.x0 + (l.tx - l.x0) * e, y: -10 + y0 - arc, rest: false };
+    }
+    return { x: l.tx, y: -10 - Math.abs(Math.sin(this.t / 420 + l.seed)) * 2.5, rest: true };
+  }
+  drawLoot(c, cam, viewW) {
+    const g = this.game;
+    this.images ||= {};
+    for (const l of this.loot) {
+      if (l.age < 0) continue;
+      let { x, y } = this.lootPos(l), a = 1, size = 22;
+      const flying = l.age >= l.flyAt;
+      if (flying) {                       // fly to the player's chest, quickest at the end
+        const p = Math.min(1, (l.age - l.flyAt) / 450), e = p * p * (3 - 2 * p), tx = g.state.x, ty = -38;
+        x += (tx - x) * e; y += (ty - y) * e - Math.sin(p * Math.PI) * 26;
+        size = 22 * (1 - 0.55 * e); a = p > 0.85 ? (1 - p) / 0.15 : 1;
+      }
+      const sx = x - cam;
+      if (sx < -60 || sx > viewW + 60) continue;
+      c.save(); c.translate(sx, 0);
+      if (l.rank >= 2 && !flying) {        // loot beam for rare and better
+        const f = Math.min(1, l.age / 400), h = 150 * f, w = 5 + l.rank * 1.2;
+        const grad = c.createLinearGradient(0, -8, 0, -8 - h);
+        grad.addColorStop(0, `${l.color}cc`); grad.addColorStop(0.5, `${l.color}55`); grad.addColorStop(1, `${l.color}00`);
+        c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = grad;
+        c.fillRect(-w / 2, -8 - h, w, h);
+        c.fillStyle = `${l.color}33`; c.fillRect(-w * 1.5, -8 - h * 0.7, w * 3, h * 0.7);
+        c.restore();
+        c.save(); c.globalCompositeOperation = 'lighter'; glow(c, l.color, 0, -6, 17 + Math.sin(this.t / 160 + l.seed) * 3); c.restore();
+        for (let i = 0; i < 3 + l.rank; i++) { const q = ((this.t / 900) + i / (3 + l.rank) + l.seed) % 1; c.globalAlpha = (1 - q) * 0.9; oval(c, '#fff', Math.sin(l.seed * 9 + i * 2.1) * w * 1.1, -10 - q * 70 * f, 1.4, 1.4, null); c.globalAlpha = 1; }
+      } else if (l.rank >= 2 && flying) { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, l.color, 0, y + 4, 16); c.restore(); }
+      c.globalAlpha = a;
+      oval(c, '#0004', 0, -2, 8, 2.5, null);
+      const img = (this.images[l.id] ||= Object.assign(new Image(), { src: iconURL(l.id) }));
+      if (img.complete && img.naturalWidth) { c.shadowColor = l.rank >= 2 ? l.color : '#000a'; c.shadowBlur = l.rank >= 2 ? 10 : 3; c.drawImage(img, -size / 2, y - size / 2 - 2, size, size); c.shadowBlur = 0; }
+      if (l.qty > 1 && !flying) { c.font = 'bold 9px system-ui, sans-serif'; c.textAlign = 'center'; c.lineWidth = 2.5; c.strokeStyle = '#1c1420'; c.strokeText(`×${l.qty}`, 0, y + 15); c.fillStyle = '#fff'; c.fillText(`×${l.qty}`, 0, y + 15); }
+      c.restore();
+    }
   }
 
   star(c, x, y, r) {
@@ -213,21 +288,21 @@ export class Renderer {
 
   // Big "Waypoint unlocked" banner that floats up the screen. Drawn in screen pixels.
   drawUnlock() {
-    const fx = this.unlockFx;
+    const fx = this.banner;
     if (!fx) return;
-    const c = this.ctx, p = fx.age / 2600, size = Math.min(30, this.w / 14);
+    const c = this.ctx, p = fx.age / fx.life, size = Math.min(30, this.w / (fx.title.length > 16 ? 17 : 14));
     const y = this.h * (0.66 - 0.44 * (1 - (1 - p) ** 2));
     const pop = fx.age < 260 ? 0.5 + (fx.age / 260) * 0.65 : Math.max(1, 1.15 - (fx.age - 260) / 900);
     c.save();
     c.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
     c.translate(this.w / 2, y); c.scale(pop, pop);
-    c.globalAlpha = Math.min(1, (2600 - fx.age) / 600);
+    c.globalAlpha = Math.min(1, (fx.life - fx.age) / 600);
     c.textAlign = 'center'; c.lineJoin = 'round'; c.strokeStyle = '#10202eee';
-    c.shadowColor = '#6fe8ff'; c.shadowBlur = 18;
+    c.shadowColor = fx.glow; c.shadowBlur = 18;
     c.font = `900 ${size}px Georgia, serif`; c.lineWidth = 6;
-    c.strokeText('WAYPOINT UNLOCKED', 0, 0); c.fillStyle = '#bdf6ff'; c.fillText('WAYPOINT UNLOCKED', 0, 0);
+    c.strokeText(fx.title, 0, 0); c.fillStyle = fx.color; c.fillText(fx.title, 0, 0);
     c.font = `bold ${size * 0.55}px Georgia, serif`; c.lineWidth = 4;
-    c.strokeText(fx.name, 0, size); c.fillStyle = '#ffffff'; c.fillText(fx.name, 0, size);
+    c.strokeText(fx.sub, 0, size); c.fillStyle = '#ffffff'; c.fillText(fx.sub, 0, size);
     c.restore();
   }
 
@@ -235,14 +310,14 @@ export class Renderer {
   symbols() {
     const g = this.game, out = [];
     const add = (x, y, kind, goal, extra) => out.push({ x, y, kind, goal, ...extra });
-    for (const e of g.area.exits) add(e.x + (e.x < 100 ? 26 : -26), -100, e.x < 100 ? 'left' : 'right', { type: 'exit', ref: e, x: e.x });
+    for (const e of g.area.exits) { const left = (e.dir || (e.x < 100 ? 'left' : 'right')) === 'left'; add(e.x + (left ? 26 : -26), -100, left ? 'left' : 'right', { type: 'exit', ref: e, x: e.x }); }
     for (const n of g.nodes) {
       if (n.depleted > 0 || g.gather?.node === n) continue;
       const k = n.def.look.kind;
       add(n.x, k === 'tree' ? -160 : k === 'water' ? -52 : -76, 'skill', { type: 'node', ref: n, x: n.x }, { skill: n.def.skill });
     }
     for (const s of g.area.npcs) add(s.x, -110, this.questMark?.(s.id) || 'chat', { type: 'npc', ref: s.id, x: s.x });
-    for (const o of g.area.objects) add(o.x, o.id === 'board' ? -128 : -76, o.id === 'board' ? (g.state.board.slots.some((q) => q && !q.taken) ? '!' : 'board') : 'chest', { type: 'object', ref: o.id, x: o.x });
+    for (const o of g.objects) add(o.x, o.id === 'board' ? -128 : o.id === 'arenaportal' ? -150 : -76, o.id === 'board' ? (g.state.board.slots.some((q) => q && !q.taken) ? '!' : 'board') : o.id === 'arenaportal' ? 'right' : 'chest', { type: 'object', ref: o.id, x: o.x });
     for (const m of g.monsters) if (m.alive && g.target !== m) add(m.x, m.def.boss ? -150 : -40 * m.def.look.scale - 40, 'fight', { type: 'monster', ref: m, x: m.x });
     return out;
   }

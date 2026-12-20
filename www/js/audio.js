@@ -48,11 +48,12 @@ const SOUNDS = {
 };
 export function play(name) { if (ctx && ctx.state === 'running' && vol.sfx > 0) SOUNDS[name]?.(); }
 
-const SCALES = { town: [262, 294, 330, 392, 440], forest: [220, 262, 294, 330, 392], nest: [147, 156, 196, 220, 233] };
+const SCALES = { town: [262, 294, 330, 392, 440], forest: [220, 262, 294, 330, 392], nest: [147, 156, 196, 220, 233],
+  arena: [196, 233, 262, 294, 349], pit: [175, 208, 233, 262, 311], frontier: [247, 277, 311, 370, 415], bog: [185, 208, 247, 277, 311], warcamp: [131, 156, 175, 196, 233] };
 const TUNE = [0, 2, 4, 2, 3, 1, 2, -1, 0, 1, 2, 4, 3, -1, 1, -1];
 function music() {
   if (!ctx || ctx.state !== 'running' || vol.music <= 0) return;
-  const scale = SCALES[theme], n = TUNE[beat % TUNE.length];
+  const scale = SCALES[theme] || SCALES.town, n = TUNE[beat % TUNE.length];
   if (n >= 0) tone(scale[n] * 2, 0.5, { type: 'triangle', gain: 0.09, out: musicGain });
   if (beat % 8 === 0) { tone(scale[0] / 2, 2.4, { type: 'sine', gain: 0.18, out: musicGain }); tone(scale[2], 2.4, { type: 'sine', gain: 0.05, out: musicGain }); }
   beat++;

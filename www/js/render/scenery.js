@@ -6,6 +6,11 @@ const THEMES = {
   town:   { sky: ['#7ec8f0', '#ffe4bd'], far: '#9db3c8', mid: '#6f9e6a', grass: '#69b04a', dirt: '#9a7350', path: '#c9a878' },
   forest: { sky: ['#5fb6c9', '#d6f0b8'], far: '#5f9486', mid: '#35704a', grass: '#4f9a3c', dirt: '#6f5238', path: '#a88a5c' },
   nest:   { sky: ['#140f26', '#4a2c52'], far: '#2b2140', mid: '#1c1830', grass: '#33424a', dirt: '#231a28', path: '#4c3f52' },
+  arena:  { sky: ['#2a1f3a', '#e0924e'], far: '#5a4a52', mid: '#3a2f3a', grass: '#d2ae74', dirt: '#a8834f', path: '#e0c488' },
+  pit:    { sky: ['#1a1020', '#c24a2a'], far: '#4a3038', mid: '#2e2028', grass: '#a2804c', dirt: '#7a5a38', path: '#bc9c62' },
+  frontier: { sky: ['#86aaa6', '#f2dca8'], far: '#7a8f88', mid: '#5a7a52', grass: '#7a9a42', dirt: '#6a5238', path: '#b49a6c' },
+  bog:    { sky: ['#6a8a7a', '#cadcaa'], far: '#587a6a', mid: '#3a5a48', grass: '#4a6a3a', dirt: '#3a3a28', path: '#8a8458' },
+  warcamp: { sky: ['#3a1818', '#e0743a'], far: '#4a2a28', mid: '#2e1a1a', grass: '#6a4a32', dirt: '#4a3226', path: '#8c6c4a' },
 };
 
 export function drawBackdrop(c, theme, camX, w, top, t) {
@@ -13,6 +18,7 @@ export function drawBackdrop(c, theme, camX, w, top, t) {
   const g = c.createLinearGradient(0, top, 0, 0);
   g.addColorStop(0, th.sky[0]); g.addColorStop(1, th.sky[1]);
   c.fillStyle = g; c.fillRect(0, top, w, -top);
+  if (theme === 'arena' || theme === 'pit') { stands(c, theme, camX, w, top, t); return; }
   if (theme === 'nest') {
     glow(c, '#ffd6f0', w * 0.75, top * 0.7, 60); oval(c, '#f3e2f5', w * 0.75, top * 0.7, 18, 18, null);
     for (let i = 0; i < 30; i++) { c.fillStyle = '#ffffff66'; c.fillRect(noise(i) * w, top + noise(i + 50) * -top * 0.5, 1.5, 1.5); }
@@ -30,6 +36,22 @@ export function drawBackdrop(c, theme, camX, w, top, t) {
   layer(0.4, 62, (x, i) => {
     const h = 60 + noise(i + 3) * 70;
     if (theme === 'town') { if (i % 3 === 0) oval(c, th.mid, x, -h * 0.35, 44, 36, null); return; }
+    if (theme === 'frontier') {      // far palisade and watchtowers
+      c.globalAlpha = 0.6;
+      if (i % 4 === 0) { line(c, '#4a3a2a', 5, [[x - 6, -20], [x - 6, -92]]); line(c, '#4a3a2a', 5, [[x + 6, -20], [x + 6, -92]]); shape(c, '#3a2e22', [[x - 14, -92], [x + 14, -92], [x + 10, -108], [x - 10, -108]], null); }
+      else for (let k = -1; k <= 1; k++) shape(c, '#4a3a2a', [[x + k * 9 - 4, -14], [x + k * 9 - 4, -58 - noise(i * 3 + k) * 14], [x + k * 9, -66 - noise(i * 3 + k) * 14], [x + k * 9 + 4, -58 - noise(i * 3 + k) * 14], [x + k * 9 + 4, -14]], null);
+      c.globalAlpha = 1; return;
+    }
+    if (theme === 'bog') {           // dead trunks in the mist
+      c.globalAlpha = 0.5; line(c, '#2e4a3a', 7 + noise(i) * 5, [[x, 0], [x + noise(i + 1) * 14 - 7, -h - 50]]);
+      line(c, '#2e4a3a', 3, [[x, -h], [x + 22, -h - 24]]); line(c, '#2e4a3a', 3, [[x, -h * 0.6], [x - 20, -h * 0.9]]); c.globalAlpha = 1; return;
+    }
+    if (theme === 'warcamp') {       // spiked stakes, banners and smoke
+      c.globalAlpha = 0.65; line(c, '#2a1a18', 4, [[x, 0], [x, -h - 30]]);
+      if (i % 3 === 0) shape(c, '#8a1f2a', [[x, -h - 30], [x + 26, -h - 22 + Math.sin(t / 400 + i) * 3], [x, -h - 8]], null);
+      else shape(c, '#2a1a18', [[x - 4, -h - 30], [x, -h - 44], [x + 4, -h - 30]], null);
+      c.globalAlpha = 1; return;
+    }
     if (theme === 'forest') {     // small, pale and far away: clearly not something to chop
       c.globalAlpha = 0.42; const s = 0.4 + noise(i + 8) * 0.25;
       shape(c, '#3f7d78', [[x - 26 * s, -30], [x, -30 - 120 * s], [x + 26 * s, -30]], null);
@@ -40,12 +62,46 @@ export function drawBackdrop(c, theme, camX, w, top, t) {
     line(c, th.mid, 4, [[x, -h], [x + 30, -h - 30]]); line(c, th.mid, 4, [[x, -h * 0.7], [x - 28, -h]]);
     c.globalAlpha = 1;
   });
+  if (theme === 'bog' || theme === 'warcamp') {   // low mist / smoky haze
+    const col = theme === 'bog' ? '200,225,190' : '120,60,40';
+    const haze = c.createLinearGradient(0, -150, 0, 0);
+    haze.addColorStop(0, `rgba(${col},0)`); haze.addColorStop(1, `rgba(${col},${theme === 'bog' ? 0.6 : 0.4})`);
+    c.fillStyle = haze; c.fillRect(0, -150, w, 150);
+  }
   if (theme === 'forest') {       // haze and a low hedge line separate the backdrop from the playfield
     const haze = c.createLinearGradient(0, -130, 0, 0);
     haze.addColorStop(0, 'rgba(214,240,200,0)'); haze.addColorStop(1, 'rgba(214,240,200,0.55)');
     c.fillStyle = haze; c.fillRect(0, -130, w, 130);
     layer(0.6, 46, (x, i) => oval(c, '#5d9a62', x, -4, 34, 12 + noise(i + 31) * 10, null));
   }
+}
+
+// Arena walls: tiered stone stands full of onlookers, hanging banners and torches.
+function stands(c, theme, camX, w, top, t) {
+  const stone = theme === 'pit' ? '#3a2a30' : '#5e5058', dark = theme === 'pit' ? '#2a1c22' : '#3f343c';
+  c.fillStyle = dark; c.fillRect(0, -190, w, 190);
+  for (let tier = 0; tier < 3; tier++) {
+    const y = -170 + tier * 44, off = camX * (0.12 + tier * 0.05);
+    c.fillStyle = tier % 2 ? stone : dark; c.fillRect(0, y, w, 44);
+    c.fillStyle = '#00000030'; c.fillRect(0, y + 38, w, 6);
+    for (let i = Math.floor(off / 22) - 1; i * 22 - off < w + 30; i++) {
+      const x = i * 22 - off + noise(i + tier * 31) * 8, k = noise(i * 3 + tier);
+      if (k < 0.16) continue;               // empty seats
+      const bob = Math.sin(t / (260 + k * 200) + i) * (theme === 'pit' ? 2.4 : 1.6);
+      const col = ['#c45a4a', '#4a7ac4', '#d9b04a', '#6ab04a', '#9a5ac4', '#d9d0c0'][Math.floor(k * 6) % 6];
+      oval(c, col, x, y + 32 + bob, 6, 8, null); oval(c, '#e8c8a0', x, y + 21 + bob, 4, 4.2, null);
+      if (k > 0.9) line(c, '#e8c8a0', 2, [[x + 5, y + 28 + bob], [x + 9, y + 14 + bob + Math.sin(t / 180 + i) * 3]]);
+    }
+  }
+  const off = camX * 0.3;
+  for (let i = Math.floor(off / 190) - 1; i * 190 - off < w + 100; i++) {   // pillars with torches and banners
+    const x = i * 190 - off;
+    block(c, '#6a5c64', x - 9, -190, 18, 190); block(c, '#7d6e76', x - 13, -196, 26, 8);
+    shape(c, noise(i + 5) > 0.5 ? '#8a1f2a' : '#1f3a8a', [[x - 22, -180], [x - 9, -180], [x - 9, -120], [x - 15, -112], [x - 22, -120]], '#1c1420', 1.2);
+    glow(c, '#ffb03c', x + 14, -96, 22 + Math.sin(t / 130 + i) * 3); line(c, '#3a2a1a', 3, [[x + 9, -80], [x + 14, -92]]);
+    oval(c, '#ffd36a', x + 14, -97 + Math.sin(t / 110 + i) * 1.2, 3.2, 5, null);
+  }
+  c.fillStyle = '#00000040'; c.fillRect(0, -6, w, 6);
 }
 
 function web(c, x, y, r) {
@@ -87,7 +143,7 @@ export function drawGround(c, area, camX, w, bottom, t) {
 }
 
 // Town buildings: stone footing, timber frame, shingled roof and a hanging sign showing the trade.
-const HOUSES = [
+const HOUSES_GREYHAVEN = [
   { x: 150, w: 150, wall: '#c9bda2', roof: '#6e3b34' },
   { x: 560, w: 190, wall: '#c4b394', roof: '#3d5266', sign: 'bag' },
   { x: 800, w: 170, wall: '#9d968c', roof: '#4a3a34', sign: 'anvil', forge: true },
@@ -160,9 +216,106 @@ function house(c, x, h, t) {
   }
 }
 
+// Brindlewick is a stilted frontier camp rather than a stone town: every building is different from Greyhaven's.
+const HUTS = [
+  { x: 520, kind: 'forge', sign: 'anvil' },
+  { x: 860, kind: 'tower' },
+  { x: 1130, kind: 'tent', sign: 'bag' },
+];
+function sign(c, x, y, kind, t, seed) {
+  const sway = Math.sin(t / 900 + seed) * 0.05;
+  c.save(); c.translate(x, y); c.rotate(sway);
+  line(c, '#55505a', 1.5, [[-12, -14], [-12, 0]]); line(c, '#55505a', 1.5, [[12, -14], [12, 0]]);
+  shape(c, '#7a5232', [[-18, 0], [18, 0], [18, 30], [0, 36], [-18, 30]], '#2e1f14', 2.5);
+  c.translate(0, 17); emblem(c, kind); c.restore();
+}
+function hut(c, x, h, t) {
+  if (h.kind === 'forge') {            // low stone forge with a glowing mouth and a huge chimney
+    block(c, '#6a645e', x - 90, -86, 180, 86); c.fillStyle = '#00000022'; c.fillRect(x - 90, -86, 180, 12);
+    for (let r = 0; r < 4; r++) for (let k = 0; k < 9; k++) line(c, '#3d3833', 1, [[x - 90 + k * 20 + (r % 2) * 10, -86 + r * 21], [x - 90 + k * 20 + (r % 2) * 10, -65 + r * 21]]);
+    block(c, '#5a544e', x + 40, -190, 34, 120); block(c, '#46403b', x + 36, -196, 42, 9);
+    for (let i = 0; i < 4; i++) { const p = (t / 2600 + i / 4) % 1; c.globalAlpha = 0.4 * (1 - p); oval(c, '#cfc8c4', x + 57 + p * 24, -204 - p * 60, 7 + p * 10, 6 + p * 8, null); c.globalAlpha = 1; }
+    shape(c, '#3a2e26', [[x - 100, -84], [x - 70, -118], [x + 70, -118], [x + 100, -84]], '#1f1820', 2);
+    shape(c, '#1c1410', [[x - 56, 0], [x - 56, -46], [x - 38, -56], [x + 10, -56], [x + 28, -46], [x + 28, 0]], '#8a8078', 3);
+    glow(c, '#ff7a1c', x - 14, -26, 54 + Math.sin(t / 120) * 5); oval(c, '#ffb03c', x - 14, -12, 20, 11, null); oval(c, '#fff1a8', x - 14, -10, 9, 5, null);
+    for (let i = 0; i < 4; i++) { const p = (t / 700 + i / 4) % 1; c.globalAlpha = 1 - p; oval(c, '#ffd36a', x - 14 + Math.sin(i * 3 + t / 200) * 14, -14 - p * 36, 1.6, 1.6, null); c.globalAlpha = 1; }
+    const ax = x + 62; shape(c, '#8d97a6', [[ax - 14, -22], [ax + 13, -22], [ax + 7, -17], [ax + 4, -17], [ax + 6, -11], [ax - 6, -11], [ax - 4, -17], [ax - 8, -18]]); block(c, '#5a4030', ax - 8, -11, 16, 11);
+    sign(c, x - 100, -112, h.sign, t, x);
+  } else if (h.kind === 'tower') {      // tall timber watchtower: platform, railing, ladder, lantern and a pennant
+    for (const sx of [-1, 1]) limb(c, '#5a4030', 8, [[x + sx * 34, 0], [x + sx * 26, -150]]);
+    for (const y of [-40, -90]) line(c, '#4a3424', 4, [[x - 32, y], [x + 32, y]]);
+    line(c, '#4a3424', 3, [[x - 32, -40], [x + 26, -90]]); line(c, '#4a3424', 3, [[x + 32, -40], [x - 26, -90]]);
+    block(c, '#7a5a38', x - 50, -158, 100, 14); block(c, '#8a6a44', x - 44, -212, 88, 54);
+    for (let k = -3; k <= 3; k++) line(c, '#5a4028', 1.5, [[x + k * 12, -212], [x + k * 12, -158]]);
+    shape(c, '#2f3f55', [[x - 58, -210], [x, -256], [x + 58, -210]], '#1f1820', 2);
+    block(c, '#2a2018', x - 12, -196, 24, 38); glow(c, '#ffd36a', x, -176, 30 + Math.sin(t / 200) * 3); block(c, '#ffd36a', x - 9, -193, 18, 32);
+    line(c, '#4a3424', 2, [[x, -256], [x, -290]]); shape(c, '#c9a24b', [[x, -288], [x + 30, -280 + Math.sin(t / 300) * 4], [x, -270]], '#1c1420', 1);
+    for (let k = 0; k < 8; k++) line(c, '#6a4a2c', 3, [[x - 8, -4 - k * 18], [x + 8, -4 - k * 18]]); line(c, '#6a4a2c', 3, [[x - 8, 0], [x - 8, -150]]); line(c, '#6a4a2c', 3, [[x + 8, 0], [x + 8, -150]]);
+    shape(c, '#2a2018', [[x - 36, 0], [x - 36, -34], [x - 28, -44], [x - 14, -44], [x - 14, 0]], '#8a8078', 2);
+  } else {                               // market tent: striped canvas, open front, crates and barrels
+    for (let k = 0; k < 6; k++) shape(c, k % 2 ? '#c9b890' : '#a8362e', [[x - 92 + k * 30.6, -86], [x - 61.4 + k * 30.6, -86], [x - 61.4 + k * 30.6 - (k - 2.5) * 2, -128 - Math.abs(k - 2.5) * -3], [x - 92 + k * 30.6, -128]], '#1f1820', 1.5);
+    shape(c, '#8a2a24', [[x - 100, -86], [x, -156], [x + 100, -86]], '#1f1820', 2); for (let k = -3; k <= 3; k++) line(c, '#c9b890', 6, [[x + k * 26, -88 + Math.abs(k) * 0], [x + k * 14, -146 + Math.abs(k) * 4]]);
+    for (let k = -4; k <= 4; k++) shape(c, '#a8362e', [[x + k * 22 - 11, -86], [x + k * 22 + 11, -86], [x + k * 22, -76]], '#1f1820', 1);
+    block(c, '#3a2a1e', x - 86, -84, 14, 84); block(c, '#3a2a1e', x + 72, -84, 14, 84);
+    block(c, '#6a4a2c', x - 66, -28, 132, 28); block(c, '#8a6038', x - 70, -34, 140, 8);
+    for (const [px, col] of [[-48, '#c9a26a'], [-14, '#d9863a'], [20, '#9ac04a'], [52, '#c46a4a']]) { oval(c, col, x + px, -42, 14, 8); oval(c, '#ffffff30', x + px - 4, -45, 5, 3, null); }
+    block(c, '#7a5232', x - 120, -46, 28, 46); line(c, '#3a2a1e', 2, [[x - 120, -34], [x - 92, -34]]); oval(c, '#7a5232', x + 110, -22, 14, 22); line(c, '#3a2a1e', 2, [[x + 96, -30], [x + 124, -30]]);
+    sign(c, x + 96, -134, h.sign, t, x);
+  }
+}
+
+// Things standing in the arenas: nothing but sand, stone and weapons on racks.
+function arenaProps(c, area, camX, w, t) {
+  const mid = area.width / 2 - camX;
+  oval(c, '#00000022', mid, 10, 280, 20, null);
+  c.globalAlpha = 0.5; oval(c, '#0000', mid, 10, 250, 15, '#8a6a3a'); c.globalAlpha = 1;
+  for (const gx of [40 - camX, area.width - 40 - camX]) if (gx > -80 && gx < w + 80) {   // iron gates the monsters pour out of
+    block(c, '#2a2228', gx - 34, -120, 68, 120); for (let k = -3; k <= 3; k++) line(c, '#4a4048', 3, [[gx + k * 9, -118], [gx + k * 9, -2]]);
+    line(c, '#4a4048', 3, [[gx - 32, -60], [gx + 32, -60]]); shape(c, '#3a3038', [[gx - 40, -120], [gx, -146], [gx + 40, -120]], '#1c1420', 2);
+  }
+  for (let i = 0; i < 6; i++) {          // weapon racks and broken shields along the wall
+    const x = 190 + i * 150 - camX; if (x < -40 || x > w + 40) continue;
+    if (i % 2) { block(c, '#5a4030', x - 24, -34, 48, 6); for (const k of [-14, 0, 14]) line(c, '#aab4c2', 2.4, [[x + k, -34], [x + k + 3, -70]]); }
+    else { oval(c, '#7a5232', x, -16, 14, 14); line(c, '#c9a24b', 2, [[x - 10, -16], [x + 10, -16]]); line(c, '#0008', 2, [[x - 4, -26], [x + 3, -6]]); }
+  }
+  if (area.theme === 'pit') for (let i = 0; i < 9; i++) { const x = 80 + i * 118 - camX; if (x < -20 || x > w + 20) continue; shape(c, '#6a5a52', [[x - 4, 6], [x, -22 - (i % 3) * 6], [x + 4, 6]], '#1c1420', 1); }
+}
+function boggyProps(c, area, camX, w, t, i, x, pick) {
+  if (pick < 0.3) { oval(c, '#2a4a3a', x, 5, 36, 6, null); oval(c, '#ffffff22', x - 8, 4, 12, 2, null); }
+  else if (pick < 0.55) for (let k = -3; k <= 3; k++) { line(c, '#7a9a4a', 2, [[x + k * 5, -1], [x + k * 5 + k, -22 - Math.abs(k) * -3]]); if (k % 2) oval(c, '#6a4a2a', x + k * 5 + k, -24, 2, 5, null); }
+  else if (pick < 0.8) for (const [dx, s] of [[0, 1], [12, 0.7], [-10, 0.6]]) { line(c, '#d8d0b0', 3 * s, [[x + dx, 0], [x + dx, -9 * s]]); oval(c, '#5ac0a0', x + dx, -10 * s, 8 * s, 4.5 * s); oval(c, '#cfffe8', x + dx - 2, -11 * s, 2 * s, 1.2 * s, null); }
+  else { shape(c, '#4a5a4a', [[x - 14, 0], [x - 8, -12], [x + 8, -13], [x + 15, 0]], '#2a342a', 1); }
+}
+function warProps(c, area, camX, w, t, i, x, pick) {
+  if (pick < 0.25) { shape(c, '#6a5240', [[x - 34, 0], [x - 18, -50], [x + 18, -50], [x + 34, 0]], '#1c1420', 2); shape(c, '#2a1a14', [[x - 8, 0], [x - 4, -26], [x + 4, -26], [x + 8, 0]], null); shape(c, '#8a1f2a', [[x - 18, -50], [x, -64], [x + 18, -50]], '#1c1420', 1.5); }
+  else if (pick < 0.5) { oval(c, '#2a1a14', x, 2, 18, 5, null); glow(c, '#ff7a1c', x, -10, 30 + Math.sin(t / 110 + i) * 4); for (const k of [-6, 0, 6]) shape(c, '#ffb03c', [[x + k - 3, -2], [x + k, -14 - Math.sin(t / 90 + k + i) * 4], [x + k + 3, -2]], null); }
+  else if (pick < 0.75) { for (const k of [-10, 0, 10]) { line(c, '#4a3224', 3, [[x + k, 0], [x + k, -36]]); shape(c, '#4a3224', [[x + k - 3, -36], [x + k, -46], [x + k + 3, -36]], null); } oval(c, '#e8dcc0', x + 10, -40, 4.5, 4.5); oval(c, '#1c1420', x + 8.5, -40, 1, 1.4, null); oval(c, '#1c1420', x + 11.5, -40, 1, 1.4, null); }
+  else { block(c, '#5a4030', x - 14, -18, 28, 18); block(c, '#6a5038', x - 6, -34, 24, 16); }
+}
+
 export function drawProps(c, area, camX, w, t) {
   if (area.theme === 'town') {
-    for (const h of HOUSES) { const x = h.x - camX; if (x > -220 && x < w + 220) house(c, x, h, t); }
+    for (const h of HOUSES_GREYHAVEN) { const x = h.x - camX; if (x > -220 && x < w + 220) house(c, x, h, t); }
+    return;
+  }
+  if (area.theme === 'frontier') {
+    for (let x = -camX % 120; x < w + 120; x += 120) { const k = Math.round((x + camX) / 120); line(c, '#5a4630', 6, [[x, 0], [x, -44 - noise(k) * 10]]); }
+    for (const h of HUTS) { const x = h.x - camX; if (x > -240 && x < w + 240) hut(c, x, h, t); }
+    for (const lx of [300, 700, 1000, 1280, 1560]) { const x = lx - camX; if (x < -20 || x > w + 20) continue; line(c, '#4a3a2a', 3, [[x, 0], [x, -66]]); glow(c, '#ffd36a', x + 8, -64, 26); line(c, '#4a3a2a', 2, [[x, -66], [x + 8, -66]]); oval(c, '#ffd36a', x + 8, -60, 3.5, 5.5, '#2a1c14'); }
+    return;
+  }
+  if (area.arena) { arenaProps(c, area, camX, w, t); return; }
+  if (area.theme === 'bog' || area.theme === 'warcamp') {
+    for (let i = Math.floor(camX / 190) - 1; i * 190 < camX + w + 200; i++) {
+      const x = i * 190 - camX + noise(i + 21) * 110, pick = noise(i + 40);
+      (area.theme === 'bog' ? boggyProps : warProps)(c, area, camX, w, t, i, x, pick);
+    }
+    if (area.id === 'warcamp') {      // the Goblin King's hall
+      const x = 3090 - camX;
+      shape(c, '#3a2a22', [[x - 190, 0], [x - 150, -150], [x - 30, -210], [x + 100, -150], [x + 140, 0]], '#8a1f2a', 4);
+      shape(c, '#1c1210', [[x - 60, 0], [x - 50, -90], [x + 30, -90], [x + 40, 0]], null);
+      for (const sx of [-130, 100]) { line(c, '#4a3224', 4, [[x + sx, 0], [x + sx, -150]]); shape(c, '#8a1f2a', [[x + sx, -148], [x + sx + 30, -138 + Math.sin(t / 300) * 4], [x + sx, -120]], '#1c1420', 1); }
+    }
     return;
   }
   for (let i = Math.floor(camX / 190) - 1; i * 190 < camX + w + 200; i++) {
@@ -184,12 +337,12 @@ export function drawProps(c, area, camX, w, t) {
   }
 }
 
-export function drawExit(c, x, label, t) {
+export function drawExit(c, x, label, t, left = x < 100, warn = false) {
   limb(c, '#7a5230', 5, [[x, 0], [x, -54]]);
   c.font = 'bold 11px Georgia, serif'; c.textAlign = 'center';
   const half = c.measureText(label).width / 2 + 10;
-  const cx = x + (x < 100 ? half - 30 : -half + 30);
-  shape(c, '#a9743f', [[cx - half, -74], [cx + half, -74], [cx + half, -52], [cx - half, -52]]);
+  const cx = x + (left ? half - 30 : -half + 30);
+  shape(c, warn ? '#8a3a2e' : '#a9743f', [[cx - half, -74], [cx + half, -74], [cx + half, -52], [cx - half, -52]]);
   c.fillStyle = '#fff4cf'; c.fillText(label, cx, -59);
 }
 
@@ -266,4 +419,29 @@ export function drawStash(c, t) {
   line(c, '#c9a24b', 3, [[-28, -23], [28, -23]]);
   shape(c, '#e6c46a', [[-6, -28], [6, -28], [6, -16], [-6, -16]]);
   oval(c, '#3a2616', 0, -22, 2, 2.5, null);
+}
+
+// The way out after an arena win: a swirling blue gate.
+export function drawArenaPortal(c, t) {
+  oval(c, '#0004', 0, 1, 34, 6, null);
+  glow(c, '#6fe8ff', 0, -52, 70 + Math.sin(t / 260) * 6);
+  oval(c, '#10243a', 0, -52, 26, 46, '#8ff0ff');
+  for (let k = 0; k < 4; k++) oval(c, '#0000', 0, -52, 6 + k * 5 + Math.sin(t / 300 + k) * 1.5, 12 + k * 9, k % 2 ? '#bdf6ff' : '#6fa8ff', t / 900 + k);
+  for (let i = 0; i < 6; i++) { const p = (t / 1400 + i / 6) % 1; c.globalAlpha = 1 - p; oval(c, '#bdf6ff', Math.sin(i * 2.2 + t / 500) * 18, -8 - p * 90, 2, 2, null); c.globalAlpha = 1; }
+  for (const sx of [-1, 1]) block(c, '#6a5c64', sx * 32 - 5, -102, 10, 102);
+  block(c, '#7d6e76', -37, -108, 74, 9);
+}
+// The reward chest: gold-bound, glowing, bobbing a little.
+export function drawArenaChest(c, t) {
+  const lift = Math.sin(t / 380) * 2;
+  glow(c, '#ffd23f', 0, -26 + lift, 44 + Math.sin(t / 200) * 5);
+  oval(c, '#0005', 0, 1, 30, 5, null);
+  c.save(); c.translate(0, lift);
+  shape(c, '#7a4a22', [[-26, 0], [-26, -26], [26, -26], [26, 0]], '#2e1c0e', 2);
+  shape(c, '#9a5e2c', [[-28, -25], [-26, -40], [-16, -48], [16, -48], [26, -40], [28, -25]], '#2e1c0e', 2);
+  for (const x of [-17, 17]) line(c, '#ffd23f', 4.5, [[x, -46], [x, -2]]);
+  line(c, '#ffd23f', 3.5, [[-27, -25], [27, -25]]);
+  shape(c, '#fff1a8', [[-7, -31], [7, -31], [7, -17], [-7, -17]]); oval(c, '#3a2616', 0, -24, 2.4, 3, null);
+  for (let i = 0; i < 5; i++) { const p = (t / 900 + i / 5) % 1; c.globalAlpha = 1 - p; oval(c, '#fff3b0', Math.sin(i * 2.7) * 22, -42 - p * 40, 1.8, 1.8, null); c.globalAlpha = 1; }
+  c.restore();
 }

@@ -36,6 +36,7 @@ const paint = {
   broodweb: (c) => { for (let a = 0; a < 8; a++) line(c, '#e8d9ff', 1.3, [[0, 0], [Math.cos(a * 0.785) * 14, Math.sin(a * 0.785) * 14]]); for (const k of [5, 10]) line(c, '#c14bff', 1.3, Array.from({ length: 9 }, (_, a) => [Math.cos(a * 0.785) * k, Math.sin(a * 0.785) * k])); },
   orb: (c, i) => { glow(c, i.color, 0, -2, 18); oval(c, i.color, 0, -2, 10, 10); oval(c, i.trim, -3, -6, 3, 3, null); shape(c, '#c9a24b', [[-8, 8], [8, 8], [5, 13], [-5, 13]]); },
   book: (c, i) => { shape(c, i.color, [[-11, -13], [10, -13], [10, 13], [-11, 13]]); shape(c, '#f4ecd0', [[10, -11], [13, -9], [13, 14], [-8, 14], [-8, 13], [10, 13]]); line(c, '#0005', 2, [[-7, -12], [-7, 12]]); oval(c, i.trim, 2, 0, 4.5, 4.5); },
+  cape: (c, i) => { shape(c, i.color, [[-9, -13], [9, -13], [14, 13], [4, 9], [0, 14], [-4, 9], [-14, 13]]); line(c, i.trim || '#fff', 2, [[-9, -12], [9, -12]]); line(c, '#0003', 1.5, [[0, -10], [0, 10]]); oval(c, i.trim || '#ffd23f', 0, -12, 3, 3); },
   shield: (c, i) => { shape(c, i.color, [[-11, -12], [11, -12], [10, 3], [0, 14], [-10, 3]]); line(c, i.trim, 3, [[0, -9], [0, 10]]); line(c, i.trim, 3, [[-7, -4], [7, -4]]); },
 };
 

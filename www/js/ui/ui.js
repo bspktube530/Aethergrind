@@ -3,7 +3,9 @@ import { SKILLS } from '../data/skills.js';
 import { NPCS, SHOPS } from '../data/npcs.js';
 import { QUESTS } from '../data/quests.js';
 import { maxHp, combatLevel } from '../systems/progression.js';
-import { equip, unequip } from '../systems/equipment.js';
+import { equip, unequip, assignFood, clearFood, stashAmmo } from '../systems/equipment.js';
+import { isLocked } from '../data/areas.js';
+import { arenaDef, monstersLeft } from '../systems/arena.js';
 import { count, sortInventory, moveSlot } from '../systems/inventory.js';
 import { deposit, depositItem, depositMany, withdraw } from '../systems/stash.js';
 import { takeQuest, dropQuest } from '../systems/board.js';
@@ -16,6 +18,7 @@ import { REGIONS, REP_TIERS } from '../data/reputation.js';
 import { buy, sell, sellSlots, sellStash, sellStashMany } from '../systems/shop.js';
 import { accept, claim, status, progressOf, rewardText } from '../systems/quests.js';
 import { AMMO, playerWeapon } from '../systems/combat.js';
+import { ARENAS } from '../data/arenas.js';
 import { save, exportSave, importSave } from '../core/save.js';
 import { newState } from '../core/state.js';
 import { iconURL, skillIcon, abilityIcon } from '../render/icons.js';
@@ -142,7 +145,7 @@ export class UI {
     on('kill', ({ monster, drops }) => {
       audio.play('death');
       if (drops.length) this.toast(`Loot: ${drops.map((d) => `${d.qty > 1 ? d.qty + '× ' : ''}${ITEMS[d.id].name}`).join(', ')}`, 'loot');
-      if (monster.def.boss) this.toast(`The Broodmother falls! She will rise again in ${Math.round(monster.def.respawn / 1000)}s.`, 'level');
+      if (monster.def.boss && Number.isFinite(monster.def.respawn)) this.toast(`${monster.def.name} falls! It will return in ${Math.round(monster.def.respawn / 1000)}s.`, 'level');
     });
     on('rare', ({ id }) => this.rare(id));
     on('questComplete', ({ id }) => { this.toast(`Quest complete: ${QUESTS[id].name}. ${rewardText(QUESTS[id])}`, 'level'); audio.play('levelup'); });
@@ -151,7 +154,12 @@ export class UI {
     on('swing', () => audio.play('chop'));
     on('gathered', () => audio.play('pickup'));
     on('telegraph', () => audio.play('boss'));
-    on('death', ({ cause }) => this.toast(`You were slain by ${cause}. Waking in Greyhaven, nothing lost.`, 'danger'));
+    on('death', ({ cause }) => this.toast(g.area.arena ? `You fell in the arena to ${cause}. The run is lost: no chest. Waking in Greyhaven.` : `You were slain by ${cause}. Waking in Greyhaven, nothing lost.`, 'danger'));
+    on('confirmExit', ({ exit }) => this.confirmArena(exit));
+    on('regionUnlocked', ({ title }) => { this.toast(title, 'level'); audio.play('rare'); changed(); });
+    on('arenaWave', ({ wave, total, boss }) => { audio.play(boss ? 'boss' : 'waypoint'); changed(); });
+    on('arenaWon', ({ def, first, gold }) => { this.toast(`${def.name} cleared! +${gold} gold${first ? ` · +${def.renown} renown` : ''}`, 'level'); audio.play('rare'); changed(); });
+    on('arenaChest', ({ items }) => { this.toast(`Chest: ${items.map((d) => `${d.qty > 1 ? d.qty + '× ' : ''}${ITEMS[d.id].name}`).join(', ') || 'empty'}`, 'loot'); audio.play('rare'); changed(); });
     on('area', ({ area }) => { this.close(); audio.setTheme(area.theme); this.toast(area.name, 'level'); changed(); });
     on('waypoint', () => { audio.play('waypoint'); changed(); });
     on('portal', () => audio.play('portal'));
@@ -184,6 +192,15 @@ export class UI {
     box.innerHTML = panels.board(this);
     box.hidden = false;
     this.boardDirty = false;
+  }
+
+  // Entering an arena is a one-way door until the last wave falls, so the player has to say yes.
+  confirmArena(exit) {
+    const def = ARENAS[exit.confirm];
+    this.modal(`<h2>Enter ${esc(def.name)}?</h2>
+      <p><b>Once you go in you cannot leave.</b> The doors seal behind you: no portal, no teleport, no walking out. You get out by beating all ${def.waves.length} waves, or by falling.</p>
+      <p><small class="dim">Monsters drop nothing in here. Win and a chest appears beside the way out, filled from what you slew${this.game.state.arenaWins[def.id] ? '' : `, plus ${def.renown} renown for your first victory`}. If you fall you wake in town and the run is lost: no chest, no renown. Eat and use abilities as you like.</small></p>
+      <div class="actions">${btn('Not yet', 'dismiss')}${btn('Enter the arena', 'arenayes', exit.confirm, 'danger')}</div>`);
   }
 
   toast(text, kind = '') {
@@ -333,7 +350,8 @@ export class UI {
     this.close();
     const offered = Object.values(QUESTS).filter((q) => q.giver === npcId && ['ready', 'available', 'active'].includes(status(state, q.id)));
     offered.sort((a, b) => ['ready', 'active', 'available'].indexOf(status(state, a.id)) - ['ready', 'active', 'available'].indexOf(status(state, b.id)));
-    let body = `<p>${esc(extra || npc.lines[0])}</p>${offered.map((q) => panels.questCard(this, q.id, true)).join('')}`;
+    const later = Object.values(QUESTS).filter((q) => q.giver === npcId && status(state, q.id) === 'locked' && q.lockedText);
+    let body = `<p>${esc(extra || npc.lines[0])}</p>${offered.map((q) => panels.questCard(this, q.id, true)).join('')}${later.map((q) => `<div class="card"><b>${esc(q.name)}</b> <em>locked</em><br><small class="dim">${esc(q.lockedText)}</small></div>`).join('')}`;
     let actions = npc.shop ? btn(`Browse wares`, 'shop', npcId, 'primary') : '';
     if (npc.craft) actions = btn('Open workshop', 'workshop', npcId, 'primary');
     this.talking = npcId;
@@ -410,6 +428,17 @@ export class UI {
       }
       case 'eat': g.eat(arg || undefined); this.closeItem(); return after();
       case 'dodge': g.dodge(); return;
+      case 'arenayes': {
+        $('#modal').hidden = true;
+        const exit = g.area.exits.find((e) => e.confirm === arg);
+        if (exit) g.command({ type: 'exit', ref: exit, x: exit.x, confirmed: true });
+        return;
+      }
+      case 'equipfood': if (assignFood(g, arg)) this.closeItem(); return after();
+      case 'clearfood': clearFood(g, Number(arg)); this.closeItem(); return after();
+      case 'foodslot': return g.state.foods[Number(arg)] && this.showItem({ id: g.state.foods[Number(arg)], food: Number(arg) });
+      case 'ammoslot': return g.state.ammo && this.showItem({ id: g.state.ammo.id, ammo: true });
+      case 'stashammo': stashAmmo(g); this.closeItem(); return after();
       case 'portal': this.close(); g.portal(); return;
       case 'teleport': if (g.teleport(arg)) this.close(); return;
       case 'zone': this.zone = this.zone === arg ? null : arg; this.popZone = true; return this.render();
@@ -451,7 +480,7 @@ export class UI {
     const box = $('#foods');
     if (!box.hidden) { box.hidden = true; return; }
     const { state } = this.game, chosen = this.game.chosenFood();
-    const ids = [...new Set(state.inventory.filter((s) => s && ITEMS[s.id].heal).map((s) => s.id))];
+    const ids = this.game.foodChoices();
     box.innerHTML = ids.map((id) => `<button class="${id === chosen ? 'on' : ''}" data-act="pickfood" data-arg="${id}"><img src="${iconURL(id)}" alt=""><span>${esc(ITEMS[id].name)}<small>+${ITEMS[id].heal} hp · +${ITEMS[id].mana} mana · ×${count(state, id)}</small></span></button>`).join('') || '<small class="dim">No food in your bag. The merchant sells bread.</small>';
     box.hidden = false;
   }
@@ -490,8 +519,10 @@ export class UI {
     const { state } = this.game;
     const active = Object.values(QUESTS).find((q) => ['ready', 'active'].includes(status(state, q.id)));
     const job = state.board.slots.find((q) => q?.taken);
+    if (this.game.run && this.game.state.arena?.phase === 'fight') { const d = this.game.run.def; return `${d.name}: wave ${this.game.state.arena.wave + 1}/${d.waves.length} · ${monstersLeft(this.game)} left`; }
+    if (this.game.run) return this.game.state.arena?.opened ? 'Step into the portal to leave the arena.' : 'Victory! Open the chest beside the portal.';
     if (!active && job) return `${job.title} ${job.have}/${job.count}`;
-    if (!active) return status(state, 'first_steps') === 'available' ? 'Tap the ! above Maren, the Town Guide, to begin.' : '';
+    if (!active) return status(state, 'first_steps') === 'available' && this.game.area.region === 'greyhaven' ? 'Tap the ! above Maren, the Town Guide, to begin.' : '';
     if (status(state, active.id) === 'ready') return `${active.name}: return to ${NPCS[active.giver].name}`;
     const i = active.steps.findIndex((s, k) => progressOf(state, active.id, k) < s.count);
     return `${active.steps[i].text} ${progressOf(state, active.id, i)}/${active.steps[i].count}`;
@@ -521,7 +552,7 @@ export class UI {
     const food = g.chosenFood();
     const ammo = AMMO[playerWeapon(state).style];
     const mana = Math.floor(state.mana);
-    const key = [mana, repOf(state), state.hp, state.gold, g.area.id, t?.hp, t?.type, boss?.hp, tele, food, ammo && count(state, ammo), this.dirty].join('|');
+    const key = [mana, repOf(state), state.hp, state.gold, g.area.id, t?.hp, t?.type, boss?.hp, tele, food, ammo && count(state, ammo), g.run ? `${g.run.step}${state.arena?.wave}${monstersLeft(g)}` : '', this.dirty].join('|');
     if (key === this.key) return;
     const redraw = this.dirty;
     this.key = key; this.dirty = false;
@@ -535,7 +566,7 @@ export class UI {
     $('#repbar').innerHTML = `<b>★ ${REGIONS[g.area.region].name}</b><small>${have.toLocaleString('en-US')}${next ? ` / ${next.at.toLocaleString('en-US')}` : ''}</small>${bar(next ? (have - prev) / (next.at - prev) : 1, '#f2c14e')}`;
     this.updateFood();
     $('#dodge').hidden = !tele;
-    $('#portal').hidden = !!g.area.safe;
+    $('#portal').hidden = !!g.area.safe || !!g.area.noEscape;
     if (redraw) {
       $('#tracker').textContent = this.tracker();
       // The skills grid is patched in place so a tap or hold is never lost mid-fight.

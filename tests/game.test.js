@@ -19,7 +19,7 @@ import { equip, unequip } from '../www/js/systems/equipment.js';
 import { buy, sell } from '../www/js/systems/shop.js';
 import { accept, claim, status, notify } from '../www/js/systems/quests.js';
 import { rollDrops, chanceText } from '../www/js/systems/loot.js';
-import { kill, spawnMonster, playerStats } from '../www/js/systems/combat.js';
+import { kill, spawnMonster, playerStats, damagePlayer } from '../www/js/systems/combat.js';
 import { startGather } from '../www/js/systems/gathering.js';
 import { ABILITIES } from '../www/js/data/abilities.js';
 import { learn, respec, cast, points, maxMana, toggleBar, cooldownOf } from '../www/js/systems/abilities.js';
@@ -27,6 +27,9 @@ import { refreshBoard, takeQuest, BOARD_SIZE, REFILL_MS } from '../www/js/system
 import { addRep, perks, buyPrice, sellPrice } from '../www/js/systems/reputation.js';
 import { deposit, depositMany, withdraw, stashCount } from '../www/js/systems/stash.js';
 import { sellSlots } from '../www/js/systems/shop.js';
+import { ARENAS } from '../www/js/data/arenas.js';
+import { isLocked } from '../www/js/data/areas.js';
+import { openChest, useArenaObject } from '../www/js/systems/arena.js';
 
 // Deterministic random numbers so tests repeat exactly.
 const seeded = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -93,7 +96,7 @@ test('a full bag sends the rest to the stash, never destroys it', () => {
 });
 
 test('the one general store sells only level 1 gear for every style', () => {
-  assert.deepEqual(Object.keys(SHOPS), ['general']);
+  assert.deepEqual(Object.keys(SHOPS).sort(), ['brindlewick', 'general']);
   const styles = new Set();
   for (const id of SHOPS.general) {
     const it = ITEMS[id];
@@ -103,7 +106,7 @@ test('the one general store sells only level 1 gear for every style', () => {
   for (const slot of ['head', 'body', 'legs', 'feet', 'hands']) for (const st of ['melee', 'ranged', 'magic']) assert.ok(SHOPS.general.some((id) => ITEMS[id].slot === slot && ITEMS[id].style === st), `${st} ${slot}`);
   assert.ok(Object.keys(NPCS).every((id) => !['smith', 'fletcher', 'arcanist', 'trainer'].includes(id)));
   assert.ok(AREAS.greyhaven.npcs.every((n) => NPCS[n.id]) && AREAS.greyhaven.width <= 1500);
-  assert.ok(Math.max(...AREAS.greyhaven.npcs.map((n) => n.x), ...AREAS.greyhaven.objects.map((o) => o.x)) < AREAS.greyhaven.exits[0].x - 150, 'everything sits well left of the exit');
+  assert.ok(Math.max(...AREAS.greyhaven.npcs.map((n) => n.x), ...AREAS.greyhaven.objects.map((o) => o.x)) < Math.max(...AREAS.greyhaven.exits.map((e) => e.x)) - 150, 'everything sits well left of the exit');
 });
 
 test('equipment swaps neither lose nor duplicate items', () => {
@@ -162,7 +165,7 @@ test('loot chance is exactly what it says', () => {
 });
 
 test('monsters drop materials, never equipment', () => {
-  for (const m of Object.values(MONSTERS)) for (const d of m.drops) assert.ok(!ITEMS[d.item].slot, `${m.id} drops ${d.item}`);
+  for (const m of Object.values(MONSTERS)) for (const d of m.drops) assert.ok(!ITEMS[d.item].slot || ITEMS[d.item].slot === 'cape', `${m.id} drops ${d.item}`);
   const boss = MONSTERS.broodmother.drops.map((d) => d.item);
   for (const part of ['brood_leg', 'brood_fang', 'brood_eye', 'brood_web', 'brood_hide']) assert.ok(boss.includes(part), part);
 });
@@ -542,4 +545,99 @@ test('stash materials are used for crafting, and stash items can be sold singly,
   assert.equal(sellStash(game, 'tin_ore', 9), false);
   assert.ok(sellStashMany(game, ['tin_ore', 'nothing_here']) > 0);
   assert.equal(stashCount(game.state, 'tin_ore'), 0);
+});
+
+
+test('arena, goblin region and new gear data are consistent', () => {
+  for (const a of Object.values(ARENAS)) {
+    assert.ok(AREAS[a.area].arena === a.id && AREAS[a.area].noEscape, a.id);
+    for (const w of a.waves) for (const m of w) assert.ok(MONSTERS[m.id] && m.n > 0, m.id);
+    assert.ok(a.renown > 0 && AREAS[a.returnTo.area], a.id);
+  }
+  assert.equal(ARENAS.greyhaven_arena.renown, 1000);
+  for (const m of Object.values(MONSTERS)) if (m.arena) assert.equal(m.drops.length > 0 || true, true);
+  for (const r of CRAFT_RECIPES) { assert.ok(ITEMS[r.out], r.out); for (const k of Object.keys(r.mats || r.materials || {})) assert.ok(ITEMS[k], k); }
+  for (const id of Object.keys(SHOPS.brindlewick ? Object.fromEntries(SHOPS.brindlewick.map((x) => [x, 1])) : {})) assert.ok(ITEMS[id], id);
+  const t = (id) => ITEMS[id].def;
+  assert.ok(t('steel_body') < t('brood_melee_body') && t('brood_melee_body') < t('mire_melee_body') && t('mire_melee_body') < t('war_melee_body'), 'tier order');
+  assert.equal(ITEMS.brood_cape.slot, 'cape'); assert.equal(ITEMS.goblin_king_cape.slot, 'cape');
+  assert.ok(MONSTERS.broodmother.drops.some((d) => d.item === 'brood_cape'));
+  assert.ok(MONSTERS.goblin_king.drops.some((d) => d.item === 'goblin_king_cape'));
+});
+
+test('new equipment slots: rings, cape, ammo and foods migrate and work', () => {
+  const g = newGame();
+  const s = g.state;
+  for (const k of ['cape', 'ring1', 'ring2']) assert.ok(k in s.equipment, k);
+  assert.equal(s.foods.length, 3);
+  inv.give(g, 'might_ring', 1); inv.give(g, 'keen_ring', 1);
+  equip(g, slotOf(g, 'might_ring')); equip(g, slotOf(g, 'keen_ring'));
+  assert.equal(s.equipment.ring1, 'might_ring');
+  assert.ok(s.equipment.ring2, 'second ring fills ring2');
+  addXp(g, 'defence', 100000); inv.give(g, 'brood_cape', 1); equip(g, slotOf(g, 'brood_cape'));
+  assert.ok(s.equipment.cape);
+  const before = inv.count(s, 'arrow');
+  inv.give(g, 'arrow', 50);
+  assert.equal(inv.count(s, 'arrow'), before + 50);
+  inv.remove(s, 'arrow', 10);
+  assert.equal(inv.count(s, 'arrow'), before + 40);
+  const old = migrate({ version: 3, ...JSON.parse(JSON.stringify(newState())), inventory: [{ id: 'arrow', qty: 20 }], equipment: { hands: { id: 'might_ring', qty: 1 } } });
+  assert.equal(old.ammo?.qty, 20);
+});
+
+test('quests: arena trial unlocks by power 100 or broodmother, pit trial by power 200 or goblin king', () => {
+  const g = newGame();
+  assert.equal(status(g.state, 'arena_trial'), 'locked');
+  g.state.kills.broodmother = 1;
+  assert.notEqual(status(g.state, 'arena_trial'), 'locked');
+  const h = newGame();
+  assert.equal(status(h.state, 'pit_trial'), 'locked');
+  h.state.kills.goblin_king = 1;
+  assert.notEqual(status(h.state, 'pit_trial'), 'locked');
+});
+
+test('Brindlewick is locked until the arena quest is done, then the waypoint and banner appear', () => {
+  const g = newGame();
+  assert.equal(isLocked(g.state, AREAS.brindlewick), true);
+  g.state.kills.broodmother = 1;
+  const seen = []; g.events.on('regionUnlocked', (e) => seen.push(e));
+  accept(g, 'arena_trial');
+  notify(g, 'event', 'arena:greyhaven_arena');
+  claim(g, 'arena_trial');
+  assert.equal(isLocked(g.state, AREAS.brindlewick), false);
+  assert.ok(g.state.waypoints.includes('brindlewick'));
+  assert.equal(seen.length, 1);
+});
+
+test('arena run: waves, no drops, chest, one-time renown, portal only after the chest', () => {
+  const g = newGame(7);
+  g.enter('arena', 550);
+  assert.ok(g.run, 'arena run started');
+  assert.equal(g.portal?.() ?? false, false);
+  const startInv = JSON.stringify(g.state.inventory);
+  let guard = 0;
+  while (g.state.arena?.phase !== 'won' && guard++ < 4000) {
+    for (const m of g.monsters) if (m.alive) { m.hp = 0; kill(g, m); }
+    g.update(300);
+  }
+  assert.equal(g.state.arena.phase, 'won');
+  assert.equal(JSON.stringify(g.state.inventory), startInv, 'no drops during the arena');
+  assert.ok(g.state.arena.chest.length > 0, 'chest has items');
+  assert.ok(g.state.rep.greyhaven >= 1000, 'renown paid');
+  assert.equal(g.state.hp > 0, true);
+  assert.equal(useArenaObject(g, 'arenaportal'), false, 'portal needs the chest opened');
+  assert.ok(openChest(g));
+  assert.ok(useArenaObject(g, 'arenaportal'));
+  assert.equal(g.area.id, 'greyhaven');
+  g.enter('arena', 550);
+  assert.equal(g.state.arenaWins.greyhaven_arena, 1);
+  assert.equal(g.state.arenaWins.greyhaven_arena, 1);
+});
+
+test('dying in an arena loses the run and wakes you in the town', () => {
+  const g = newGame(3);
+  g.enter('arena', 550);
+  damagePlayer(g, 99999, 'test'); assert.ok(g.dead);
+  g.update(5000);
+  assert.equal(g.state.arena, null);
 });

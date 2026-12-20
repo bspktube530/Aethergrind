@@ -7,8 +7,9 @@ const DIFFICULTY = ['', 'Easy', 'Hard', 'Elite'];
 
 function roll(state, rng, taken) {
   const top = perks(state, 'greyhaven').quest;
-  let pool = BOARD.filter((t) => t.tier <= top && !taken.has(t.title));
-  if (!pool.length) pool = BOARD.filter((t) => t.tier <= top);
+  const open = (t) => t.tier <= top && (!t.needs || state.unlocked.includes(t.needs));
+  let pool = BOARD.filter((t) => open(t) && !taken.has(t.title));
+  if (!pool.length) pool = BOARD.filter(open);
   // Higher tiers, once unlocked, turn up more often than the easy ones.
   const weight = (t) => (t.tier === top ? 2 : 1);
   let pick = rng() * pool.reduce((n, t) => n + weight(t), 0);

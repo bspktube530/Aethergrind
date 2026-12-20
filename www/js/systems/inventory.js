@@ -8,15 +8,23 @@ export function stackLimit(id) {
   if (t === 'ammo') return CONFIG.bigStackLimit;
   return t === 'resource' || t === 'food' ? CONFIG.stackLimit : 1;
 }
-export const count = (state, id) => state.inventory.reduce((n, s) => n + (s && s.id === id ? s.qty : 0), 0);
+// Ammunition has its own slot on the equipment screen. It behaves like part of the bag: it counts,
+// is added to and spent from there, as long as the slot is empty or already holds the same ammunition.
+const ammoSlotFor = (state, id) => ITEMS[id].type === 'ammo' && id === 'arrow' && (!state.ammo || state.ammo.id === id);
+export const count = (state, id) => state.inventory.reduce((n, s) => n + (s && s.id === id ? s.qty : 0), 0) + (state.ammo?.id === id ? state.ammo.qty : 0);
 export const spaceFor = (state, id) => {
   const limit = stackLimit(id);
-  return state.inventory.reduce((n, s) => n + (!s ? limit : s.id === id ? limit - s.qty : 0), 0);
+  const bag = state.inventory.reduce((n, s) => n + (!s ? limit : s.id === id ? limit - s.qty : 0), 0);
+  return ammoSlotFor(state, id) ? bag + limit - (state.ammo?.qty || 0) : bag;
 };
 
 // Returns how many did NOT fit.
 export function add(state, id, qty = 1) {
   const limit = stackLimit(id);
+  if (ammoSlotFor(state, id)) {
+    const n = Math.min(qty, limit - (state.ammo?.qty || 0));
+    if (n > 0) { state.ammo = { id, qty: (state.ammo?.qty || 0) + n }; qty -= n; }
+  }
   for (const s of state.inventory) {
     if (qty && s && s.id === id && s.qty < limit) { const n = Math.min(qty, limit - s.qty); s.qty += n; qty -= n; }
   }
@@ -29,6 +37,11 @@ export function add(state, id, qty = 1) {
 // All or nothing.
 export function remove(state, id, qty = 1) {
   if (qty <= 0 || count(state, id) < qty) return false;
+  if (state.ammo?.id === id) {
+    const n = Math.min(qty, state.ammo.qty);
+    state.ammo.qty -= n; qty -= n;
+    if (!state.ammo.qty) state.ammo = null;
+  }
   for (let i = state.inventory.length - 1; i >= 0 && qty; i--) {
     const s = state.inventory[i];
     if (!s || s.id !== id) continue;

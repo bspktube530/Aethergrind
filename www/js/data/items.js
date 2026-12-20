@@ -61,9 +61,9 @@ export const ITEMS = {
   fang_amulet:   gear('neck', 'melee', 'Fang Amulet', [1, 2, 3], 1, '#e08a4a', '#f3ead0', 'amulet'),
   hunter_amulet: gear('neck', 'ranged', "Hunter's Amulet", [1, 3, 2], 1, '#dfe6ee', '#7ccf5f', 'amulet'),
   sage_amulet:   gear('neck', 'magic', "Sage's Amulet", [1, 3, 2], 1, '#dfe6ee', '#5aa9ff', 'amulet'),
-  might_ring:    gear('hands', 'melee', 'Ring of Might', [0, 1, 3], 1, '#e08a4a', '#e5604d', 'ring'),
-  keen_ring:     gear('hands', 'ranged', 'Keen-Eye Ring', [0, 3, 1], 1, '#dfe6ee', '#7ccf5f', 'ring'),
-  mind_ring:     gear('hands', 'magic', 'Ring of Focus', [0, 2, 2], 1, '#dfe6ee', '#5aa9ff', 'ring'),
+  might_ring:    gear('ring', 'melee', 'Ring of Might', [0, 1, 3], 1, '#e08a4a', '#e5604d', 'ring'),
+  keen_ring:     gear('ring', 'ranged', 'Keen-Eye Ring', [0, 3, 1], 1, '#dfe6ee', '#7ccf5f', 'ring'),
+  mind_ring:     gear('ring', 'magic', 'Ring of Focus', [0, 2, 2], 1, '#dfe6ee', '#5aa9ff', 'ring'),
   war_bracelet:  gear('hands', 'melee', 'War Bracelet', [3, 3, 1], 1, '#c9d2dd', '#e5604d', 'bracelet'),
   archer_bracer: gear('hands', 'ranged', "Archer's Bracelet", [2, 4, 1], 1, '#c98a4b', '#7ccf5f', 'bracelet'),
   rune_bangle:   gear('hands', 'magic', 'Rune Bangle', [2, 3, 2], 1, '#c9a24b', '#5aa9ff', 'bracelet'),
@@ -102,6 +102,30 @@ export const ITEMS = {
   brood_web:     mat('Broodmother Web', 150, { kind: 'broodweb' }, { rare: true, log: true, desc: 'Needed for the Widowstring Bow.' }),
   brood_hide:    mat('Broodmother Hide', 40, { kind: 'hide', color: '#6a3a86' }, { log: true, desc: 'Tough purple hide. Makes all three Brood armour sets.' }),
 
+  // Brindlewick region: goblin materials, bog and warcamp resources
+  goblin_hide:   mat('Goblin Hide', 22, { kind: 'hide', color: '#6a8a3a' }),
+  goblin_scrap:  mat('Scrap Iron', 20, { kind: 'ore', color: '#8a8f98' }),
+  goblin_rags:   mat('Goblin Rags', 20, { kind: 'silk' }),
+  goblin_tooth:  mat('Goblin Tooth', 24, { kind: 'tooth' }),
+  mire_log:      mat('Mirewillow Log', 22, { kind: 'log', color: '#6a8a5a' }),
+  bogiron_ore:   mat('Bogiron Ore', 28, { kind: 'ore', color: '#6aa08a' }),
+  gloomcap:      mat('Gloomcap', 26, { kind: 'herb', color: '#7ac0a0' }),
+  raw_bog_pike:  mat('Raw Bog Pike', 30, { kind: 'fish', color: '#7a9a5a' }),
+  hobgoblin_plate: mat('Hobgoblin Plate', 60, { kind: 'ore', color: '#b0764a' }),
+  hobgoblin_hide:  mat('Hobgoblin Hide', 60, { kind: 'hide', color: '#9a5a3a' }),
+  warbanner_cloth: mat('Warbanner Cloth', 55, { kind: 'hide', color: '#b03a3a' }),
+  ironbark_log:  mat('Ironbark Log', 55, { kind: 'log', color: '#5a4a3a' }),
+  blackiron_ore: mat('Blackiron Ore', 65, { kind: 'ore', color: '#4a5075' }),
+  hexbloom:      mat('Hexbloom', 58, { kind: 'herb', color: '#ff7ab0' }),
+  raw_ash_carp:  mat('Raw Ash Carp', 60, { kind: 'fish', color: '#b0a090' }),
+  king_tusk:     mat('Goblin King Tusk', 400, { kind: 'tooth' }, { rare: true, log: true, desc: "Needed for every Warcamp weapon. Grubnak's own tusk." }),
+  cooked_bog_pike: thing('food', 'Cooked Bog Pike', 60, { kind: 'fish', color: '#b8803a' }, { heal: 36, mana: 32, sell: 32 }),
+  cooked_ash_carp: thing('food', 'Cooked Ash Carp', 110, { kind: 'fish', color: '#d08a3a' }, { heal: 50, mana: 46, sell: 60 }),
+  steel_axe:   thing('tool', 'Steel Axe', 420, { kind: 'axe', head: '#dfe8f2' }, { tool: 'axe', power: 2 }),
+  steel_pick:  thing('tool', 'Steel Pickaxe', 420, { kind: 'pick', head: '#dfe8f2' }, { tool: 'pick', power: 2 }),
+
+  pit_laurel:  mat('Pit Champion Laurel', 500, { kind: 'gem', color: '#ffd23f' }, { rare: true, log: true, desc: 'Awarded for beating Velka in the Greyhaven Arena.' }),
+  pit_warbrand: mat('Pit Warchief Brand', 1200, { kind: 'gem', color: '#ff6b35' }, { rare: true, log: true, desc: "Awarded for beating Thrag in the Brindlewick Pit." }),
   brood_sigil: thing('quest', 'Sigil of the Nest', 0, { kind: 'sigil' }, { noSell: true, desc: 'Proof you felled the Broodmother.' }),
 };
 
@@ -125,15 +149,59 @@ for (const [id, mana, regen] of [['cloth_hood', 5, 0.2], ['cloth_robe', 10, 0.4]
   Object.assign(ITEMS[id], { mana, regen });
 }
 
+// ---- Capes: the Broodmother drops a tier 10 cape, Grubnak a tier 20 one.
+ITEMS.brood_cape = gear('cape', null, "Broodmother's Shroud", [10, 3, 3], 10, '#3a2050', '#c14bff', 'cape', { log: true, desc: 'Spun from the Broodmother\'s own silk. Tier 10.' });
+ITEMS.goblin_king_cape = gear('cape', null, "Goblin King's Mantle", [22, 6, 6], 20, '#8a1f2a', '#ffd23f', 'cape', { log: true, desc: 'Stitched from a warlord\'s banner. Tier 20.' });
+
+// ---- Tier 10 garrison kit, sold in Brindlewick. Weaker than the Broodmother sets and not craftable.
+const scaled = (stats, k) => stats.map((v) => (v ? Math.max(1, Math.round(v * k)) : 0));
+export const GARRISON_SETS = [['melee', 'steel', ['Steel Helm', 'Steel Cuirass', 'Steel Greaves', 'Steel Boots', 'Steel Gauntlets'], '#9fb0c4', '#4a90d9', 'plate'],
+  ['ranged', 'ranger', ['Ranger Cap', 'Ranger Jerkin', 'Ranger Chaps', 'Ranger Boots', 'Ranger Gloves'], '#5d7a3a', '#d9c27a', 'leather'],
+  ['magic', 'adept', ['Adept Hood', 'Adept Robe', 'Adept Leggings', 'Adept Slippers', 'Adept Gloves'], '#3f6ab0', '#f0e0a0', 'robe']];
+// ---- Tier 15 (Mudfang Mire) and tier 20 (Grimtooth Warcamp) crafted sets, one per style.
+export const GOBLIN_SETS = [
+  [15, 1.4, [['melee', 'mire_melee', ['Mirewrought Helm', 'Mirewrought Cuirass', 'Mirewrought Greaves', 'Mirewrought Sabatons', 'Mirewrought Gauntlets'], '#5f8a72', '#d9e8a0', 'plate'],
+    ['ranged', 'mire_range', ['Mudhunter Hood', 'Mudhunter Jerkin', 'Mudhunter Chaps', 'Mudhunter Boots', 'Mudhunter Gloves'], '#6a7a3a', '#e0c070', 'leather'],
+    ['magic', 'mire_magic', ['Mirehex Cowl', 'Mirehex Robe', 'Mirehex Skirt', 'Mirehex Slippers', 'Mirehex Gloves'], '#3f7a78', '#a0ffe0', 'robe']]],
+  [20, 1.9, [['melee', 'war_melee', ['Warcamp Greathelm', 'Warcamp Breastplate', 'Warcamp Greaves', 'Warcamp Sabatons', 'Warcamp Gauntlets'], '#4a4f6a', '#ff9a3c', 'plate'],
+    ['ranged', 'war_range', ['Warhunter Hood', 'Warhunter Jerkin', 'Warhunter Chaps', 'Warhunter Boots', 'Warhunter Gloves'], '#8a4a2a', '#ffd070', 'leather'],
+    ['magic', 'war_magic', ['Hexbanner Cowl', 'Hexbanner Robe', 'Hexbanner Skirt', 'Hexbanner Slippers', 'Hexbanner Gloves'], '#8a2a5a', '#ff7ab0', 'robe']]],
+];
+BROOD_PIECES.forEach(([slot, , , stats], i) => {
+  GARRISON_SETS.forEach(([style, key, names, color, trim, shape], s) => { ITEMS[`${key}_${slot}`] = gear(slot, style, names[i], scaled(stats[s], 0.7), 10, color, trim, shape); });
+  for (const [level, k, sets] of GOBLIN_SETS) sets.forEach(([style, key, names, color, trim, shape], s) => { ITEMS[`${key}_${slot}`] = gear(slot, style, names[i], scaled(stats[s], k), level, color, trim, shape, { log: level === 20 }); });
+});
+Object.assign(ITEMS, {
+  steel_sword: weapon('melee', 'Steel Longsword', 600, 20, 17, 2150, 10, { kind: 'sword', blade: '#cfd8e4', hilt: '#4a5a6a' }, { desc: 'Brindlewick garrison steel. Tier 10.' }),
+  ranger_bow:  weapon('ranged', "Ranger's Bow", 600, 21, 16, 2050, 10, { kind: 'bow', limb: '#5d7a3a', string: '#f4f0d8' }, { desc: 'Brindlewick garrison issue. Tier 10.' }),
+  adept_staff: weapon('magic', "Adept's Staff", 600, 21, 18, 2450, 10, { kind: 'staff', shaft: '#4a3a6a', gem: '#7fb0ff' }, { mana: 12, regen: 0.5, desc: 'Brindlewick garrison issue. Tier 10.' }),
+  mire_blade:  weapon('melee', 'Mirewrought Blade', 3000, 34, 30, 2100, 15, { kind: 'sword', blade: '#9ad0b0', hilt: '#3a4a3a' }, { desc: 'Goblin scrap, folded in the bog. Tier 15.' }),
+  mire_bow:    weapon('ranged', 'Mudhunter Longbow', 3000, 36, 28, 2000, 15, { kind: 'bow', limb: '#5a6a3a', string: '#e8e0b0' }, { desc: 'Mirewillow limbs. Tier 15.' }),
+  mire_staff:  weapon('magic', 'Mirehex Staff', 3000, 36, 32, 2400, 15, { kind: 'staff', shaft: '#2f5a50', gem: '#a0ffe0' }, { mana: 22, regen: 1.2, desc: 'Gloomcap resin glows in its head. Tier 15.' }),
+  war_cleaver: weapon('melee', 'Warcamp Cleaver', 9000, 44, 39, 2100, 20, { kind: 'sword', blade: '#5a6080', hilt: '#8a2a2a' }, { desc: 'Blackiron, and a king\'s tusk in the pommel. Tier 20.' }),
+  war_bow:     weapon('ranged', 'Warhunter Greatbow', 9000, 46, 36, 2000, 20, { kind: 'bow', limb: '#7a3a1a', string: '#ffd070' }, { desc: 'Ironbark limbs, tusk-tipped. Tier 20.' }),
+  war_staff:   weapon('magic', 'Hexbanner Staff', 9000, 46, 41, 2400, 20, { kind: 'staff', shaft: '#4a1a3a', gem: '#ff7ab0' }, { mana: 32, regen: 1.6, desc: 'A war banner and a king\'s tusk. Tier 20.' }),
+});
+for (const [id, mana, regen] of [['mire_magic_head', 14, 0.5], ['mire_magic_body', 28, 1.1], ['mire_magic_legs', 20, 0.8], ['mire_magic_feet', 8, 0.4], ['mire_magic_hands', 8, 0.4],
+  ['war_magic_head', 19, 0.8], ['war_magic_body', 38, 1.5], ['war_magic_legs', 27, 1.1], ['war_magic_feet', 11, 0.6], ['war_magic_hands', 11, 0.6],
+  ['adept_head', 7, 0.3], ['adept_body', 14, 0.6], ['adept_legs', 10, 0.4], ['adept_feet', 4, 0.2], ['adept_hands', 4, 0.2]].filter(([id]) => ITEMS[id])) Object.assign(ITEMS[id], { mana, regen });
+
 // Rarity: everything not listed is common.
 const RARITIES = {
   uncommon: ['iron_sword', 'hunter_bow', 'ember_staff', 'iron_helm', 'iron_body', 'iron_legs', 'iron_boots', 'iron_gauntlets', 'iron_shield', 'iron_axe', 'iron_pick',
     'might_ring', 'keen_ring', 'mind_ring', 'apprentice_orb', 'apprentice_tome', 'dusk_log', 'iron_ore', 'nightbloom', 'raw_mire_eel', 'cooked_mire_eel', 'venom_sac'],
   rare: ['war_bracelet', 'archer_bracer', 'rune_bangle', 'fang_amulet', 'hunter_amulet', 'sage_amulet', 'ember_orb', 'grimoire', 'rough_gem'],
   epic: ['storm_orb', 'brood_hide', 'brood_sigil'],
-  legendary: ['brood_leg', 'brood_fang', 'brood_eye', 'brood_web'],
-  unique: ['broodfang_blade', 'eye_broodmother', 'widowstring_bow', ...Object.keys(ITEMS).filter((id) => /^brood_(melee|range|magic)_/.test(id))],
+  legendary: ['brood_leg', 'brood_fang', 'brood_eye', 'brood_web', 'king_tusk', 'pit_laurel', 'pit_warbrand'],
+  unique: ['brood_cape', 'goblin_king_cape', 'broodfang_blade', 'eye_broodmother', 'widowstring_bow', ...Object.keys(ITEMS).filter((id) => /^brood_(melee|range|magic)_/.test(id))],
 };
+const tierRarity = (rarity, test) => { for (const id of Object.keys(ITEMS)) if (test.test(id)) (RARITIES[rarity] ||= []).push(id); };
+RARITIES.uncommon.push('steel_sword', 'ranger_bow', 'adept_staff', 'steel_axe', 'steel_pick', 'goblin_hide', 'goblin_scrap', 'goblin_rags', 'goblin_tooth', 'mire_log', 'bogiron_ore', 'gloomcap', 'raw_bog_pike', 'cooked_bog_pike');
+tierRarity('uncommon', /^(steel|ranger|adept)_(head|body|legs|feet|hands)$/);
+RARITIES.rare.push('mire_blade', 'mire_bow', 'mire_staff', 'hobgoblin_plate', 'hobgoblin_hide', 'warbanner_cloth', 'ironbark_log', 'blackiron_ore', 'hexbloom', 'raw_ash_carp', 'cooked_ash_carp');
+tierRarity('rare', /^mire_(melee|range|magic)_/);
+RARITIES.epic.push('war_cleaver', 'war_bow', 'war_staff');
+tierRarity('epic', /^war_(melee|range|magic)_/);
 for (const item of Object.values(ITEMS)) item.rarity = 'common';
 for (const [rarity, ids] of Object.entries(RARITIES)) for (const id of ids) ITEMS[id].rarity = rarity;
 

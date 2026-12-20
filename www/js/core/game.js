@@ -11,6 +11,8 @@ import { remove } from '../systems/inventory.js';
 import { notify } from '../systems/quests.js';
 import { updateAbilities, cast, maxMana } from '../systems/abilities.js';
 import { refreshBoard } from '../systems/board.js';
+import { beginArena, updateArena, arenaObjects, useArenaObject } from '../systems/arena.js';
+import { count } from '../systems/inventory.js';
 
 export class Game {
   constructor(state, rng = Math.random) {
@@ -38,8 +40,13 @@ export class Game {
     this.casting = null;
     this.stunned = 0;
     this.summons = []; this.queued = null;
+    this.run = null;
+    if (this.area.arena) beginArena(this);
     this.events.emit('area', { area: this.area });
   }
+
+  // Everything you can tap in this area: its fixed objects plus whatever the arena has produced.
+  get objects() { return this.run ? [...this.area.objects, ...arenaObjects(this)] : this.area.objects; }
 
   // goal: { type: 'move' | 'monster' | 'node' | 'npc' | 'object' | 'exit', x, ref }
   command(goal) {
@@ -55,6 +62,7 @@ export class Game {
 
   // Town portal: a short cast that moving cancels.
   portal() {
+    if (this.area.noEscape && !this.dead) { this.events.emit('message', { text: 'There is no portal out of the arena. Win, or fall.' }); return false; }
     if (this.dead || this.area.safe || this.casting) return false;
     this.gather = this.target = this.goal = this.hunting = null;
     this.casting = { left: 1400, total: 1400 };
@@ -95,8 +103,14 @@ export class Game {
   }
 
   // The food picked on the eat button, or the weakest one carried if that has run out.
+  // Foods the eat button can use: the ones in your food slots, or whatever food the bag holds if those have run out.
+  foodChoices() {
+    const { state } = this;
+    const slotted = [...new Set(state.foods.filter((f) => f && count(state, f) > 0))];
+    return slotted.length ? slotted : [...new Set(state.inventory.filter((s) => s && ITEMS[s.id].heal).map((s) => s.id))];
+  }
   chosenFood() {
-    const have = this.state.inventory.filter((s) => s && ITEMS[s.id].heal).map((s) => s.id);
+    const have = this.foodChoices();
     const pick = this.state.settings.food;
     return have.includes(pick) ? pick : have.sort((a, b) => ITEMS[a].heal - ITEMS[b].heal)[0];
   }
@@ -120,6 +134,7 @@ export class Game {
       if ((this.respawnTimer -= dt) <= 0) {
         this.dead = false;
         this.state.hp = maxHp(this.state);
+        this.state.arena = null; // a fallen arena run is over
         this.enter('greyhaven', 200);
       }
       return;
@@ -139,9 +154,16 @@ export class Game {
       if (this.walk(g.x, stop, dt)) {
         this.goal = null;
         if (g.type === 'move' || g.type === 'exit') this.events.emit('action', { type: 'move' });
-        if (g.type === 'exit') this.enter(g.ref.to, g.ref.spawnX);
-        else if (g.type === 'npc') this.events.emit('talk', { npc: g.ref });
-        else if (g.type === 'object') { this.facing = Math.sign(g.x - this.state.x) || this.facing; this.events.emit('use', { object: g.ref }); }
+        if (g.type === 'exit') {
+          const ex = g.ref;
+          if (ex.requires && !this.state.quests[ex.requires]?.done) this.events.emit('message', { text: 'The way is sealed. Finish The Grey Trial to open the road to Brindlewick.' });
+          else if (ex.confirm && !g.confirmed) this.events.emit('confirmExit', { exit: ex });
+          else this.enter(ex.to, ex.spawnX);
+        } else if (g.type === 'npc') this.events.emit('talk', { npc: g.ref });
+        else if (g.type === 'object') {
+          this.facing = Math.sign(g.x - this.state.x) || this.facing;
+          if (g.ref === 'arenaportal' || g.ref === 'arenachest') useArenaObject(this, g.ref); else this.events.emit('use', { object: g.ref });
+        }
         else if (g.type === 'node') { this.facing = Math.sign(g.x - this.state.x) || 1; startGather(this, g.ref); }
       }
     } else if (this.target) {
@@ -152,6 +174,7 @@ export class Game {
     updateNodes(this, dt);
     updateAbilities(this, dt);
     updateCombat(this, dt);
+    updateArena(this, dt);
     if (this.hunting && !this.target && !this.goal && !this.gather && !this.dead) {
       const near = (m) => Math.abs(m.x - this.state.x);
       const next = this.monsters.filter((m) => m.alive && m.type === this.hunting && near(m) < 700).sort((a, b) => near(a) - near(b))[0];

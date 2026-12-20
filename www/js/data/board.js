@@ -1,6 +1,7 @@
 // Templates for the random quests pinned to the quest board.
 // tier: 1 always, 2 and 3 unlock with reputation. art picks the drawing on the paper.
-const q = (tier, type, target, min, max, art, title, gold, rep) => ({ tier, type, target, min, max, art, title, gold, rep });
+// needs: an area id; the paper only turns up once you have been there.
+const q = (tier, type, target, min, max, art, title, gold, rep, needs) => ({ tier, type, target, min, max, art, title, gold, rep, needs });
 export const BOARD = [
   q(1, 'collect', 'meadowleaf', 6, 12, 'herb', 'Herbs for the healers', 60, 110),
   q(1, 'collect', 'ash_log', 6, 12, 'log', 'Timber for the palisade', 60, 110),
@@ -21,4 +22,19 @@ export const BOARD = [
   q(3, 'collect', 'nightbloom', 25, 35, 'herb', 'Plague remedy', 750, 900),
   q(3, 'kill', 'broodkeeper', 12, 20, 'spider', 'Break the brood guard', 900, 1100),
   q(3, 'kill', 'broodmother', 3, 4, 'broodmother', 'Wanted: end her brood', 1800, 1800),
+  // Brindlewick region
+  q(2, 'collect', 'goblin_hide', 8, 14, 'herb', 'Hides for the garrison', 700, 900, 'mire'),
+  q(2, 'collect', 'goblin_scrap', 8, 14, 'ore', 'Scrap for the forge', 700, 900, 'mire'),
+  q(2, 'collect', 'mire_log', 8, 14, 'log', 'Mirewillow for the stilts', 720, 920, 'mire'),
+  q(2, 'collect', 'bogiron_ore', 8, 14, 'ore', 'Bogiron for the smiths', 760, 960, 'mire'),
+  q(2, 'collect', 'gloomcap', 8, 14, 'herb', 'Gloomcap for the apothecary', 720, 920, 'mire'),
+  q(2, 'collect', 'raw_bog_pike', 8, 12, 'fish', 'Bog pike for the soldiers', 740, 940, 'mire'),
+  q(2, 'kill', 'goblin', 10, 16, 'goblin', 'Thin the goblin raiders', 800, 1000, 'mire'),
+  q(2, 'kill', 'goblin_elite', 4, 8, 'goblin', 'Break the elite guard', 1100, 1300, 'mire'),
+  q(3, 'collect', 'blackiron_ore', 12, 20, 'ore', 'Blackiron for the garrison', 2000, 2200, 'warcamp'),
+  q(3, 'collect', 'ironbark_log', 12, 20, 'log', 'Ironbark for the palisade', 2000, 2200, 'warcamp'),
+  q(3, 'collect', 'hexbloom', 12, 20, 'herb', 'Hexbloom for the wardens', 2000, 2200, 'warcamp'),
+  q(3, 'collect', 'raw_ash_carp', 12, 20, 'fish', 'Ash carp for the long watch', 2000, 2200, 'warcamp'),
+  q(3, 'kill', 'hobgoblin', 8, 14, 'hobgoblin', 'Hobgoblins at the gate', 2400, 2600, 'warcamp'),
+  q(3, 'kill', 'goblin_king', 1, 1, 'goblin_king', 'Wanted: Grubnak, the Goblin King', 4000, 2400, 'warcamp'),
 ];
