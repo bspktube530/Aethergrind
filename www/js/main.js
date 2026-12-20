@@ -6,7 +6,26 @@ import { UI } from './ui/ui.js';
 import { playerWeapon } from './systems/combat.js';
 import * as audio from './audio.js';
 
+// Blue Puzzle Games intro: plays once while the game loads, tap to skip (add ?nosplash to skip it).
+function intro() {
+  const splash = document.getElementById('splash');
+  if (!splash) return;
+  if (new URLSearchParams(location.search).has('nosplash')) { splash.remove(); return; }
+  let done = false;
+  const hide = () => {
+    if (done) return;
+    done = true;
+    audio.stopJingle();
+    splash.classList.add('out');
+    setTimeout(() => splash.remove(), 700);
+  };
+  splash.addEventListener('click', hide);   // click, not pointerdown: the skipping tap must not reach the game
+  setTimeout(hide, 3800);
+  audio.jingle();
+}
+
 async function start() {
+  intro();
   const { state, corrupted } = await load();
   const canvas = document.getElementById('world');
   // Construct with the saved state, then attach listeners and announce the area once.

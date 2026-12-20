@@ -57,3 +57,28 @@ function music() {
   if (beat % 8 === 0) { tone(scale[0] / 2, 2.4, { type: 'sine', gain: 0.18, out: musicGain }); tone(scale[2], 2.4, { type: 'sine', gain: 0.05, out: musicGain }); }
   beat++;
 }
+
+// The Blue Puzzle Games logo tune, timed to the intro animation. Silent if the browser still blocks audio.
+let logoBus;
+export function jingle() {
+  try {
+    if (!ctx) {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      sfxGain = ctx.createGain(); musicGain = ctx.createGain();
+      sfxGain.connect(ctx.destination); musicGain.connect(ctx.destination);
+      sfxGain.gain.value = vol.sfx; musicGain.gain.value = vol.music;
+    }
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (vol.sfx <= 0) return;
+    logoBus = ctx.createGain(); logoBus.gain.value = 0.9; logoBus.connect(sfxGain);
+    const at = (t, freq, dur, type, gain, to) => tone(freq, dur, { type, gain, to, delay: 0.03 + t, out: logoBus });
+    at(0, 1800, 0.55, 'sine', 0.12, 260);                                  // piece falls
+    at(0.58, 150, 0.22, 'sine', 0.7, 55); at(0.58, 900, 0.05, 'triangle', 0.18, 400); // lands
+    at(0.92, 170, 0.16, 'sine', 0.35, 70);                                 // little hop
+    at(1.12, 420, 0.16, 'sine', 0.25, 760);                                // face appears
+    for (const [t, f] of [[1.35, 523.25], [1.6, 659.25], [1.85, 783.99]]) { at(t, f, 0.7, 'sine', 0.3); at(t, f * 2, 0.4, 'triangle', 0.06); }
+    [1.5, 1.62, 1.75, 1.9, 2.02].forEach((t, i) => at(t, 1568 * (1 + i * 0.12), 0.25, 'sine', 0.07)); // sparkle
+    for (const f of [523.25, 659.25, 783.99, 1046.5]) at(2.3, f, 1.2, 'sine', 0.14); // closing chord
+  } catch { /* the logo must never block the game */ }
+}
+export function stopJingle() { if (logoBus && ctx) logoBus.gain.setTargetAtTime(0, ctx.currentTime, 0.1); }
