@@ -13,7 +13,7 @@ import { ABILITIES } from '../data/abilities.js';
 import * as updater from '../updater.js';
 import { RARITY } from '../data/rarity.js';
 import { REGIONS, REP_TIERS } from '../data/reputation.js';
-import { buy, sell, sellSlots } from '../systems/shop.js';
+import { buy, sell, sellSlots, sellStash, sellStashMany } from '../systems/shop.js';
 import { accept, claim, status, progressOf, rewardText } from '../systems/quests.js';
 import { AMMO, playerWeapon } from '../systems/combat.js';
 import { save, exportSave, importSave } from '../core/save.js';
@@ -358,6 +358,8 @@ export class UI {
       case 'withdraw': if (!withdraw(g.state, id, Number(qty))) this.toast('Your bag is full.'); this.closeItem(); g.events.emit('changed', {}); return after();
       case 'storemarked': for (const k of this.multi) if (k[0] === 'b') deposit(g.state, Number(k.slice(2))); this.multi = new Set(); g.events.emit('changed', {}); return after();
       case 'takemarked': { let full = false; for (const k of this.multi) if (k[0] === 's' && !withdraw(g.state, k.slice(2))) full = true; if (full) this.toast('Your bag is full.'); this.multi = new Set(); g.events.emit('changed', {}); return after(); }
+      case 'sellstash': if (sellStash(g, id, qty ? Number(qty) : undefined)) this.closeItem(); g.events.emit('changed', {}); return after();
+      case 'sellstashmarked': { const ids = [...this.multi].filter((k) => k[0] === 's').map((k) => k.slice(2)); const gold = sellStashMany(g, ids); this.toast(gold ? `Sold for ${gold}g` : 'Nothing sellable'); this.multi = new Set(); g.events.emit('changed', {}); return after(); }
       case 'sellpick': return this.showItem({ id: g.state.inventory[Number(arg)].id, index: Number(arg), sale: true });
       case 'sellslot': {
         const i = Number(id), s = g.state.inventory[i];

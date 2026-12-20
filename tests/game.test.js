@@ -521,3 +521,25 @@ test('update check understands GitHub releases', async () => {
   assert.deepEqual((await latestRelease(async () => ({ ok: true, status: 200, json: async () => json }))).build, 14);
   await assert.rejects(latestRelease(async () => ({ ok: false, status: 404 })), /private/);
 });
+
+test('stash materials are used for crafting, and stash items can be sold singly, all, or in bulk', async () => {
+  const { sellStash, sellStashMany } = await import('../www/js/systems/shop.js');
+  const game = newGame();
+  const r = CRAFT_RECIPES.find((x) => x.id === 'bronze_sword');
+  addXp(game, r.skill, 100000);
+  game.state.gold = r.gold;
+  for (const [id, n] of Object.entries(r.mats)) game.state.stash[id] = n;
+  assert.equal(craftBlocker(game.state, r), null);
+  assert.ok(craft(game, r));
+  for (const id of Object.keys(r.mats)) assert.equal(stashCount(game.state, id), 0);
+  game.state.stash.copper_ore = 5; game.state.stash.tin_ore = 3;
+  const g0 = game.state.gold, p = sellPrice(game.state, 'copper_ore');
+  assert.ok(sellStash(game, 'copper_ore', 1));
+  assert.equal(stashCount(game.state, 'copper_ore'), 4);
+  assert.ok(sellStash(game, 'copper_ore'));
+  assert.equal(stashCount(game.state, 'copper_ore'), 0);
+  assert.equal(game.state.gold, g0 + p * 5);
+  assert.equal(sellStash(game, 'tin_ore', 9), false);
+  assert.ok(sellStashMany(game, ['tin_ore', 'nothing_here']) > 0);
+  assert.equal(stashCount(game.state, 'tin_ore'), 0);
+});

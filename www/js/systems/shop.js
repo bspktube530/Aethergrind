@@ -46,3 +46,29 @@ export function sellSlots(game, indexes) {
   game.events.emit('trade', { text: `Sold ${n} items for ${gold}g` });
   return gold;
 }
+
+// Selling straight from the stash. qty omitted = the whole stack.
+export function sellStash(game, id, qty) {
+  const { state } = game, have = state.stash[id] || 0, n = qty ?? have;
+  if (!sellable(id) || !Number.isInteger(n) || n < 1 || n > have) return false;
+  state.stash[id] -= n;
+  if (!state.stash[id]) delete state.stash[id];
+  const gold = sellPrice(state, id) * n;
+  state.gold += gold;
+  game.events.emit('trade', { text: `Sold ${n} × ${ITEMS[id].name} for ${gold}g` });
+  return true;
+}
+// Whole stacks of several stash items. Returns the gold earned.
+export function sellStashMany(game, ids) {
+  let gold = 0, n = 0;
+  for (const id of new Set(ids)) {
+    const have = game.state.stash[id] || 0;
+    if (!have || !sellable(id)) continue;
+    gold += sellPrice(game.state, id) * have; n += have;
+    delete game.state.stash[id];
+  }
+  if (!n) return 0;
+  game.state.gold += gold;
+  game.events.emit('trade', { text: `Sold ${n} items for ${gold}g` });
+  return gold;
+}

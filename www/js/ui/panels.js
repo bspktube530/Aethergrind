@@ -84,7 +84,7 @@ export function itemCard(ui, { id, slot, index, stash, sale, buy }) {
     actions = `${btn('Store 1', 'deposit', `${index}:1`, 'primary')}${have > 1 || count(state, id) > 1 ? btn(`Store all ${count(state, id)}`, 'depositall', id, 'primary') : ''}${item.slot ? btn('Equip', 'equip', index) : ''}`;
   } else if (stash === 'out') {
     const have = stashCount(state, id);
-    actions = `${btn('Take 1', 'withdraw', `${id}:1`, 'primary')}${have > 1 ? btn(`Take ${have}`, 'withdraw', `${id}:${have}`, 'primary') : ''}`;
+    actions = `${btn('Take 1', 'withdraw', `${id}:1`, 'primary')}${have > 1 ? btn(`Take ${have}`, 'withdraw', `${id}:${have}`, 'primary') : ''}${price && !item.noSell && item.type !== 'quest' ? `${btn(`Sell 1 · ${price}g`, 'sellstash', `${id}:1`)}${have > 1 ? btn(`Sell all ${have} · ${price * have}g`, 'sellstash', `${id}:${have}`) : ''}` : ''}`;
   } else if (isWorn) actions = item.type === 'tool' ? '' : btn('Remove', 'unequip', slot, 'primary');
   else if (index != null) actions = `${item.slot ? btn('Equip', 'equip', index, 'primary') : ''}${item.heal ? btn('Eat', 'eat', id, 'primary') : ''}`;
   const rarity = RARITY[item.rarity];
@@ -252,12 +252,13 @@ export function stash(ui) {
   const bagCells = state.inventory.map((it, i) => (it ? cell(it.id, it.qty, multi ? 'mark' : 'stashbag', multi ? `b:${i}` : i, '', multi?.has(`b:${i}`) ? 'marked' : '') : '<div class="slot"></div>')).join('');
   const ids = Object.keys(state.stash).sort((a, b) => ITEMS[a].type.localeCompare(ITEMS[b].type) || RARITY[ITEMS[b].rarity].rank - RARITY[ITEMS[a].rarity].rank || ITEMS[a].name.localeCompare(ITEMS[b].name));
   const kept = ids.map((id) => cell(id, state.stash[id], multi ? 'mark' : 'stashitem', multi ? `s:${id}` : id, '', multi?.has(`s:${id}`) ? 'marked' : '')).join('');
+  const worth = [...(multi || [])].filter((x) => x[0] === 's').reduce((g, k) => g + (sellable(k.slice(2)) ? sellPrice(state, k.slice(2)) * state.stash[k.slice(2)] : 0), 0);
   const marked = (k) => [...(multi || [])].filter((x) => x[0] === k).length;
   const actions = multi
-    ? `${btn(`Store ${marked('b')}`, 'storemarked', '', 'primary', !marked('b'))}${btn(`Take ${marked('s')}`, 'takemarked', '', 'primary', !marked('s'))}${btn('Done', 'multi', '')}`
+    ? `${btn(`Store ${marked('b')}`, 'storemarked', '', 'primary', !marked('b'))}${btn(`Take ${marked('s')}`, 'takemarked', '', 'primary', !marked('s'))}${btn(`Sell ${marked('s')}${worth ? ` · ${worth}g` : ''}`, 'sellstashmarked', '', '', !worth)}${btn('Done', 'multi', '')}`
     : `${btn('Store all', 'quick', 'all', 'primary')}${btn('Materials', 'quick', 'materials')}${btn('Top up stacks', 'quick', 'stack')}${btn('Select', 'multi', 'on')}`;
   return `<div class="filters quickbar"><div class="actions">${actions}</div></div><h3>Your bag · ${state.inventory.filter(Boolean).length}/${state.inventory.length}</h3><div class="grid">${bagCells}</div>
-    <h3>Stash · ${ids.length} kinds</h3>${ids.length ? `<div class="grid">${kept}</div>` : '<p class="dim">Empty. Anything you store here is safe, stacks without limit and can be used at the Crafter.</p>'}`;
+    <h3>Stash · ${ids.length} kinds</h3>${ids.length ? `<div class="grid">${kept}</div>` : '<p class="dim">Empty. Anything you store here is safe, stacks without limit, is used automatically when you craft, and can be sold from here.</p>'}`;
 }
 
 // Lists whoever is in this area, straight from the area data, so new NPCs and monsters appear by themselves.
