@@ -5,12 +5,12 @@ import { QUESTS } from '../data/quests.js';
 import { maxHp, combatLevel } from '../systems/progression.js';
 import { equip, unequip, assignFood, clearFood, stashAmmo } from '../systems/equipment.js';
 import { isLocked } from '../data/areas.js';
-import { questAreas } from '../systems/quests.js';
+import { questAreas, questsHere } from '../systems/quests.js';
 import { MAP_ORDER } from '../data/areas.js';
 import { arenaDef, monstersLeft, useArenaObject } from '../systems/arena.js';
 import { count, sortInventory, moveSlot } from '../systems/inventory.js';
 import { deposit, depositItem, depositMany, withdraw } from '../systems/stash.js';
-import { takeQuest, dropQuest } from '../systems/board.js';
+import { takeQuest, dropQuest, boardOf } from '../systems/board.js';
 import { repOf, nextTier, buyPrice, sellPrice } from '../systems/reputation.js';
 import { learn, toggleBar, respec, maxMana, costOf, cooldownOf } from '../systems/abilities.js';
 import { ABILITIES } from '../data/abilities.js';
@@ -47,6 +47,7 @@ export class UI {
       this.act(el.dataset.act, el.dataset.arg);
     });
     document.addEventListener('input', (ev) => {
+      if (ev.target.dataset.dmg) { game.state.settings.dmgSize = Number(ev.target.value); return; }
       const key = ev.target.dataset.volume;
       if (!key) return;
       game.state.settings[key] = Number(ev.target.value);
@@ -306,7 +307,7 @@ export class UI {
     if (panel === 'bag') this.game.events.emit('action', { type: 'openBag' });
     if (this.panel !== panel) return this.open(panel);
     if (OVERLAYS.includes(panel)) return this.close();
-    this.collapsed = true; this.panel = null; this.render();
+    // The bottom panel stays open: pressing the tab you are on does nothing (so the camera never jumps).
   }
   // Android back button. False means there was nothing to close.
   back() {
@@ -429,6 +430,7 @@ export class UI {
       }
       case 'eat': g.eat(arg || undefined); this.closeItem(); return after();
       case 'dodge': g.dodge(); return;
+      case 'maplook': this.open('bestiary'); this.inspect = arg; return this.render(true);
       case 'arenaleave': this.dismissModal?.(); $('#modal').hidden = true; useArenaObject(g, 'arenaportal', true); return;
       case 'arenayes': {
         $('#modal').hidden = true;
@@ -531,15 +533,11 @@ export class UI {
 
   tracker() {
     const { state } = this.game;
-    const active = Object.values(QUESTS).find((q) => ['ready', 'active'].includes(status(state, q.id)));
-    const job = state.board.slots.find((q) => q?.taken);
     if (this.game.run && this.game.state.arena?.phase === 'fight') { const d = this.game.run.def; return `${d.name}: wave ${this.game.state.arena.wave + 1}/${d.waves.length} · ${monstersLeft(this.game)} left`; }
     if (this.game.run) return this.game.state.arena?.opened ? 'Step into the portal to leave the arena.' : 'Victory! Open the chest beside the portal.';
-    if (!active && job) return `${job.title} ${job.have}/${job.count}`;
-    if (!active) return status(state, 'first_steps') === 'available' && this.game.area.region === 'greyhaven' ? 'Tap the ! above Maren, the Town Guide, to begin.' : '';
-    if (status(state, active.id) === 'ready') return `${active.name}: return to ${NPCS[active.giver].name}`;
-    const i = active.steps.findIndex((s, k) => progressOf(state, active.id, k) < s.count);
-    return `${active.steps[i].text} ${progressOf(state, active.id, i)}/${active.steps[i].count}`;
+    const lines = questsHere(state, this.game.area);
+    if (lines.length) return lines.slice(0, 3).join('\n');
+    return status(state, 'first_steps') === 'available' && this.game.area.id === 'greyhaven' ? 'Tap the ! above Maren, the Town Guide, to begin.' : '';
   }
 
   // Called every frame; only touches the DOM when something visible changed.
@@ -548,8 +546,8 @@ export class UI {
     this.updateAbilities();
     if (this.boardOpen) {
       if (this.boardDirty) this.renderBoard();
-      else if (state.board.nextAt) {
-        const left = Math.max(0, state.board.nextAt - Date.now()), el = $('#boardclock');
+      else if (boardOf(state, g.area.region).nextAt) {
+        const left = Math.max(0, boardOf(state, g.area.region).nextAt - Date.now()), el = $('#boardclock');
         const text = `New papers in ${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
         if (el && el.textContent !== text) el.textContent = text;
       }

@@ -4,9 +4,10 @@ import { ITEMS } from '../data/items.js';
 import { shape, oval, line, limb, glow } from './draw.js';
 import { ABILITIES } from '../data/abilities.js';
 import { drawWeapon } from './weapons.js';
+import { drawIconPiece, PIECE_SLOTS } from './sprites.js';
 
 const paint = {
-  axe: (c, i) => { limb(c, '#8a5a2b', 3, [[-10, 13], [7, -9]]); shape(c, i.head, [[2, -14], [14, -8], [12, 3], [5, -6]]); },
+  axe: (c, i) => { limb(c, '#8a5a2b', 3.2, [[-11, 14], [6, -8]]); shape(c, '#7c8794', [[0, -10], [4, -14], [7, -6], [3, -4]]); shape(c, i.head, [[4, -14], [12, -17], [19, -8], [18, 3], [11, -2], [6, -5]]); line(c, '#ffffffaa', 1.2, [[13, -14], [17, -7], [16, 0]]); },
   pick: (c, i) => { limb(c, '#8a5a2b', 3, [[-10, 13], [5, -7]]); limb(c, i.head, 3.5, [[-8, -11], [4, -10], [13, 2]]); },
   rod: (c) => { limb(c, '#a9743f', 2, [[-13, 13], [9, -13]]); line(c, '#dff', 1, [[9, -13], [11, 4]]); oval(c, '#e5604d', 11, 6, 2.5, 2.5); },
   arrow: (c) => { for (const x of [-6, 2, 9]) { limb(c, '#c9a26a', 1.5, [[x - 5, 11], [x + 3, -8]]); shape(c, '#cfd6dd', [[x + 5, -14], [x + 6, -6], [x, -9]]); line(c, '#e5604d', 2, [[x - 7, 9], [x - 3, 12]]); } },
@@ -20,11 +21,6 @@ const paint = {
   tooth: (c) => shape(c, '#f3ead0', [[-8, -10], [4, -12], [9, -2], [3, 13], [1, 2], [-6, -2]]),
   sac: (c) => { oval(c, '#7ad64a', 0, 3, 9, 11); oval(c, '#d8ffb0', -3, 0, 2.5, 4, null); line(c, '#3f6a2a', 3, [[0, -8], [3, -13]]); },
   sigil: (c) => { oval(c, '#c9a24b', 0, 0, 13, 13); for (let a = 0; a < 8; a++) line(c, '#2a1736', 1.5, [[0, 0], [Math.cos(a * 0.785) * 10, Math.sin(a * 0.785) * 10]]); oval(c, '#ff2f6d', 0, 0, 4, 4); },
-  head: (c, i) => { shape(c, i.color, [[-11, 9], [-11, -3], [-5, -11], [5, -11], [11, -3], [11, 9], [5, 9], [4, 0], [-4, 0], [-5, 9]]); line(c, i.trim, 2.5, [[0, -10], [0, -1]]); },
-  body: (c, i) => { shape(c, i.color, [[-13, -10], [-5, -13], [0, -8], [5, -13], [13, -10], [10, -2], [9, 13], [-9, 13], [-10, -2]]); line(c, i.trim, 2.5, [[0, -7], [0, 12]]); line(c, i.trim, 2, [[-9, 7], [9, 7]]); },
-  legs: (c, i) => { shape(c, i.color, [[-10, -12], [10, -12], [11, 13], [3, 13], [0, -2], [-3, 13], [-11, 13]]); line(c, i.trim, 3, [[-10, -9], [10, -9]]); },
-  feet: (c, i) => { for (const x of [-9, 4]) shape(c, i.color, [[x - 4, -10], [x + 3, -10], [x + 3, 3], [x + 9, 6], [x + 9, 11], [x - 4, 11]]); line(c, i.trim, 2, [[-13, -6], [-6, -6]]); line(c, i.trim, 2, [[0, -6], [7, -6]]); },
-  hands: (c, i) => { shape(c, i.color, [[-8, 12], [-9, -2], [-12, -7], [-9, -9], [-6, -4], [-5, -13], [-1, -13], [0, -5], [2, -13], [6, -12], [5, -4], [9, -9], [11, -6], [7, 3], [7, 12]]); line(c, i.trim, 3, [[-8, 8], [7, 8]]); },
   ring: (c, i) => { c.beginPath(); c.ellipse(0, 4, 10, 9, 0, 0, Math.PI * 2); c.strokeStyle = '#1c1420'; c.lineWidth = 7; c.stroke(); c.strokeStyle = i.color; c.lineWidth = 4; c.stroke(); shape(c, i.trim, [[0, -13], [6, -7], [0, -2], [-6, -7]]); },
   amulet: (c, i) => { line(c, i.color, 2, [[-11, -13], [-7, -1], [0, 3], [7, -1], [11, -13]]); oval(c, i.color, 0, 8, 7, 7); oval(c, i.trim, 0, 8, 3.5, 3.5, null); },
   bracelet: (c, i) => { c.beginPath(); c.ellipse(0, 0, 13, 8, -0.35, 0, Math.PI * 2); c.strokeStyle = '#1c1420'; c.lineWidth = 8; c.stroke(); c.strokeStyle = i.color; c.lineWidth = 5; c.stroke(); for (const [x, y] of [[-8, 7], [1, 8], [9, 3]]) oval(c, i.trim, x, y, 2.2, 2.2); },
@@ -34,10 +30,6 @@ const paint = {
   broodfang: (c) => { shape(c, '#f3ead0', [[-10, -12], [3, -13], [10, -2], [5, 14], [2, 3], [-7, -3]]); line(c, '#9dff6a', 2, [[-4, -9], [3, -2], [4, 8]]); oval(c, '#9dff6a', 5, 14, 2, 3, null); },
   eye: (c) => { oval(c, '#ffd9fb', 0, 0, 12, 12); oval(c, '#ff3df2', 1, 0, 7, 7); oval(c, '#1c1420', 1, 0, 2.5, 6); oval(c, '#fff', -3, -4, 2, 2, null); },
   broodweb: (c) => { for (let a = 0; a < 8; a++) line(c, '#e8d9ff', 1.3, [[0, 0], [Math.cos(a * 0.785) * 14, Math.sin(a * 0.785) * 14]]); for (const k of [5, 10]) line(c, '#c14bff', 1.3, Array.from({ length: 9 }, (_, a) => [Math.cos(a * 0.785) * k, Math.sin(a * 0.785) * k])); },
-  orb: (c, i) => { glow(c, i.color, 0, -2, 18); oval(c, i.color, 0, -2, 10, 10); oval(c, i.trim, -3, -6, 3, 3, null); shape(c, '#c9a24b', [[-8, 8], [8, 8], [5, 13], [-5, 13]]); },
-  book: (c, i) => { shape(c, i.color, [[-11, -13], [10, -13], [10, 13], [-11, 13]]); shape(c, '#f4ecd0', [[10, -11], [13, -9], [13, 14], [-8, 14], [-8, 13], [10, 13]]); line(c, '#0005', 2, [[-7, -12], [-7, 12]]); oval(c, i.trim, 2, 0, 4.5, 4.5); },
-  cape: (c, i) => { shape(c, i.color, [[-9, -13], [9, -13], [14, 13], [4, 9], [0, 14], [-4, 9], [-14, 13]]); line(c, i.trim || '#fff', 2, [[-9, -12], [9, -12]]); line(c, '#0003', 1.5, [[0, -10], [0, 10]]); oval(c, i.trim || '#ffd23f', 0, -12, 3, 3); },
-  shield: (c, i) => { shape(c, i.color, [[-11, -12], [11, -12], [10, 3], [0, 14], [-10, 3]]); line(c, i.trim, 3, [[0, -9], [0, 10]]); line(c, i.trim, 3, [[-7, -4], [7, -4]]); },
 };
 
 const cache = new Map();
@@ -53,8 +45,9 @@ export function iconURL(id) {
     c.rotate(bow ? -0.6 : 0.75);
     if (bow) c.scale(0.48, 0.48); else { c.scale(0.6, 0.6); c.translate(0, look.kind === 'sword' || look.kind === 'fang' ? 17 : 15); }
     drawWeapon(c, look, 500);
-  } else if ((look.shape === 'robe' || look.shape === 'brood_robe') && look.kind === 'head') { shape(c, look.color, [[-12, 11], [-10, -4], [0, -13], [10, -4], [12, 11], [5, 9], [5, -1], [-5, -1], [-5, 9]]); line(c, look.trim, 2, [[-10, 8], [-8, -3], [0, -10], [8, -3], [10, 8]]); }
-  else if ((look.shape === 'robe' || look.shape === 'brood_robe') && look.kind === 'body') { shape(c, look.color, [[-7, -13], [7, -13], [14, -3], [8, 0], [11, 14], [-11, 14], [-8, 0], [-14, -3]]); line(c, look.trim, 2.5, [[0, -10], [0, 13]]); line(c, look.trim, 2, [[-8, 3], [8, 3]]); }
+  } else if (PIECE_SLOTS.includes(look.kind) || look.kind === 'orb' || look.kind === 'book') {
+    drawIconPiece(c, look.kind === 'orb' || look.kind === 'book' ? 'shield' : look.kind, item.look);   // same drawing the hero wears
+  }
   else paint[look.kind](c, look);
   const url = canvas.toDataURL();
   cache.set(id, url);

@@ -28,7 +28,7 @@ export const AREAS = {
   nest: {
     name: "Webwalker's Nest", blurb: 'Levels 11+ · boss', width: 3500,
     waypoints: [{ id: 'nest_edge', name: 'Nest Threshold', x: 340 }, { id: 'nest_lair', name: 'Lair Approach', x: 2670 }], theme: 'nest',
-    exits: [{ x: 45, to: 'woods', spawnX: 3190, label: 'Whispering Woods' }, { x: 3455, to: 'brindlewick', spawnX: 110, label: 'Brindlewick', requires: 'arena_trial' }],
+    exits: [{ x: 45, to: 'woods', spawnX: 3190, label: 'Whispering Woods' }],
     npcs: [],
     nodes: [at('dusk_tree', 200), at('dusk_tree', 290), at('dusk_tree', 384), at('night_herb', 540), at('night_herb', 604), at('night_herb', 668),
       at('iron_rock', 1550), at('iron_rock', 1632), at('iron_rock', 1716), at('eel_spot', 1860), at('eel_spot', 1948), at('eel_spot', 2036)],
@@ -42,7 +42,7 @@ arena: {
     name: 'Brindlewick', blurb: 'Town · shop, crafter, quests and the Pit', width: 1700, region: 'brindlewick', requires: 'arena_trial',
     waypoints: [{ id: 'brindlewick', name: 'Brindlewick Gate', x: 330 }], theme: 'frontier', safe: true,
     objects: [at('stash', 1330), at('board', 1450)],
-    exits: [{ x: 45, to: 'nest', spawnX: 3390, label: "Webwalker's Nest" }, { x: 170, to: 'pit', spawnX: 550, label: 'Brindlewick Pit', confirm: 'brindlewick_pit', dir: 'left' },
+    exits: [{ x: 170, to: 'pit', spawnX: 550, label: 'Brindlewick Pit', confirm: 'brindlewick_pit', dir: 'left' },
       { x: 1655, to: 'mire', spawnX: 110, label: 'Mudfang Mire' }],
     npcs: [at('crafter2', 520), at('guide2', 860), at('merchant2', 1130)],
     nodes: [at('cookfire', 700)], monsters: [],
@@ -78,6 +78,8 @@ arena: {
 };
 for (const [id, a] of Object.entries(AREAS)) Object.assign(a, { id, region: a.region || 'greyhaven', objects: a.objects || [], roster: a.arena ? arenaRoster(ARENAS[a.arena]) : [...new Set(a.monsters.map((m) => m.id))] });
 
+// Each region's town: where you wake after falling and where its portal leads.
+export const homeTown = (area) => { const town = Object.values(AREAS).find((a) => a.safe && !a.arena && a.region === (area?.region || 'greyhaven')) || AREAS.greyhaven; return { area: town.id, x: town.waypoints[0].x }; };
 export const MAP_ORDER = ['arena', 'greyhaven', 'woods', 'nest', 'pit', 'brindlewick', 'mire', 'warcamp'];
 // Areas behind an unfinished quest are greyed out on the map and their gates stay shut.
 export const isLocked = (state, area) => !!area.requires && !state.quests?.[area.requires]?.done; // left (west) to right (east)

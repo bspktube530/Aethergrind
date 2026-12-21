@@ -8,6 +8,7 @@ import { SKILLS } from '../data/skills.js';
 import { level } from '../systems/progression.js';
 import { iconURL } from '../render/icons.js';
 import { btn } from './dom.js';
+import { questsHere } from '../systems/quests.js';
 
 // The map is one painted picture (img/map.jpg). Every island is the same picture cut out with a clip-path, so an island can be
 // greyed out or lifted off the map on its own. The dotted roads are drawn on top of the water and follow the way you really walk.
@@ -46,7 +47,9 @@ function island(ui, id) {
 }
 function tag(ui, id) {
   const { area, state } = ui.game, [lx, ly] = ISLES[id].label, sel = ui.zone === id, off = dimmed(state, id);
+  const [cx, cy] = ISLES[id].c, [, , bw] = BOX[id], hasQuest = !isLocked(state, AREAS[id]) && questsHere(state, AREAS[id]).length > 0;
   return `<div class="isletag ${sel ? 'sel' : ''} ${off ? 'locked' : ''}" style="left:${pct(lx, W)};top:${pct(ly, H)}">${isLocked(state, AREAS[id]) ? '🔒 ' : ''}${AREAS[id].name}</div>`
+    + (hasQuest ? `<div class="qpin" style="left:${pct(cx + bw * 0.28, W)};top:${pct(cy - 70, H)}" aria-label="Quest here">!</div>` : '')
     + (area.id === id ? `<div class="youpin" style="left:${pct(ISLES[id].c[0], W)};top:${pct(ISLES[id].c[1], H)}"><b>▼</b><small>YOU</small></div>` : '');
 }
 
@@ -57,7 +60,8 @@ function details(ui, id) {
   const way = here === there ? 'You are here' : there < here ? '◀ Walk LEFT to get there' : 'Walk RIGHT to get there ▶';
   const unique = (list) => [...new Set(list.map((x) => x.id))];
   const chips = (items) => `<div class="chips">${items.join('')}</div>`;
-  const monsters = [...new Set(roster)].map((m) => `<span class="chip"><canvas data-portrait="${m}" width="96" height="72"></canvas>${MONSTERS[m].name}<small>Lv ${MONSTERS[m].level}${MONSTERS[m].boss ? ' · BOSS' : ''}</small></span>`);
+  const monsters = [...new Set(roster)].map((m) => `<button class="chip" data-act="maplook" data-arg="${m}" aria-label="Drops of ${MONSTERS[m].name}"><canvas data-portrait="${m}" width="96" height="72"></canvas>${MONSTERS[m].name}<small>Lv ${MONSTERS[m].level}${MONSTERS[m].boss ? ' · BOSS' : ''}</small><em class="tapnote">tap for drops</em></button>`);
+  const jobs = questsHere(state, a).map((t) => `<div class="row"><b class="qbang">!</b><div class="grow"><small>${t.replace(/</g, '&lt;')}</small></div></div>`);
   const resources = unique(a.nodes).filter((n) => !NODES[n].cook).map((n) => {
     const node = NODES[n], ok = level(state, node.skill) >= node.level;
     return `<span class="chip"><img src="${iconURL(node.item)}" alt="">${node.name}<small class="${ok ? '' : 'dim'}">${SKILLS[node.skill].name} ${node.level}</small></span>`;
@@ -77,7 +81,7 @@ function details(ui, id) {
   const section = (title, list) => (list.length ? `<h3>${title}</h3>${chips(list)}` : '');
   return `<div class="card zonecard ${ui.popZone ? 'pop' : ''}"><b class="zonename">${a.name}</b><br><small>${a.blurb} · <b class="gold">${way}</b></small>
     ${locked ? `<p class="lockmsg">🔒 Locked. Complete the quest <b>The Grey Trial</b> (from the Town Guide in Greyhaven) to open this area.</p>` : (travel ? `<h3>Teleport</h3>${travel}` : '')}${!area.safe && !locked && !area.noEscape && id !== 'greyhaven' && id !== 'brindlewick' ? '<p class="dim">Teleporting works from Greyhaven. Use Portal first.</p>' : ''}
-    ${section('Monsters', monsters)}${section('Resources', resources)}${section('People and places', people)}${section('Boss materials', rares)}</div>`;
+    ${jobs.length ? `<h3>Quests here</h3>${jobs.join('')}` : ''}${section('Monsters', monsters)}${section('Resources', resources)}${section('People and places', people)}${section('Boss materials', rares)}</div>`;
 }
 
 export function map(ui) {

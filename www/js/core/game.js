@@ -1,6 +1,6 @@
 // The running world: current area, movement and what the player is doing. Renderer and UI read this.
 import { CONFIG } from '../data/config.js';
-import { AREAS, WAYPOINTS } from '../data/areas.js';
+import { AREAS, WAYPOINTS, homeTown } from '../data/areas.js';
 import { NODES } from '../data/nodes.js';
 import { ITEMS } from '../data/items.js';
 import { Events } from './events.js';
@@ -10,7 +10,7 @@ import { maxHp } from '../systems/progression.js';
 import { remove } from '../systems/inventory.js';
 import { notify } from '../systems/quests.js';
 import { updateAbilities, cast, maxMana } from '../systems/abilities.js';
-import { refreshBoard } from '../systems/board.js';
+import { refreshAllBoards } from '../systems/board.js';
 import { beginArena, updateArena, arenaObjects, useArenaObject } from '../systems/arena.js';
 import { count } from '../systems/inventory.js';
 
@@ -26,7 +26,7 @@ export class Game {
     this.enter(state.area, state.x);
     state.hp = Math.max(1, Math.min(state.hp, maxHp(state)));
     state.mana = Math.min(state.mana, maxMana(state));
-    refreshBoard(state, rng);
+    refreshAllBoards(state, rng);
   }
 
   enter(areaId, x) {
@@ -127,7 +127,7 @@ export class Game {
 
   update(dt) {
     this.moving = false;
-    if (this.state.board.nextAt && Date.now() >= this.state.board.nextAt && refreshBoard(this.state, this.rng)) this.events.emit('boardRefill', {});
+    if ((this.state.board.nextAt || this.state.boardB.nextAt) && refreshAllBoards(this.state, this.rng)) this.events.emit('boardRefill', {});
     this.eatCooldown = Math.max(0, (this.eatCooldown || 0) - dt);
     if (this.dead) {
       this.casting = null;
@@ -135,14 +135,16 @@ export class Game {
         this.dead = false;
         this.state.hp = maxHp(this.state);
         this.state.arena = null; // a fallen arena run is over
-        this.enter('greyhaven', 200);
+        const home = homeTown(this.area);
+        this.enter(home.area, home.area === 'greyhaven' ? 200 : home.x);
       }
       return;
     }
     if (this.casting) {
       this.target = this.hunting = null;
       if ((this.casting.left -= dt) <= 0) {
-        this.enter('greyhaven', AREAS.greyhaven.waypoints[0].x);
+        const home = homeTown(this.area);
+        this.enter(home.area, home.x);
         this.events.emit('arrive', {});
         return;
       }

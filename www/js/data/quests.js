@@ -18,7 +18,7 @@ export const QUESTS = {
   // Offered once you reach power level 100 or have beaten the Broodmother. Finishing it opens the road to Brindlewick.
   arena_trial: {
     name: 'The Grey Trial', giver: 'guide',
-    intro: 'Greyhaven Arena lies through the gate on the far left of town. Once the doors close there is no portal and no way out until all ten waves are beaten. Win, and the road east to Brindlewick opens.',
+    intro: 'Greyhaven Arena lies through the gate on the far left of town. Once the doors close there is no portal and no way out until all ten waves are beaten. Win, and Brindlewick opens on your world map.',
     unlock: (state) => powerLevel(state).total >= 100 || (state.kills.broodmother || 0) > 0,
     lockedText: 'Reach power level 100 or beat the Broodmother.',
     steps: [step('event', 'arena:greyhaven_arena', 1, 'Beat all ten waves in Greyhaven Arena', (state) => (state.arenaWins?.greyhaven_arena ? 1 : 0))],

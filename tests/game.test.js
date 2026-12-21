@@ -664,3 +664,31 @@ test('arena kills still count for quests through counts, and abilities cost extr
   assert.equal(MONSTERS.pit_goblin.counts, 'goblin');
   assert.ok(MONSTERS.arena_warchief.counts === undefined);
 });
+
+test('gathering: a skill 25+ levels above the resource never fails; one at the resource level can', async () => {
+  const { successChance } = await import('../www/js/systems/gathering.js');
+  const s = newState();
+  s.xp.mining = xpForLevel(60);
+  assert.equal(successChance(s, NODES.copper_rock), 1);
+  const low = newState();
+  assert.ok(successChance(low, NODES.copper_rock) < 1);
+});
+
+test('respawn and portal go to the town of the region you are in', async () => {
+  const { homeTown } = await import('../www/js/data/areas.js');
+  assert.equal(homeTown(AREAS.brindlewick_pit || AREAS[Object.keys(AREAS).find((k) => AREAS[k].region === 'brindlewick' && AREAS[k].arena)]).area, 'brindlewick');
+  assert.equal(homeTown(AREAS.greyhaven).area, 'greyhaven');
+});
+
+test('each town has its own quest board, saved and migrated', () => {
+  const s = newState();
+  assert.ok(s.boardB);
+  const m = migrate(JSON.parse(JSON.stringify({ ...s, boardB: undefined })));
+  assert.ok(m.boardB && Array.isArray(m.boardB.slots));
+});
+
+test('tier 20 goblin-king gear is unique, needs a king tusk and has its own look', () => {
+  for (const id of ['war_melee_body', 'war_range_head', 'war_magic_legs', 'war_cleaver']) assert.equal(ITEMS[id].rarity, 'unique');
+  for (const r of CRAFT_RECIPES.filter((x) => /^war_(melee|range|magic)_/.test(x.out))) assert.ok(r.mats.king_tusk >= 1);
+  assert.equal(ITEMS.war_melee_feet.look.shape, 'war_plate');
+});

@@ -70,7 +70,7 @@ for (const [tier, , sets] of GOBLIN_SETS) {
     const [main, second] = GOBLIN_MATS[tier][style];
     BROOD_PIECES.forEach(([slot], i) => {
       const n = PIECE_SIZE[i];
-      CRAFT_RECIPES.push(r(`${key}_${slot}`, style === 'melee' ? 'smithing' : 'crafting', tier, (tier === 15 ? 150 : 300) * n, (tier === 15 ? 300 : 600) * n, { [main]: n * 3, [second]: n * 2 }));
+      CRAFT_RECIPES.push(r(`${key}_${slot}`, style === 'melee' ? 'smithing' : 'crafting', tier, (tier === 15 ? 150 : 300) * n, (tier === 15 ? 300 : 600) * n, { [main]: n * 3, [second]: n * 2, ...(tier === 20 ? { king_tusk: n } : {}) }));
     });
   }
 }

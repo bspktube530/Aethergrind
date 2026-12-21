@@ -5,9 +5,13 @@ export const BOARD_SIZE = 6;
 export const REFILL_MS = 30 * 60 * 1000;
 const DIFFICULTY = ['', 'Easy', 'Hard', 'Elite'];
 
-function roll(state, rng, taken) {
-  const top = perks(state, 'greyhaven').quest;
-  const open = (t) => t.tier <= top && (!t.needs || state.unlocked.includes(t.needs));
+// Every town has its own board: Greyhaven's papers are about Greyhaven's lands, Brindlewick's about the goblin country.
+export const boardOf = (state, region) => (region === 'brindlewick' ? state.boardB : state.board);
+export const allBoards = (state) => [['greyhaven', state.board], ['brindlewick', state.boardB]];
+const regionOfPaper = (t) => (t.needs ? 'brindlewick' : 'greyhaven');
+function roll(state, rng, taken, region = 'greyhaven') {
+  const top = region === 'brindlewick' ? Math.min(3, perks(state, 'brindlewick').quest + 1) : perks(state, 'greyhaven').quest;
+  const open = (t) => t.tier <= top && regionOfPaper(t) === region;
   let pool = BOARD.filter((t) => open(t) && !taken.has(t.title));
   if (!pool.length) pool = BOARD.filter(open);
   // Higher tiers, once unlocked, turn up more often than the easy ones.
@@ -21,17 +25,17 @@ function roll(state, rng, taken) {
 }
 
 // Only empty pins are ever filled. The clock starts when the first pin empties.
-export function refreshBoard(state, rng = Math.random, now = Date.now()) {
-  const board = state.board;
+export function refreshBoard(state, rng = Math.random, now = Date.now(), region = 'greyhaven') {
+  const board = boardOf(state, region);
   if (board.nextAt && now >= board.nextAt) {
     const titles = new Set(board.slots.filter(Boolean).map((s) => s.title));
-    board.slots = board.slots.map((s) => { if (s) return s; const q = roll(state, rng, titles); titles.add(q.title); return q; });
+    board.slots = board.slots.map((s) => { if (s) return s; const q = roll(state, rng, titles, region); titles.add(q.title); return q; });
     board.nextAt = 0;
     return true;
   }
   if (!board.filled) {
     const titles = new Set();
-    board.slots = Array.from({ length: BOARD_SIZE }, () => { const q = roll(state, rng, titles); titles.add(q.title); return q; });
+    board.slots = Array.from({ length: BOARD_SIZE }, () => { const q = roll(state, rng, titles, region); titles.add(q.title); return q; });
     board.filled = true; board.nextAt = 0;
     return true;
   }
@@ -40,7 +44,7 @@ export function refreshBoard(state, rng = Math.random, now = Date.now()) {
 }
 
 export function takeQuest(game, i) {
-  const q = game.state.board.slots[i];
+  const q = boardOf(game.state, game.area.region).slots[i];
   if (!q || q.taken) return false;
   q.taken = true; q.have = 0;
   game.events.emit('message', { text: `Quest taken: ${q.title}` });
@@ -48,7 +52,7 @@ export function takeQuest(game, i) {
   return true;
 }
 export function dropQuest(game, i) {
-  const q = game.state.board.slots[i];
+  const q = boardOf(game.state, game.area.region).slots[i];
   if (!q?.taken) return false;
   q.taken = false; q.have = 0;
   game.events.emit('changed', {});
@@ -57,16 +61,24 @@ export function dropQuest(game, i) {
 
 // Counts kills and freshly gathered or looted items, and pays out the moment a quest is done.
 export function boardProgress(game, type, target, qty = 1) {
-  const { slots } = game.state.board;
-  slots.forEach((q, i) => {
-    if (!q?.taken || q.type !== type || q.target !== target) return;
-    q.have = Math.min(q.count, q.have + qty);
-    game.events.emit('quest', { id: `board${i}` });
-    if (q.have < q.count) return;
-    slots[i] = null;
-    game.state.gold += q.gold;
-    game.events.emit('boardComplete', { quest: q });
-    addRep(game, q.rep, { big: true, region: 'greyhaven' });
-    refreshBoard(game.state, game.rng);
-  });
+  for (const [region, board] of allBoards(game.state)) {
+    const { slots } = board;
+    slots.forEach((q, i) => {
+      if (!q?.taken || q.type !== type || q.target !== target) return;
+      q.have = Math.min(q.count, q.have + qty);
+      game.events.emit('quest', { id: `board${i}` });
+      if (q.have < q.count) return;
+      slots[i] = null;
+      game.state.gold += q.gold;
+      game.events.emit('boardComplete', { quest: q });
+      addRep(game, q.rep, { big: true, region });
+      refreshBoard(game.state, game.rng, Date.now(), region);
+    });
+  }
+}
+// Both towns' boards: fill them for the first time, and top up empty pins when the clock runs out.
+export function refreshAllBoards(state, rng, now = Date.now()) {
+  let changed = false;
+  for (const [region] of allBoards(state)) changed = refreshBoard(state, rng, now, region) || changed;
+  return changed;
 }

@@ -3,7 +3,7 @@ import { shape, oval, line, limb, glow, OUTLINE } from './draw.js';
 import { drawWeapon } from './weapons.js';
 import { ITEMS } from '../data/items.js';
 
-const isRobe = (l) => l.shape === 'robe' || l.shape === 'brood_robe';
+const isRobe = (l) => l.shape === 'robe' || /_robe$/.test(l.shape || '');
 // Particles drifting off glowing boss weapons (drawn in the weapon's own space, grip at 0,0).
 function weaponFx(c, color, t) {
   glow(c, color, 0, -24, 26 + Math.sin(t / 260) * 3);
@@ -12,16 +12,6 @@ function weaponFx(c, color, t) {
     c.globalAlpha = (1 - p) * 0.9; oval(c, color, Math.sin(i * 2.9 + t / 400) * 7, -6 - p * 44, 1.7 * (1 - p) + 0.5, 1.7 * (1 - p) + 0.5, null); c.globalAlpha = 1;
   }
 }
-// A soft pulsing aura plus embers for every glowing armour piece worn.
-function armourFx(c, pieces, t) {
-  pieces.forEach((l, i) => {
-    glow(c, l.glow, 0, -34, 30 + Math.sin(t / 420 + i) * 3);
-    for (let k = 0; k < 2; k++) {
-      const p = (t / 1500 + i * 0.31 + k / 2) % 1;
-      c.globalAlpha = (1 - p) * 0.8; oval(c, l.glow, Math.sin(i * 5 + k * 3 + t / 700) * 12, -14 - p * 46, 1.3, 1.3, null); c.globalAlpha = 1;
-    }
-  });
-}
 function head(c, skin, hair, helm, hat) {
   oval(c, skin, 1, -52, 10, 10.5);
   if (helm) {
@@ -29,6 +19,9 @@ function head(c, skin, hair, helm, hat) {
     line(c, helm.trim, 2.5, [[-8, -59], [9, -59]]);
     if (helm.shape === 'brood_plate') { for (const x of [-7, 0, 7]) shape(c, helm.trim, [[x - 2, -62], [x, -72], [x + 2, -62]]); line(c, helm.trim, 1.5, [[-10, -50], [-4, -46]]); }
     else if (helm.shape === 'brood_leather') { shape(c, helm.color, [[-13, -58], [2, -70], [13, -57], [3, -62]]); line(c, helm.trim, 1.2, [[-6, -64], [4, -60], [-3, -56], [6, -54]]); }
+    else if (helm.shape === 'war_plate') { shape(c, '#2a2a30', [[-12, -47], [-12, -58], [-4, -64], [8, -63], [13, -55], [13, -47]]); shape(c, helm.trim, [[-9, -60], [-17, -72], [-4, -63]]); shape(c, helm.trim, [[9, -60], [18, -71], [4, -62]]); line(c, '#0a0a10', 3, [[-2, -52], [12, -52]]); line(c, helm.trim, 1.4, [[1, -64], [3, -48]]); }
+    else if (helm.shape === 'war_leather') { shape(c, '#6b5236', [[-14, -45], [-13, -62], [-5, -68], [8, -66], [14, -56], [13, -45], [5, -50]]); for (const x of [-12, -6, 0, 6]) shape(c, '#8a6b45', [[x - 2, -62], [x, -69], [x + 2, -62]], null); shape(c, '#f3ead0', [[-10, -64], [-14, -74], [-6, -66]]); shape(c, '#f3ead0', [[8, -66], [14, -75], [13, -64]]); }
+    else if (helm.shape === 'war_robe') { shape(c, helm.color, [[-14, -46], [-12, -62], [-2, -70], [10, -64], [14, -46], [8, -42], [-8, -42]]); shape(c, helm.trim, [[-8, -66], [-3, -78], [2, -67]]); shape(c, helm.trim, [[2, -67], [8, -77], [11, -64]]); oval(c, '#fff', 2, -58, 2.2, 2.2, null); oval(c, helm.trim, 2, -58, 1, 1, null); for (const x of [-10, 12]) shape(c, '#f3ead0', [[x - 1.5, -46], [x + 1.5, -46], [x, -38]], null); }
     else if (helm.shape === 'brood_robe') { shape(c, helm.color, [[-14, -48], [-12, -64], [0, -74], [12, -63], [14, -47], [8, -44], [-8, -44]]); oval(c, helm.trim, 1, -60, 2, 2, null); for (const x of [-9, 11]) line(c, helm.trim, 1, [[x, -46], [x + (x < 0 ? -2 : 2), -37]]); }
   } else {
     shape(c, hair, [[-11, -47], [-12, -59], [-4, -65], [7, -63], [12, -55], [4, -58], [-3, -56], [-5, -49]]);
@@ -115,41 +108,12 @@ function workPose(c, gather, t) {
   } };
 }
 
-// pose: { t, moving, attack (0..1 progress or null), casting, gather: { kind, look } | null, lich }
-export function drawHero(c, equipment, pose) {
-  const { t, moving, gather } = pose;
-  const w = equipment.weapon && ITEMS[equipment.weapon];
-  const eq = (slot) => equipment[slot] && ITEMS[equipment[slot]].look;
-  const lich = pose.lich;
-  const body = lich ? { color: '#1f3a2e', trim: '#7dffb0', shape: 'robe' } : eq('body') || { color: '#2f7f86', trim: '#e6c46a' };
-  const legs = eq('legs') || { color: '#4d4258', trim: '#2f2836' };
-  const boots = eq('feet') || { color: '#4a2f22' };
-  const gloves = eq('hands');
-  const bob = moving ? -Math.abs(Math.cos(t / 75)) * 3.5 : Math.sin(t / 500) * 0.8;
-  const work = gather && !moving ? gather : null;
+// ---- Armour pieces. The hero and the item icons both call these, so an icon is the worn piece, shrunk.
+const SETS = ['brood_plate', 'brood_leather', 'brood_robe', 'war_plate', 'war_leather', 'war_robe'];
+const kindOf = (l) => (l?.shape || '').replace(/^(brood|war)_/, '');   // plate | leather | robe
+const isWar = (l) => (l?.shape || '').startsWith('war_');
 
-  if (moving) for (let i = 0; i < 3; i++) { const q = (t / 330 + i / 3) % 1; c.globalAlpha = 0.45 * (1 - q); oval(c, '#e8dcc0', -10 - q * 20, -2 - q * 6, 2 + q * 5, 1.5 + q * 3, null); c.globalAlpha = 1; }
-  for (const s of [-1, 1]) {           // legs and boots
-    const [hip, knee, foot] = legPose({ t, moving, gather: work }, s);
-    limb(c, legs.color, 6.5, [hip, knee, foot]);
-    limb(c, boots.color, eq('feet') ? 6.5 : 5, [foot, [foot[0] + 5, foot[1] + 1]]);
-  }
-  c.save();
-  c.translate(0, bob);
-  const kindOfWork = work ? work.kind : null;
-  const lean = moving ? 0.2 : pose.attack != null && w?.style === 'melee' ? Math.sin(pose.attack * Math.PI) * 0.18 : 0;
-  const crouch = kindOfWork === 'forage' ? 7 : 0;
-  c.translate(0, crouch); c.translate(0, -22); c.rotate(lean + (kindOfWork === 'forage' ? 0.22 : kindOfWork === 'mine' ? Math.max(0, Math.sin(t / 143)) * 0.1 : 0)); c.translate(0, 22);
-
-  const shield = eq('shield');
-  const cape = eq('cape');
-  if (cape) {          // hangs from the shoulders, streams out behind when running
-    const flow = moving ? 9 + Math.sin(t / 75) * 3 : 2 + Math.sin(t / 500) * 1;
-    shape(c, cape.color, [[-8, -41], [3, -41], [-9 - flow, -14], [-15 - flow, -8], [-20 - flow * 0.5, -12]]);
-    line(c, cape.trim, 2, [[-9, -40], [-17 - flow, -10]]);
-  }
-  const armSwing = moving ? Math.sin(t / 75) * 10 : 0;
-  if (moving) limb(c, body.color, 4.5, [[-4, -39], [-7 - armSwing * 0.4, -31], [-6 - armSwing, -27]]);   // far arm pumps while running
+function drawBody(c, body, t, moving) {
   if (isRobe(body)) shape(c, body.color, [[-10, -40], [9, -40], [13, -9], [-12 - (moving ? 4 : 0), -9]]);
   shape(c, body.color, [[-10, -42], [9, -42], [10, -21], [-10, -21]]);
   line(c, body.trim, 2.5, [[-10, -23], [10, -23]]);
@@ -167,9 +131,107 @@ export function drawHero(c, equipment, pose) {
     line(c, body.trim, 1, [[-5, -40], [-7, -12]]); line(c, body.trim, 1, [[6, -40], [8, -12]]);
     for (const y of [-34, -26, -18]) line(c, body.trim, 0.8, [[-8, y], [8, y + 2]]);
     for (const x of [-10, -5, 0, 5, 10]) line(c, body.trim, 1.2, [[x, -11], [x + Math.sin(t / 300 + x) * 1.5, -5]]);
+  } else if (body.shape === 'war_plate') {       // warplate: iron slabs, horned pauldrons, tusk-studded belt
+    for (const x of [-11, 10]) { const d = x < 0 ? -1 : 1; shape(c, '#3a3a42', [[x - 6, -39], [x - 4, -46], [x + 4, -46], [x + 6, -39], [x, -36]]); shape(c, body.trim, [[x + d * 5, -45], [x + d * 9, -56], [x + d * 1, -46]]); }
+    shape(c, '#2a2a30', [[-8, -40], [8, -40], [7, -27], [-7, -27]]); line(c, body.trim, 1.4, [[-8, -34], [8, -34]]);
+    shape(c, body.trim, [[-3, -39], [3, -39], [3, -30], [0, -27], [-3, -30]]);
+    for (const x of [-8, -4, 0, 4, 8]) shape(c, '#f3ead0', [[x - 1.2, -23], [x, -18], [x + 1.2, -23]], null);
+  } else if (body.shape === 'war_leather') {     // fur mantle, crossed bandoliers, banner scrap
+    shape(c, '#6b5236', [[-13, -42], [-6, -47], [4, -46], [12, -42], [9, -37], [-10, -37]]);
+    for (const x of [-11, -6, -1, 4, 9]) shape(c, '#8a6b45', [[x - 2, -38], [x, -33], [x + 2, -38]], null);
+    line(c, body.trim, 2, [[-9, -37], [8, -22]]); line(c, '#3a2a1a', 2, [[9, -37], [-8, -22]]);
+    for (const k of [0.3, 0.6]) oval(c, '#d8d0b8', -9 + 17 * k, -37 + 15 * k, 1.6, 1.6, null);
+    shape(c, body.trim, [[-4, -23], [4, -23], [2, -12], [-2, -15]]);
+  } else if (body.shape === 'war_robe') {        // warbanner robes: tattered cloth, hexed sigil, bone charms
+    line(c, body.trim, 1.4, [[-6, -40], [-8, -10]]); line(c, body.trim, 1.4, [[7, -40], [9, -10]]);
+    oval(c, body.trim, 0, -29, 3, 3.4, null); line(c, '#170a20', 1, [[0, -32], [0, -26]]);
+    for (const x of [-9, -4, 1, 6, 11]) shape(c, body.color, [[x - 2, -10], [x + 2, -10], [x + Math.sin(t / 260 + x) * 1.2, -3]]);
+    for (const x of [-7, 7]) shape(c, '#f3ead0', [[x - 1.5, -24], [x + 1.5, -24], [x, -18]], null);
   }
-  const glowing = ['head', 'body', 'legs', 'feet', 'hands', 'cape'].map(eq).filter((l) => l && l.glow);
-  if (glowing.length) armourFx(c, glowing, t);
+}
+function drawLegPair(c, legs, boots, hasBoots, pose, work, skipLegs = false) {
+  for (const s of [-1, 1]) {
+    const [hip, knee, foot] = legPose({ ...pose, gather: work }, s);
+    const k = kindOf(legs), war = isWar(legs);
+    if (!skipLegs) limb(c, legs.color, war && k === 'plate' ? 7.6 : 6.5, [hip, knee, foot]);
+    if (!skipLegs && SETS.includes(legs.shape)) {
+      const sh = [(knee[0] + foot[0]) / 2, (knee[1] + foot[1]) / 2];
+      if (k === 'plate') { oval(c, war ? '#3a3a42' : legs.color, knee[0] + 1, knee[1], 4.4, 4); shape(c, legs.trim, [[knee[0] + 3, knee[1] - 3], [knee[0] + 9, knee[1]], [knee[0] + 3, knee[1] + 3]]); line(c, legs.trim, 1.3, [[hip[0] - 3, hip[1] + 1], [hip[0] + 3, hip[1] + 1]]); }
+      else if (k === 'leather') { for (const q of [0.25, 0.6]) line(c, legs.trim, 1.5, [[sh[0] - 3.6, sh[1] + q * 8 - 4], [sh[0] + 3.6, sh[1] + q * 8 - 3]]); if (war) for (const dx of [-3, 0, 3]) shape(c, '#8a6b45', [[hip[0] + dx - 1.5, hip[1] + 1], [hip[0] + dx, hip[1] + 5], [hip[0] + dx + 1.5, hip[1] + 1]], null); }
+      else { shape(c, legs.color, [[hip[0] - 6, hip[1] - 1], [hip[0] + 6, hip[1] - 1], [knee[0] + 7, knee[1] + 2], [knee[0] - 7, knee[1] + 2]]); line(c, legs.trim, 1, [[knee[0] - 4, knee[1] - 4], [knee[0] + 4, knee[1] - 2]]); }
+    }
+    const bk = kindOf(boots);
+    limb(c, boots.color, hasBoots ? 6.5 : 5, [foot, [foot[0] + 5, foot[1] + 1]]);
+    if (hasBoots && SETS.includes(boots.shape)) {
+      if (bk === 'plate') { shape(c, boots.trim, [[foot[0] + 5, foot[1] - 1], [foot[0] + 12, foot[1] + 1], [foot[0] + 5, foot[1] + 3]]); line(c, boots.trim, 1.2, [[foot[0] - 3, foot[1] - 4], [foot[0] + 3, foot[1] - 4]]); }
+      else if (bk === 'leather') { for (const q of [0, 1, 2]) line(c, boots.trim, 1, [[foot[0] - 2, foot[1] - 6 + q * 2.3], [foot[0] + 2, foot[1] - 5 + q * 2.3]]); if (isWar(boots)) for (const dx of [0, 3]) shape(c, '#f3ead0', [[foot[0] + dx + 4, foot[1] + 1], [foot[0] + dx + 6, foot[1] - 2], [foot[0] + dx + 7, foot[1] + 2]], null); }
+      else { shape(c, boots.color, [[foot[0] + 4, foot[1] - 1], [foot[0] + 11, foot[1] - 6], [foot[0] + 12, foot[1]]]); oval(c, boots.trim, foot[0] + 11, foot[1] - 6, 1.4, 1.4, null); }
+    }
+  }
+}
+function drawGlove(c, gloves, x, y, big = 1) {
+  const solid = gloves && !['ring', 'bracelet'].includes(gloves.shape);
+  oval(c, solid ? gloves.color : '#f0bd94', x, y, 3.4 * big, 3.4 * big);
+  if (gloves?.shape === 'ring') oval(c, gloves.trim, x + 2, y, 1.3, 1.3, null);
+  if (gloves?.shape === 'bracelet') line(c, gloves.color, 2.5, [[x - 4, y - 2], [x - 2, y + 3]]);
+  if (!solid || !SETS.includes(gloves.shape)) return;
+  const k = kindOf(gloves), r = 3.4 * big;
+  if (k === 'plate') { for (const d of [-0.9, 0, 0.9]) shape(c, gloves.trim, [[x + r * 0.6, y + d * r * 0.7 - 1], [x + r + 4.5 * big, y + d * r * 1.1], [x + r * 0.6, y + d * r * 0.7 + 1]], null); line(c, gloves.trim, 1.2, [[x - r, y + r * 0.7], [x + r * 0.3, y + r * 0.9]]); }
+  else if (k === 'leather') { line(c, gloves.trim, 1.2, [[x - r, y - 1], [x + r * 0.2, y - 2.4 * big]]); line(c, gloves.trim, 1.2, [[x - r, y + 1.4], [x + r * 0.2, y + 0.2]]); }
+  else { oval(c, '#0000', x, y, r + 1.5, r * 0.5, gloves.trim); oval(c, gloves.trim, x + 1, y - r * 0.9, 1.5 * big, 1.5 * big, null); }
+}
+// Icon pictures: the same drawing the hero wears, framed to fill the tile. [centre x, centre y, scale]
+const ICON_FRAME = { head: [1, -60, 2.7], body: [0, -26, 2.2], legs: [2, -12, 2.6], feet: [4, -5, 4], hands: [2, 0, 6.5], cape: [-13, -25, 2.6], shield: [-14, -31, 2.9] };
+export const PIECE_SLOTS = Object.keys(ICON_FRAME);
+export function drawIconPiece(c, slot, look) {
+  const [cx, cy, k] = ICON_FRAME[slot];
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.translate(48, 48); c.scale(k, k); c.translate(-cx, -cy);
+  const stand = { t: 0, moving: false };
+  if (slot === 'head') head(c, '#f0bd94', '#8a4b25', look, null);
+  else if (slot === 'body') drawBody(c, look, 0, false);
+  else if (slot === 'legs') drawLegPair(c, look, { color: '#4a2f22' }, false, stand, null);
+  else if (slot === 'feet') drawLegPair(c, {}, look, true, stand, null, true);
+  else if (slot === 'hands') drawGlove(c, look, 0, 0, 1);
+  else if (slot === 'cape') { shape(c, look.color, [[-8, -41], [3, -41], [-2, -12], [-12, -6], [-24, -10]]); line(c, look.trim, 2, [[-9, -40], [-21, -10]]); }
+  else offhand(c, look, 0);
+  c.restore();
+}
+
+// pose: { t, moving, attack (0..1 progress or null), casting, gather: { kind, look } | null, lich }
+export function drawHero(c, equipment, pose) {
+  const { t, moving, gather } = pose;
+  const w = equipment.weapon && ITEMS[equipment.weapon];
+  const eq = (slot) => equipment[slot] && ITEMS[equipment[slot]].look;
+  const lich = pose.lich;
+  const body = lich ? { color: '#1f3a2e', trim: '#7dffb0', shape: 'robe' } : eq('body') || { color: '#2f7f86', trim: '#e6c46a' };
+  const legs = eq('legs') || { color: '#4d4258', trim: '#2f2836' };
+  const boots = eq('feet') || { color: '#4a2f22' };
+  const gloves = eq('hands');
+  const bob = moving ? -Math.abs(Math.cos(t / 75)) * 3.5 : Math.sin(t / 500) * 0.8;
+  const work = gather && !moving ? gather : null;
+
+  if (moving) for (let i = 0; i < 3; i++) { const q = (t / 330 + i / 3) % 1; c.globalAlpha = 0.45 * (1 - q); oval(c, '#e8dcc0', -10 - q * 20, -2 - q * 6, 2 + q * 5, 1.5 + q * 3, null); c.globalAlpha = 1; }
+  drawLegPair(c, legs, boots, !!eq('feet'), { t, moving }, work);
+  c.save();
+  c.translate(0, bob);
+  const kindOfWork = work ? work.kind : null;
+  const lean = moving ? 0.2 : pose.attack != null && w?.style === 'melee' ? Math.sin(pose.attack * Math.PI) * 0.18 : 0;
+  const crouch = kindOfWork === 'forage' ? 7 : 0;
+  c.translate(0, crouch); c.translate(0, -22); c.rotate(lean + (kindOfWork === 'forage' ? 0.22 : kindOfWork === 'mine' ? Math.max(0, Math.sin(t / 143)) * 0.1 : 0)); c.translate(0, 22);
+
+  const shield = eq('shield');
+  const cape = eq('cape');
+  if (cape) {          // hangs from the shoulders, streams out behind when running
+    const flow = moving ? 9 + Math.sin(t / 75) * 3 : 2 + Math.sin(t / 500) * 1;
+    shape(c, cape.color, [[-8, -41], [3, -41], [-9 - flow, -14], [-15 - flow, -8], [-20 - flow * 0.5, -12]]);
+    line(c, cape.trim, 2, [[-9, -40], [-17 - flow, -10]]);
+  }
+  const armSwing = moving ? Math.sin(t / 75) * 10 : 0;
+  if (moving) limb(c, body.color, 4.5, [[-4, -39], [-7 - armSwing * 0.4, -31], [-6 - armSwing, -27]]);   // far arm pumps while running
+  drawBody(c, body, t, moving);
+  // Only a full matching boss set wraps the hero in a soft glow; the weapon keeps its own sparks.
+  const set = ['head', 'body', 'legs', 'feet', 'hands'].map(eq);
+  if (set.every((l) => l?.glow && l.shape === set[0].shape)) glow(c, set[0].glow, 0, -30, 46 + Math.sin(t / 500) * 4);
   const amulet = eq('neck');
   if (amulet) { line(c, amulet.color, 1.2, [[-4, -42], [1, -35], [6, -42]]); oval(c, amulet.trim, 1, -34, 2.5, 2.5); }
   head(c, lich ? '#dfe8d8' : '#f0bd94', lich ? '#9dffc8' : '#8a4b25', lich ? null : eq('head'), null);
@@ -206,9 +268,7 @@ export function drawHero(c, equipment, pose) {
     }
   } else if (w) { c.rotate(angle); c.scale(1.08, 1.08); drawWeapon(c, w.look, t, pull); if (w.look.glow) weaponFx(c, w.look.glow, t); }
   c.restore();
-  oval(c, gloves && !['ring', 'bracelet'].includes(gloves.shape) ? gloves.color : '#f0bd94', hand[0], hand[1], 3.4, 3.4);
-  if (gloves?.shape === 'ring') oval(c, gloves.trim, hand[0] + 2, hand[1], 1.3, 1.3, null);
-  if (gloves?.shape === 'bracelet') line(c, gloves.color, 2.5, [[hand[0] - 4, hand[1] - 2], [hand[0] - 2, hand[1] + 3]]);
+  drawGlove(c, gloves, hand[0], hand[1]);
   c.restore();
   job?.after();
 }

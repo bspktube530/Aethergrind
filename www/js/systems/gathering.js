@@ -40,7 +40,9 @@ export function startGather(game, node) {
 
 export const successChance = (state, d) => {
   const tool = d.tool && bestTool(state, d.tool);
-  return Math.min(0.95, d.chance + (level(state, d.skill) - d.level) * 0.012 + (tool ? tool.power * 0.08 : 0));
+  const gap = level(state, d.skill) - d.level;
+  if (gap >= 25) return 1;   // far above the resource: it never fails
+  return Math.min(0.97, d.chance + gap * 0.025 + (tool ? tool.power * 0.08 : 0));
 };
 
 export function updateNodes(game, dt) {

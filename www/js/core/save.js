@@ -40,9 +40,9 @@ export async function load() {
 
 let lastJson = '';
 export async function save(state) {
-  const body = JSON.stringify(state);
-  if (body === lastJson) return true;       // nothing changed since the last save: no work, no hitch
-  lastJson = body;
+  const json0 = JSON.stringify(state, (k, v) => (k === 'savedAt' ? undefined : v));
+  if (json0 === lastJson) return true;       // nothing changed since the last save: no work, no hitch
+  lastJson = json0;
   state.savedAt = Date.now();
   const json = JSON.stringify(state);
   const mirrored = write(DB, json); // synchronous, so it survives the app closing immediately

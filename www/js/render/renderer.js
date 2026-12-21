@@ -6,6 +6,7 @@ import { bestTool } from '../systems/gathering.js';
 import { skillIcon, iconURL } from './icons.js';
 import { RARITY } from '../data/rarity.js';
 import { questNeeds } from '../systems/quests.js';
+import { boardOf } from '../systems/board.js';
 import { isLocked } from '../data/areas.js';
 import { drawBackdrop, drawGround, drawProps, drawLake, drawNode, drawExit, drawWaypoint, drawBoard, drawStash, drawArenaPortal, drawArenaChest } from './scenery.js';
 import { shape, oval, line, glow } from './draw.js';
@@ -35,9 +36,13 @@ export class Renderer {
     const g = this.game, e = g.events;
     e.on('area', () => { this.floats = []; this.shots = []; this.effects = []; this.loot = []; this.snap = true; this.unlockFx = null; });
     e.on('cast', (info) => { this.effects.push(castEffect(info, g.state.x)); this.playerAnim.cast = 320; this.playerAnim.castColor = info.ability.color; });
-    e.on('damage', ({ monster, damage, color, delay }) => {
+    e.on('damage', ({ monster, damage, color, delay, big }) => {
       const y = -30 * monster.def.look.scale - 14;
-      this.floats.push({ x: monster.x + (Math.random() * 30 - 15), y: y - Math.random() * 10, text: damage ? String(damage) : 'miss', color: damage ? color || '#fff' : '#9bb0c8', big: !!damage, age: -(delay || 0) });
+      // Numbers landing together fan out sideways and up so every one stays readable.
+      const crowd = this.floats.filter((f) => f.dmg && Math.abs(f.x - monster.x) < 70 && f.age < 700).length;
+      const slot = [0, -1, 1, -2, 2][crowd % 5], tier = Math.floor(crowd / 5);
+      this.floats.push({ dmg: true, x: monster.x + slot * 26 + (Math.random() * 6 - 3), y: y - tier * 24 - (crowd % 3) * 8, text: damage ? String(damage) : 'miss', color: damage ? color || '#fff' : '#9bb0c8', big: !!damage, huge: !!big, miss: !damage, age: -(delay || 0) });
+      if (this.floats.length > 60) this.floats.shift();
       if (damage) monster.anim.hit = 200;
     });
     e.on('healed', ({ amount }) => this.float(g.state.x, -90, `+${amount} hp`, '#7dff9a', true));
@@ -79,7 +84,7 @@ export class Renderer {
     a.attack = Math.max(0, a.attack - dt); a.cast = Math.max(0, (a.cast || 0) - dt); a.hit = Math.max(0, a.hit - dt);
     for (const m of this.game.monsters) for (const k of ['attack', 'hit', 'dead']) if (m.anim[k] > 0) m.anim[k] = Math.max(0, m.anim[k] - dt);
     for (const f of this.floats) f.age += dt;
-    this.floats = this.floats.filter((f) => f.age < 1100);
+    this.floats = this.floats.filter((f) => f.age < (f.huge ? 1500 : 1100));
     for (const fx of this.effects) fx.age += dt;
     this.effects = this.effects.filter((fx) => fx.age < fx.life);
     for (const s of this.shots) s.age += dt;
@@ -147,7 +152,7 @@ export class Renderer {
       }
     });
     for (const o of g.objects) at(o.x, () => {
-      if (o.id === 'board') { drawBoard(c, state.board.slots, t); label('Quest Board', -101, '#ffe9a8'); }
+      if (o.id === 'board') { drawBoard(c, boardOf(state, area.region).slots, t); label('Quest Board', -101, '#ffe9a8'); }
       else if (o.id === 'arenaportal') { drawArenaPortal(c, t); label('Portal out', -128, '#bdf6ff'); }
       else if (o.id === 'arenachest') { drawArenaChest(c, t); label('Arena Chest', -66, '#ffe27a'); }
       else { drawStash(c, t); label('Your Stash', -52, '#ffe9a8'); }
@@ -220,7 +225,22 @@ export class Renderer {
       else { for (let a = 0; a < 6; a++) line(c, '#f4f0ff', 1.5, [[0, y], [Math.cos(a) * 16, y + Math.sin(a) * 16]]); }
     });
     for (const fx of this.effects) drawEffect(c, fx, cam, state.x, t);
-    for (const f of this.floats) if (f.age >= 0) at(f.x, () => { c.globalAlpha = Math.min(1, (1100 - f.age) / 300); label(f.text, f.y - f.age / 28, f.color, f.big ? 15 : 11); c.globalAlpha = 1; });
+    const dmgScale = state.settings.dmgSize || 1.35;
+    for (const f of this.floats) if (f.age >= 0) at(f.x, () => {
+      const life = f.huge ? 1500 : 1100, p = f.age / life;
+      if (!f.dmg) { c.globalAlpha = Math.min(1, (life - f.age) / 300); label(f.text, f.y - f.age / 28, f.color, f.big ? 15 : 11); c.globalAlpha = 1; return; }
+      // Pop: tiny, overshoot to full size, settle, then drift up and fade.
+      const grow = f.age < 90 ? 0.35 + (f.age / 90) * 0.9 : f.age < 220 ? 1.25 - ((f.age - 90) / 130) * 0.25 : 1;
+      const size = (f.miss ? 11 : f.huge ? 21 : 14) * dmgScale * grow;
+      c.globalAlpha = Math.min(1, (1 - p) * 3.2);
+      c.save(); c.translate(0, f.y - Math.min(f.age, 600) / (f.huge ? 20 : 26) - (f.huge ? Math.sin(Math.min(1, f.age / 200) * Math.PI) * 6 : 0));
+      if (f.huge) { glow(c, f.color, 0, -size * 0.35, size * 1.6); c.rotate(Math.sin(f.age / 40) * Math.max(0, 1 - f.age / 260) * 0.12); }
+      c.font = `900 ${size}px system-ui, sans-serif`; c.textAlign = 'center'; c.lineJoin = 'round';
+      c.lineWidth = Math.max(3, size * 0.28); c.strokeStyle = '#120b18'; c.strokeText(f.text, 0, 0);
+      c.fillStyle = f.huge ? '#fff2a8' : f.color; c.fillText(f.text, 0, 0);
+      if (f.huge) { c.lineWidth = 1.2; c.strokeStyle = f.color; c.strokeText(f.text, 0, 0); }
+      c.restore(); c.globalAlpha = 1;
+    });
     for (const s of this.symbols()) if (s.x - cam > -40 && s.x - cam < viewW + 40) this.drawSymbol(c, s, t);
     this.drawUnlock();
   }
@@ -330,7 +350,7 @@ export class Renderer {
       if (need.items.has(n.def.item)) add(n.x, y - 30, '!', { type: 'node', ref: n, x: n.x });
     }
     for (const s of g.area.npcs) add(s.x, -110, this.questMark?.(s.id) || 'chat', { type: 'npc', ref: s.id, x: s.x });
-    for (const o of g.objects) add(o.x, o.id === 'board' ? -128 : o.id === 'arenaportal' ? -150 : -76, o.id === 'board' ? (g.state.board.slots.some((q) => q && !q.taken) ? '!' : 'board') : o.id === 'arenaportal' ? 'right' : 'chest', { type: 'object', ref: o.id, x: o.x });
+    for (const o of g.objects) add(o.x, o.id === 'board' ? -128 : o.id === 'arenaportal' ? -150 : -76, o.id === 'board' ? (boardOf(g.state, g.area.region).slots.some((q) => q && !q.taken) ? '!' : 'board') : o.id === 'arenaportal' ? 'right' : 'chest', { type: 'object', ref: o.id, x: o.x });
     // While auto hunting, the fight buttons over the kind you are already fighting get out of the way.
     const hunted = g.state.settings.autoHunt ? (g.target?.type || g.hunting || null) : null;
     for (const m of g.monsters) {

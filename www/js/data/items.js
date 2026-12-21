@@ -163,13 +163,13 @@ export const GOBLIN_SETS = [
   [15, 1.4, [['melee', 'mire_melee', ['Mirewrought Helm', 'Mirewrought Cuirass', 'Mirewrought Greaves', 'Mirewrought Sabatons', 'Mirewrought Gauntlets'], '#5f8a72', '#d9e8a0', 'plate'],
     ['ranged', 'mire_range', ['Mudhunter Hood', 'Mudhunter Jerkin', 'Mudhunter Chaps', 'Mudhunter Boots', 'Mudhunter Gloves'], '#6a7a3a', '#e0c070', 'leather'],
     ['magic', 'mire_magic', ['Mirehex Cowl', 'Mirehex Robe', 'Mirehex Skirt', 'Mirehex Slippers', 'Mirehex Gloves'], '#3f7a78', '#a0ffe0', 'robe']]],
-  [20, 1.9, [['melee', 'war_melee', ['Warcamp Greathelm', 'Warcamp Breastplate', 'Warcamp Greaves', 'Warcamp Sabatons', 'Warcamp Gauntlets'], '#4a4f6a', '#ff9a3c', 'plate'],
-    ['ranged', 'war_range', ['Warhunter Hood', 'Warhunter Jerkin', 'Warhunter Chaps', 'Warhunter Boots', 'Warhunter Gloves'], '#8a4a2a', '#ffd070', 'leather'],
-    ['magic', 'war_magic', ['Hexbanner Cowl', 'Hexbanner Robe', 'Hexbanner Skirt', 'Hexbanner Slippers', 'Hexbanner Gloves'], '#8a2a5a', '#ff7ab0', 'robe']]],
+  [20, 1.9, [['melee', 'war_melee', ['Warcamp Greathelm', 'Warcamp Breastplate', 'Warcamp Greaves', 'Warcamp Sabatons', 'Warcamp Gauntlets'], '#4a4f6a', '#ff9a3c', 'war_plate'],
+    ['ranged', 'war_range', ['Warhunter Hood', 'Warhunter Jerkin', 'Warhunter Chaps', 'Warhunter Boots', 'Warhunter Gloves'], '#8a4a2a', '#ffd070', 'war_leather'],
+    ['magic', 'war_magic', ['Hexbanner Cowl', 'Hexbanner Robe', 'Hexbanner Skirt', 'Hexbanner Slippers', 'Hexbanner Gloves'], '#8a2a5a', '#ff7ab0', 'war_robe']]],
 ];
 BROOD_PIECES.forEach(([slot, , , stats], i) => {
   GARRISON_SETS.forEach(([style, key, names, color, trim, shape], s) => { ITEMS[`${key}_${slot}`] = gear(slot, style, names[i], scaled(stats[s], 0.7), 10, color, trim, shape); });
-  for (const [level, k, sets] of GOBLIN_SETS) sets.forEach(([style, key, names, color, trim, shape], s) => { ITEMS[`${key}_${slot}`] = gear(slot, style, names[i], scaled(stats[s], k), level, color, trim, shape, { log: level === 20 }); });
+  for (const [level, k, sets] of GOBLIN_SETS) sets.forEach(([style, key, names, color, trim, shape], s) => { ITEMS[`${key}_${slot}`] = gear(slot, style, names[i], scaled(stats[s], level === 20 ? 2.2 : k), level, color, trim, shape, { log: level === 20, ...(level === 20 ? { desc: "Forged only from Grubnak's tusk. A boss unique: wear the full set and it glows. Tier 20." } : {}) }); });
 });
 Object.assign(ITEMS, {
   steel_sword: weapon('melee', 'Steel Longsword', 600, 20, 17, 2150, 10, { kind: 'sword', blade: '#cfd8e4', hilt: '#4a5a6a' }, { desc: 'Brindlewick garrison steel. Tier 10.' }),
@@ -200,8 +200,8 @@ RARITIES.uncommon.push('steel_sword', 'ranger_bow', 'adept_staff', 'steel_axe', 
 tierRarity('uncommon', /^(steel|ranger|adept)_(head|body|legs|feet|hands)$/);
 RARITIES.rare.push('mire_blade', 'mire_bow', 'mire_staff', 'hobgoblin_plate', 'hobgoblin_hide', 'warbanner_cloth', 'ironbark_log', 'blackiron_ore', 'hexbloom', 'raw_ash_carp', 'cooked_ash_carp');
 tierRarity('rare', /^mire_(melee|range|magic)_/);
-RARITIES.epic.push('war_cleaver', 'war_bow', 'war_staff');
-tierRarity('epic', /^war_(melee|range|magic)_/);
+tierRarity('unique', /^war_(melee|range|magic)_/);
+RARITIES.unique.push('war_cleaver', 'war_bow', 'war_staff');
 for (const item of Object.values(ITEMS)) item.rarity = 'common';
 for (const [rarity, ids] of Object.entries(RARITIES)) for (const id of ids) ITEMS[id].rarity = rarity;
 

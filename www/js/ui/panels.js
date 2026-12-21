@@ -16,7 +16,7 @@ import { RARITY } from '../data/rarity.js';
 import { REGIONS, REP_TIERS } from '../data/reputation.js';
 import { repOf, nextTier, buyPrice, sellPrice, dropMultiplier } from '../systems/reputation.js';
 import { owned, stashCount } from '../systems/stash.js';
-import { BOARD_SIZE } from '../systems/board.js';
+import { BOARD_SIZE, boardOf, allBoards } from '../systems/board.js';
 import { TREES, ABILITIES, BAR_SIZE, ROWS, COLS } from '../data/abilities.js';
 import { points, earned, learned, canLearn, maxMana, manaRegen, costOf, cooldownOf } from '../systems/abilities.js';
 import { sellable } from '../systems/shop.js';
@@ -197,15 +197,21 @@ const targetName = (q) => (q.type === 'kill' ? MONSTERS[q.target].name : ITEMS[q
 const goalText = (q) => (q.type === 'kill' ? `Defeat ${q.count} × ${targetName(q)}` : `Gather ${q.count} × ${targetName(q)}`);
 export function quests(ui) {
   const { state } = ui.game;
-  const taken = state.board.slots.filter((q) => q?.taken).map((q) => `<div class="card quest"><img class="icon big" src="${paperArt(q.art, q.target)}" alt=""><div class="grow"><b>${esc(q.title)}</b> <em>${q.difficulty}</em><br><small>${esc(goalText(q))} · ${q.have}/${q.count}</small>${bar(q.have / q.count, '#f2c14e')}<small><span class="gold">${q.gold}g</span> · ★ ${q.rep} reputation</small></div></div>`).join('');
-  const story = Object.keys(QUESTS).filter((id) => status(state, id) !== 'done').map((id) => (status(state, id) === 'available'
-    ? `<div class="card"><b>${QUESTS[id].name}</b><br><small>Speak to ${NPCS[QUESTS[id].giver].name} in ${Object.values(AREAS).find((a) => a.npcs.some((n) => n.id === QUESTS[id].giver))?.name}.</small></div>` : questCard(ui, id, false))).join('');
-  return `<h3>From the quest board</h3>${taken || '<p class="dim">No quests taken. Visit the quest board in Greyhaven. Quests finish and pay out by themselves.</p>'}${story ? `<h3>Story</h3>${story}` : ''}`;
+  const paper = (q) => `<div class="card quest"><img class="icon big" src="${paperArt(q.art, q.target)}" alt=""><div class="grow"><b>${esc(q.title)}</b> <em>${q.difficulty}</em><br><small>${esc(goalText(q))} · ${q.have}/${q.count}</small>${bar(q.have / q.count, '#f2c14e')}<small><span class="gold">${q.gold}g</span> · ★ ${q.rep} reputation</small></div></div>`;
+  const townOf = (npc) => Object.values(AREAS).find((a) => a.npcs.some((n) => n.id === npc))?.region || 'greyhaven';
+  const groups = [['greyhaven', 'Greyhaven'], ['brindlewick', 'Brindlewick']].map(([region, name]) => {
+    const board = allBoards(state).find(([r]) => r === region)[1].slots.filter((q) => q?.taken).map(paper).join('');
+    const story = Object.keys(QUESTS).filter((id) => townOf(QUESTS[id].giver) === region && !['done', 'locked'].includes(status(state, id))).map((id) => (status(state, id) === 'available'
+      ? `<div class="card"><b>${QUESTS[id].name}</b><br><small>Speak to ${NPCS[QUESTS[id].giver].name} in ${Object.values(AREAS).find((a) => a.npcs.some((n) => n.id === QUESTS[id].giver))?.name}.</small></div>` : questCard(ui, id, false))).join('');
+    if (!board && !story) return '';
+    return `<details class="qgroup" open><summary>${name}</summary>${story ? `<h3>Story</h3>${story}` : ''}${board ? `<h3>Quest board</h3>${board}` : ''}</details>`;
+  }).join('');
+  return groups || '<p class="dim">No quests yet. Talk to the Town Guide or take a paper from the quest board. Quests finish and pay out by themselves.</p>';
 }
 
 // The wooden board that drops down over the world.
 export function board(ui) {
-  const { slots, nextAt } = ui.game.state.board;
+  const { slots, nextAt } = boardOf(ui.game.state, ui.game.area.region);
   const left = nextAt ? Math.max(0, nextAt - Date.now()) : 0;
   const clock = left ? `New papers in ${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}` : 'Every pin is full';
   const open = ui.paper != null && slots[ui.paper] ? slots[ui.paper] : null;
@@ -356,7 +362,8 @@ export function shop(ui) {
 export function settings(ui) {
   const { settings: s } = ui.game.state;
   const slider = (key, label) => `<label>${label}<input type="range" min="0" max="1" step="0.05" value="${s[key]}" data-volume="${key}"></label>`;
-  return `${slider('sfx', 'Sound effects')}${slider('music', 'Music')}
+  const dmg = `<label>Damage numbers: small ↔ large<input type="range" min="1" max="2.2" step="0.1" value="${s.dmgSize || 1.35}" data-dmg="dmgSize"></label>`;
+  return `${slider('sfx', 'Sound effects')}${slider('music', 'Music')}${dmg}
     <div class="actions wrap">${btn('★ Reputation', 'open', 'rep')}${btn(`Auto-hunt: ${s.autoHunt ? 'on' : 'off'}`, 'auto')}${btn('Check for updates', 'checkupdate')}${btn('Save now', 'save')}${btn('Export save', 'export')}${btn('Import save', 'import')}${btn('Reset progress', 'reset', '', 'danger')}</div>
     <textarea id="savetext" rows="4" placeholder="Save codes appear here. Paste one to import."></textarea>
     <p class="dim">Build ${BUILD}. Progress saves automatically on this device only. There is no cloud sync. Use Export to move it elsewhere.</p>`;

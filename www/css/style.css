@@ -25,7 +25,7 @@ p { margin: 6px 0; } em { color: var(--accent); font-size: 11px; font-style: nor
 #info { display: flex; flex-direction: column; font-size: 12px; margin-bottom: 4px; }
 #hp { position: relative; text-align: center; font-size: 11px; } #hp .bar { height: 16px; } #hp span { position: absolute; inset: 0; font-weight: 700; text-shadow: 0 1px 2px #000; }
 #target { min-width: 170px; text-align: center; } #target .boss { width: min(340px, 90vw); border-color: #b14bff; }
-#tracker { font-size: 12px; max-width: min(320px, 80vw); color: #ffe9a8; text-shadow: 0 1px 3px #000, 0 0 3px #000; }
+#tracker { white-space: pre-line; font-size: 12px; max-width: min(320px, 80vw); color: #ffe9a8; text-shadow: 0 1px 3px #000, 0 0 3px #000; }
 .bar { height: 7px; background: #0008; border-radius: 9px; overflow: hidden; margin: 2px 0; } .bar i { display: block; height: 100%; border-radius: 9px; transition: width .25s ease; }
 svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; margin: 0 auto; }
 #side { position: fixed; top: calc(6px + var(--safe-t)); right: calc(8px + env(safe-area-inset-right, 0px)); display: flex; gap: 6px; }
@@ -334,3 +334,7 @@ textarea { width: 100%; margin-top: 8px; background: #0006; color: var(--ink); b
 .youpin { position: absolute; transform: translate(-50%, -100%); z-index: 8; pointer-events: none; text-align: center; color: #ffd23f; text-shadow: 0 0 4px #000, 0 0 2px #000; animation: bob 1s ease-in-out infinite; line-height: 1; } .youpin b { display: block; font-size: 22px; } .youpin small { font-size: 9px; font-weight: 800; letter-spacing: 1px; }
 .bob { animation: bob 1s ease-in-out infinite; } @keyframes bob { 50% { transform: translateY(-4px); } }
 .lockmsg { color: #ffd23f; }
+.qpin { position: absolute; z-index: 8; transform: translate(-50%, -50%); width: 22px; height: 22px; border-radius: 50%; background: #17121f; border: 2px solid #ffd23f; color: #ffd23f; font: 900 15px/18px Georgia, serif; text-align: center; box-shadow: 0 0 10px #ffd23f99; pointer-events: none; animation: qdirpulse 1.4s ease-in-out infinite; }
+button.chip { font: inherit; color: inherit; background: var(--panel2, #1b1c2a); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; } .tapnote { font-size: 9px; color: var(--muted); font-style: normal; }
+.qbang { color: #ffd23f; font: 900 16px Georgia, serif; width: 18px; text-align: center; }
+.qgroup { margin-bottom: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 4px 10px 8px; } .qgroup > summary { cursor: pointer; font: bold 16px Georgia, serif; color: #ffe9a8; padding: 6px 0; }

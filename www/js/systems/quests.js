@@ -6,6 +6,7 @@ import { addXp } from './progression.js';
 import { AREAS } from '../data/areas.js';
 import { MONSTERS } from '../data/monsters.js';
 import { NODES } from '../data/nodes.js';
+import { NPCS } from '../data/npcs.js';
 import { ARENAS } from '../data/arenas.js';
 
 // What finishing a story quest changes in the world.
@@ -13,7 +14,7 @@ const QUEST_HOOKS = {
   unlockBrindlewick(game) {
     const { state } = game;
     if (!state.waypoints.includes('brindlewick')) state.waypoints.push('brindlewick');
-    game.events.emit('regionUnlocked', { title: 'BRINDLEWICK UNLOCKED', sub: 'Walk right from the Webwalker\'s Nest, or teleport from the map', region: 'brindlewick' });
+    game.events.emit('regionUnlocked', { title: 'BRINDLEWICK UNLOCKED', sub: 'Open the world map and teleport there', region: 'brindlewick' });
   },
   pitConquered(game) {
     game.events.emit('regionUnlocked', { title: 'THE PIT IS YOURS', sub: 'Brindlewick will remember your name', region: 'brindlewick' });
@@ -76,6 +77,17 @@ export const rewardText = (q) => [
   ...(q.rewards.items || []).map(([i, n]) => `${n > 1 ? n + ' × ' : ''}${ITEMS[i].name}`),
 ].filter(Boolean).join(', ');
 
+const monstersOf = (a) => [...new Set([...(a.monsters || []).map((m) => m.id), ...(a.roster || [])])];
+// What an area holds: creature kinds (arena creatures count as the wild kind they stand for), items from its nodes and
+// creature drops, and the arena it leads to.
+export function holdsOf(a) {
+  const kinds = new Set(), items = new Set();
+  for (const id of monstersOf(a)) { const m = MONSTERS[id]; kinds.add(id); if (m.counts) kinds.add(m.counts); if (!a.arena) for (const d of m.drops) items.add(d.item); }
+  for (const n of a.nodes || []) { const d = NODES[n.id]; if (d.item) items.add(d.item); }
+  const arenas = new Set([a.arena, ...(a.exits || []).map((e) => e.confirm)].filter(Boolean));
+  return { kinds, items, arenas };
+}
+const boardsOf = (state) => [state.board, state.boardB].filter(Boolean);
 // What the player's open quests and taken board papers still want: creature types, items, and arena ids.
 export function questNeeds(state) {
   const kills = new Set(), items = new Set(), events = new Set(), turnIns = [];
@@ -89,23 +101,45 @@ export function questNeeds(state) {
       else if (st.type === 'event' && st.target.startsWith('arena:')) events.add(st.target.slice(6));
     });
   }
-  for (const q of state.board.slots) {
+  for (const board of boardsOf(state)) for (const q of board.slots) {
     if (!q?.taken || q.have >= q.count) continue;
     if (q.type === 'kill') kills.add(q.target); else if (q.type === 'collect') items.add(q.target);
   }
   return { kills, items, events, turnIns };
 }
-const monstersOf = (a) => [...new Set([...(a.monsters || []).map((m) => m.id), ...(a.roster || [])])];
-// Which other areas hold something for those needs, so the HUD can point toward them.
-export function questAreas(state, here) {
-  const need = questNeeds(state), found = new Set();
+// Does this area have something the open quests want?
+export function wantedIn(need, a) {
+  const h = holdsOf(a);
+  return [...need.kills].some((k) => h.kinds.has(k)) || [...need.items].some((i) => h.items.has(i))
+    || [...need.events].some((e) => h.arenas.has(e)) || a.npcs.some((n) => need.turnIns.includes(n.id));
+}
+// Other areas in the SAME region (reachable on foot) that hold something for the quests. Other towns are shown on the map instead.
+export function questAreas(state, here, sameRegion = true) {
+  const need = questNeeds(state), from = AREAS[here], found = new Set();
   for (const a of Object.values(AREAS)) {
-    if (a.id === here || a.arena) continue;
-    const mons = (a.monsters || []).map((m) => MONSTERS[m.id]);
-    if (mons.some((m) => need.kills.has(m.id) || need.items.size && m.drops.some((d) => need.items.has(d.item)))) found.add(a.id);
-    else if (a.nodes.some((n) => need.items.has(NODES[n.id].item))) found.add(a.id);
-    else if (a.npcs.some((n) => need.turnIns.includes(n.id))) found.add(a.id);
+    if (a.id === here || (a.region === from.region) !== sameRegion) continue;
+    if (a.arena && !need.events.has(a.arena)) continue;
+    if (wantedIn(need, a)) found.add(a.id);
   }
-  for (const id of need.events) { const at = ARENAS[id]?.returnTo.area; if (at && at !== here) found.add(at); }
   return found;
 }
+// The quest lines worth showing under the health bar: only quests that can be worked on in this very area.
+export function questsHere(state, area) {
+  const need = questNeeds(state), h = holdsOf(area), out = [];
+  for (const [id, e] of Object.entries(state.quests)) {
+    if (!e.active || !QUESTS[id]) continue;
+    const q = QUESTS[id];
+    if (isReady(state, id)) { if (area.npcs.some((n) => n.id === q.giver)) out.push(`${q.name}: return to ${NPCS[q.giver].name}`); continue; }
+    const i = q.steps.findIndex((st, k) => progressOf(state, id, k) < st.count);
+    const st = q.steps[i];
+    const here = st.type === 'kill' ? h.kinds.has(st.target) : st.type === 'collect' ? h.items.has(st.target)
+      : st.target.startsWith('arena:') ? h.arenas.has(st.target.slice(6)) : AREAS[NPCS_AREA[q.giver]]?.region === area.region;
+    if (here) out.push(`${st.text} ${progressOf(state, id, i)}/${st.count}`);
+  }
+  for (const board of boardsOf(state)) for (const q of board.slots) {
+    if (!q?.taken || q.have >= q.count) continue;
+    if (q.type === 'kill' ? h.kinds.has(q.target) : h.items.has(q.target)) out.push(`${q.title} ${q.have}/${q.count}`);
+  }
+  return out;
+}
+const NPCS_AREA = Object.fromEntries(Object.values(AREAS).flatMap((a) => a.npcs.map((n) => [n.id, a.id])));

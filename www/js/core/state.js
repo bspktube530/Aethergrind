@@ -49,6 +49,7 @@ function baseState() {
     mana: 32,
     rep: Object.fromEntries(Object.keys(REGIONS).map((k) => [k, 0])),
     board: { filled: false, nextAt: 0, slots: [] },
+    boardB: { filled: false, nextAt: 0, slots: [] },
     abilities: { learned: [], bar: { melee: [], ranged: [], magic: [] } },
     quests: {},         // id -> { active, progress: [], done }
     kills: {},
@@ -57,7 +58,7 @@ function baseState() {
     waypoints: ['greyhaven'],
     area: 'greyhaven',
     x: 180,
-    settings: { autoHunt: true, sfx: 0.6, music: 0.3, food: null, craftToStash: false },
+    settings: { autoHunt: true, sfx: 0.6, music: 0.3, food: null, craftToStash: false, dmgSize: 1.35 },
   };
 }
 
@@ -106,10 +107,14 @@ export function migrate(saved) {
     if (!stowTool(s, id)) s.inventory[i] = slot;
   });
   s.rep = Object.fromEntries(Object.keys(REGIONS).map((k) => [k, num(saved.rep?.[k], 0)]));
-  const slots = Array.isArray(saved.board?.slots) ? saved.board.slots : [];
-  s.board = saved.board?.filled && slots.length === BOARD_SIZE
-    ? { filled: true, nextAt: num(saved.board.nextAt, 0), slots: slots.map((q) => (q && (q.type === 'kill' ? MONSTERS[q.target] : ITEMS[q.target]) && q.count > 0 ? q : null)) }
-    : { filled: false, nextAt: 0, slots: [] };
+  const readBoard = (b) => {
+    const slots = Array.isArray(b?.slots) ? b.slots : [];
+    return b?.filled && slots.length === BOARD_SIZE
+      ? { filled: true, nextAt: num(b.nextAt, 0), slots: slots.map((q) => (q && (q.type === 'kill' ? MONSTERS[q.target] : ITEMS[q.target]) && q.count > 0 ? q : null)) }
+      : { filled: false, nextAt: 0, slots: [] };
+  };
+  s.board = readBoard(saved.board);
+  s.boardB = readBoard(saved.boardB);
   // Version 3 rebuilt the ability trees (long routes, many passives): earlier picks are refunded for a free re-spend.
   const known2 = (saved.version >= 3 && Array.isArray(saved.abilities?.learned) ? saved.abilities.learned : []).filter((id) => ABILITIES[id]);
   s.abilities = { learned: [...new Set(known2)], bar: {} };

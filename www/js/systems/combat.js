@@ -72,7 +72,9 @@ export function strike(game, m, amount, style, { color, delay = 0, leech = 0 } =
   const damage = Math.min(m.hp, Math.max(0, amount));
   m.hp -= damage;
   m.engaged = true;
-  game.events.emit('damage', { monster: m, damage, color, delay });
+  // A hit at (or near) the most you can deal is shown as a big one.
+  const big = damage > 0 && damage >= Math.max(3, Math.floor(playerStats(game.state, game).maxHit * 0.9));
+  game.events.emit('damage', { monster: m, damage, color, delay, big });
   awardXp(game, CONFIG.xpPerDamage[style], damage);
   awardXp(game, CONFIG.xpPerDamage.always, damage);
   const steal = leech + (game.buffs || []).reduce((n, b) => n + (b.leech || 0), 0);
