@@ -12,7 +12,7 @@ import { count, sortInventory, moveSlot } from '../systems/inventory.js';
 import { deposit, depositItem, depositMany, withdraw } from '../systems/stash.js';
 import { takeQuest, dropQuest, boardOf } from '../systems/board.js';
 import { repOf, nextTier, buyPrice, sellPrice } from '../systems/reputation.js';
-import { learn, toggleBar, respec, maxMana, costOf, cooldownOf } from '../systems/abilities.js';
+import { learn, toggleBar, respec, maxMana, costOf, cooldownOf, points } from '../systems/abilities.js';
 import { ABILITIES } from '../data/abilities.js';
 import * as updater from '../updater.js';
 import { RARITY } from '../data/rarity.js';
@@ -511,6 +511,13 @@ export class UI {
   updateAbilities() {
     const g = this.game, { state } = g;
     const style = playerWeapon(state).style, ids = state.abilities.bar[style] || [];
+    // Red count on the Abilities button: unspent points for the tree of the weapon in hand only.
+    const tabBtn = document.querySelector('nav [data-arg="spells"]'), owed = points(state, style);
+    if (tabBtn && tabBtn.dataset.owed !== String(owed)) {
+      tabBtn.dataset.owed = String(owed);
+      tabBtn.querySelector('.badge')?.remove();
+      if (owed > 0) tabBtn.insertAdjacentHTML('beforeend', `<span class="badge navbadge">${owed}</span>`);
+    }
     const sig = `${style}:${ids.join()}:${ids.map((id) => costOf(state, ABILITIES[id])).join()}`, box = $('#abilities');
     if (sig !== this.barSig) {
       this.barSig = sig;

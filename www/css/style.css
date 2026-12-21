@@ -338,3 +338,5 @@ textarea { width: 100%; margin-top: 8px; background: #0006; color: var(--ink); b
 button.chip { font: inherit; color: inherit; background: var(--panel2, #1b1c2a); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; } .tapnote { font-size: 9px; color: var(--muted); font-style: normal; }
 .qbang { color: #ffd23f; font: 900 16px Georgia, serif; width: 18px; text-align: center; }
 .qgroup { margin-bottom: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 4px 10px 8px; } .qgroup > summary { cursor: pointer; font: bold 16px Georgia, serif; color: #ffe9a8; padding: 6px 0; }
+
+nav button { position: relative; } .navbadge { position: absolute; top: 0; right: 14%; min-width: 16px; padding: 0 4px; line-height: 16px; text-align: center; box-shadow: 0 0 0 2px #1a1420; pointer-events: none; }
