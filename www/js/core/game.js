@@ -106,7 +106,7 @@ export class Game {
   // Foods the eat button can use: the ones in your food slots, or whatever food the bag holds if those have run out.
   foodChoices() {
     const { state } = this;
-    const slotted = [...new Set(state.foods.filter((f) => f && count(state, f) > 0))];
+    const slotted = state.foods.filter(Boolean).map((f) => f.id);
     return slotted.length ? slotted : [...new Set(state.inventory.filter((s) => s && ITEMS[s.id].heal).map((s) => s.id))];
   }
   chosenFood() {

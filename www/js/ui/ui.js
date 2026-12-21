@@ -5,7 +5,9 @@ import { QUESTS } from '../data/quests.js';
 import { maxHp, combatLevel } from '../systems/progression.js';
 import { equip, unequip, assignFood, clearFood, stashAmmo } from '../systems/equipment.js';
 import { isLocked } from '../data/areas.js';
-import { arenaDef, monstersLeft } from '../systems/arena.js';
+import { questAreas } from '../systems/quests.js';
+import { MAP_ORDER } from '../data/areas.js';
+import { arenaDef, monstersLeft, useArenaObject } from '../systems/arena.js';
 import { count, sortInventory, moveSlot } from '../systems/inventory.js';
 import { deposit, depositItem, depositMany, withdraw } from '../systems/stash.js';
 import { takeQuest, dropQuest } from '../systems/board.js';
@@ -155,6 +157,7 @@ export class UI {
     on('gathered', () => audio.play('pickup'));
     on('telegraph', () => audio.play('boss'));
     on('death', ({ cause }) => this.toast(g.area.arena ? `You fell in the arena to ${cause}. The run is lost: no chest. Waking in Greyhaven.` : `You were slain by ${cause}. Waking in Greyhaven, nothing lost.`, 'danger'));
+    on('confirmLeave', () => this.modal(`<h2>Leave without your chest?</h2><p>You have not opened the arena chest. <b>Leave now and all of its loot is lost.</b></p><div class="actions">${btn('Go back', 'dismiss')}${btn('Leave anyway', 'arenaleave', '', 'danger')}</div>`));
     on('confirmExit', ({ exit }) => this.confirmArena(exit));
     on('regionUnlocked', ({ title }) => { this.toast(title, 'level'); audio.play('rare'); changed(); });
     on('arenaWave', ({ wave, total, boss }) => { audio.play(boss ? 'boss' : 'waypoint'); changed(); });
@@ -198,8 +201,7 @@ export class UI {
   confirmArena(exit) {
     const def = ARENAS[exit.confirm];
     this.modal(`<h2>Enter ${esc(def.name)}?</h2>
-      <p><b>Once you go in you cannot leave.</b> The doors seal behind you: no portal, no teleport, no walking out. You get out by beating all ${def.waves.length} waves, or by falling.</p>
-      <p><small class="dim">Monsters drop nothing in here. Win and a chest appears beside the way out, filled from what you slew${this.game.state.arenaWins[def.id] ? '' : `, plus ${def.renown} renown for your first victory`}. If you fall you wake in town and the run is lost: no chest, no renown. Eat and use abilities as you like.</small></p>
+      <p>You cannot leave until you have died or defeated the arena.</p>
       <div class="actions">${btn('Not yet', 'dismiss')}${btn('Enter the arena', 'arenayes', exit.confirm, 'danger')}</div>`);
   }
 
@@ -239,12 +241,11 @@ export class UI {
     const box = document.createElement('div');
     box.className = `dropfx rank${rank}`;
     box.style.setProperty('--c', r.color);
-    const sparks = Array.from({ length: rank >= 3 ? 22 : 10 }, (_, k) => `<i style="--a:${Math.round((k / (rank >= 3 ? 22 : 10)) * 360)}deg;--d:${70 + (k * 37) % 90}px;--t:${(k % 5) * 0.06}s"></i>`).join('');
-    box.innerHTML = `<div class="flash"></div><div class="rays"></div><div class="card3"><small>${rank >= 5 ? '✦ UNIQUE DROP ✦' : rank >= 4 ? '✦ LEGENDARY DROP ✦' : rank >= 3 ? '✦ EPIC DROP ✦' : 'RARE DROP'}</small><div class="ico"><img src="${iconURL(id)}" alt="">${sparks}</div><h2>${esc(item.name)}</h2><em>${r.name}</em></div>`;
+    box.innerHTML = `<img src="${iconURL(id)}" alt=""><div><small>${rank >= 5 ? 'UNIQUE DROP' : rank >= 4 ? 'LEGENDARY DROP' : rank >= 3 ? 'EPIC DROP' : 'RARE DROP'}</small><b>${esc(item.name)}</b></div>`;
     document.body.append(box);
     const done = () => { box.classList.add('out'); setTimeout(() => { box.remove(); this.nextDrop(); }, 350); };
     box.addEventListener('pointerdown', (e) => { e.stopPropagation(); done(); });
-    setTimeout(done, rank >= 3 ? 3600 : 2400);
+    setTimeout(done, rank >= 3 ? 2600 : 1800);
   }
   modal(html, onYes) { this.onYes = onYes; $('#modal').innerHTML = `<div>${html}</div>`; $('#modal').hidden = false; }
   // ---- In-app updates (Android app only)
@@ -428,6 +429,7 @@ export class UI {
       }
       case 'eat': g.eat(arg || undefined); this.closeItem(); return after();
       case 'dodge': g.dodge(); return;
+      case 'arenaleave': this.dismissModal?.(); $('#modal').hidden = true; useArenaObject(g, 'arenaportal', true); return;
       case 'arenayes': {
         $('#modal').hidden = true;
         const exit = g.area.exits.find((e) => e.confirm === arg);
@@ -436,7 +438,7 @@ export class UI {
       }
       case 'equipfood': if (assignFood(g, arg)) this.closeItem(); return after();
       case 'clearfood': clearFood(g, Number(arg)); this.closeItem(); return after();
-      case 'foodslot': return g.state.foods[Number(arg)] && this.showItem({ id: g.state.foods[Number(arg)], food: Number(arg) });
+      case 'foodslot': return g.state.foods[Number(arg)] && this.showItem({ id: g.state.foods[Number(arg)].id, food: Number(arg) });
       case 'ammoslot': return g.state.ammo && this.showItem({ id: g.state.ammo.id, ammo: true });
       case 'stashammo': stashAmmo(g); this.closeItem(); return after();
       case 'portal': this.close(); g.portal(); return;
@@ -486,6 +488,18 @@ export class UI {
   }
 
   // The eat button shows what you are about to eat and what it gives back.
+  // Small quest markers at the screen edge, pointing the way to other areas that hold something for an open quest.
+  updateQuestDirs() {
+    const g = this.game, here = MAP_ORDER.indexOf(g.area.id);
+    const dirs = { left: 0, right: 0 };
+    if (!g.dead) for (const id of questAreas(g.state, g.area.id)) dirs[MAP_ORDER.indexOf(id) < here ? 'left' : 'right']++;
+    const sig = `${dirs.left}:${dirs.right}`;
+    if (sig === this.qdirSig) return;
+    this.qdirSig = sig;
+    let box = $('#qdirs');
+    if (!box) { box = document.createElement('div'); box.id = 'qdirs'; document.body.append(box); }
+    box.innerHTML = ['left', 'right'].map((d) => (dirs[d] ? `<div class="qdir ${d}" aria-label="Quest ${d}"><b>!</b><i>${d === 'left' ? '◀' : '▶'}</i></div>` : '')).join('');
+  }
   updateFood() {
     const { state } = this.game, id = this.game.chosenFood();
     const html = id ? `<img src="${iconURL(id)}" alt="${esc(ITEMS[id].name)}"><span><b class="hp">+${ITEMS[id].heal} HP</b><b class="mp">+${ITEMS[id].mana} MP</b></span><i>${count(state, id)}</i>` : '<span>No food</span>';
@@ -540,7 +554,7 @@ export class UI {
         if (el && el.textContent !== text) el.textContent = text;
       }
     }
-    const away = g.monsters.find((m) => m.def.boss && !m.alive), timer = $('#bosstimer');
+    const away = g.monsters.find((m) => m.def.boss && !m.alive && Number.isFinite(m.def.respawn)), timer = $('#bosstimer');
     if (away) {
       const sec = Math.ceil(away.respawnIn / 1000), text = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8.5"/><path d="M12 8v5l3 2M9 2.5h6"/></svg><span>${away.def.name}<b>${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}</b></span>`;
       if (timer.dataset.t !== text) { timer.innerHTML = text; timer.dataset.t = text; }
@@ -565,6 +579,7 @@ export class UI {
     const have = repOf(state), next = nextTier(state, g.area.region), prev = [...REP_TIERS].reverse().find((t) => t.at <= have)?.at || 0;
     $('#repbar').innerHTML = `<b>★ ${REGIONS[g.area.region].name}</b><small>${have.toLocaleString('en-US')}${next ? ` / ${next.at.toLocaleString('en-US')}` : ''}</small>${bar(next ? (have - prev) / (next.at - prev) : 1, '#f2c14e')}`;
     this.updateFood();
+    this.updateQuestDirs();
     $('#dodge').hidden = !tele;
     $('#portal').hidden = !!g.area.safe || !!g.area.noEscape;
     if (redraw) {

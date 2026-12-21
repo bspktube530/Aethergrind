@@ -14,7 +14,23 @@ export const SAVE_VERSION = 4;
 export const EQUIP_SLOTS = ['cape', 'head', 'neck', 'weapon', 'body', 'shield', 'ring1', 'legs', 'ring2', 'hands', 'feet', 'axe', 'pick', 'rod'];
 export const slotFits = (slot, id) => !!ITEMS[id] && (slot.startsWith('ring') ? ITEMS[id].slot === 'ring' : ITEMS[id].slot === slot);
 
+// Food already in the bag moves into empty food slots (one kind per slot).
+function autoSlotFoods(s) {
+  for (let i = 0; i < s.foods.length; i++) {
+    if (s.foods[i]) continue;
+    const k = s.inventory.findIndex((x) => x && ITEMS[x.id]?.heal && !s.foods.some((f) => f?.id === x.id));
+    if (k < 0) break;
+    const id = s.inventory[k].id; let q = 0;
+    s.inventory.forEach((x, j) => { if (x?.id === id) { q += x.qty; s.inventory[j] = null; } });
+    s.foods[i] = { id, qty: q };
+  }
+}
 export function newState() {
+  const s = baseState();
+  autoSlotFoods(s);
+  return s;
+}
+function baseState() {
   const inv = new Array(CONFIG.inventorySize).fill(null);
   inv[0] = { id: 'rusty_sword', qty: 1 };
   inv[1] = { id: 'bread', qty: 5 };
@@ -69,10 +85,17 @@ export function migrate(saved) {
     s.ammo = { id: slot.id, qty: (s.ammo?.qty || 0) + slot.qty };
     s.inventory[i] = null;
   });
-  s.foods = [0, 1, 2].map((i) => (ITEMS[saved.foods?.[i]]?.heal ? saved.foods[i] : null));
+  s.foods = [0, 1, 2].map((i) => {
+    const f = saved.foods?.[i];
+    if (typeof f === 'string' && ITEMS[f]?.heal) {   // older saves: the slot only named a food that stayed in the bag
+      let q = 0; s.inventory.forEach((slot, k) => { if (slot?.id === f) { q += slot.qty; s.inventory[k] = null; } });
+      return q ? { id: f, qty: q } : null;
+    }
+    return f && ITEMS[f.id]?.heal && Number.isInteger(f.qty) && f.qty > 0 ? { id: f.id, qty: f.qty } : null;
+  });
   s.arenaWins = Object.fromEntries(Object.entries(saved.arenaWins || {}).filter(([k, v]) => ARENAS[k] && Number.isInteger(v) && v > 0));
   const run = saved.arena;
-  s.arena = run && ARENAS[run.id] && ['fight', 'won'].includes(run.phase) ? { id: run.id, phase: run.phase, wave: num(run.wave, 0), kills: Object.fromEntries(Object.entries(run.kills || {}).filter(([k, v]) => MONSTERS[k] && v > 0)), chest: Array.isArray(run.chest) ? run.chest.map(stack).filter(Boolean) : null, opened: !!run.opened } : null;
+  s.arena = run && ARENAS[run.id] && ['fight', 'won'].includes(run.phase) ? { id: run.id, phase: run.phase, wave: num(run.wave, 0), kills: Object.fromEntries(Object.entries(run.kills || {}).filter(([k, v]) => MONSTERS[k] && v > 0)), chest: Array.isArray(run.chest) ? run.chest.map(stack).filter(Boolean) : null, opened: !!run.opened, dir: run.dir === -1 ? -1 : 1 } : null;
   s.stash = {};
   for (const [id, n] of Object.entries(saved.stash || {})) if (ITEMS[id] && Number.isInteger(n) && n > 0) s.stash[id] = n;
   // Older saves carried tools in the bag: move the best of each into its tool slot.
@@ -106,5 +129,6 @@ export function migrate(saved) {
   if (AREAS[s.area].arena && (!s.arena || ARENAS[s.arena.id].area !== s.area)) { s.area = ARENAS[Object.keys(ARENAS).find((k) => ARENAS[k].area === s.area)].returnTo.area; s.x = AREAS[s.area].waypoints[0].x; s.arena = null; }
   s.x = Math.min(num(s.x, base.x), AREAS[s.area].width - 60);
   s.version = SAVE_VERSION;
+  autoSlotFoods(s);
   return s;
 }

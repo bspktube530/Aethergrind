@@ -89,17 +89,17 @@ Object.assign(MONSTERS, {
 
   // ---- Arena monsters. They never respawn and drop nothing on the spot: the arena chest rolls these tables instead.
   pit_spiderling: {
-    name: 'Pit Spiderling', level: 14, hp: 40, maxHit: 5, accuracy: 14, defence: 6, speed: 2500, arena: true,
+    name: 'Pit Spiderling', counts: 'young_spider', level: 14, hp: 40, maxHit: 5, accuracy: 14, defence: 6, speed: 2500, arena: true,
     respawn: Infinity, xp: 40, gold: [2, 6], look: { scale: 0.8, body: '#6a5a45', accent: '#ffcf5a', eye: '#ff5a4a' },
     drops: [d('spider_silk', 0.6, 1, 2), d('spider_hide', 0.5, 1, 2), d('spider_fang', 0.3), d('ash_log', 0.2), d('copper_ore', 0.2), d('arrow', 0.2, 5, 15)],
   },
   pit_stalker: {
-    name: 'Pit Stalker', level: 22, hp: 70, maxHit: 8, accuracy: 22, defence: 12, speed: 2500, arena: true,
+    name: 'Pit Stalker', counts: 'forest_spider', level: 22, hp: 70, maxHit: 8, accuracy: 22, defence: 12, speed: 2500, arena: true,
     respawn: Infinity, xp: 80, gold: [5, 12], look: { scale: 1.1, body: '#4d5a7a', accent: '#d9e4ff', eye: '#7affd9' },
     drops: [d('spider_silk', 0.7, 1, 3), d('spider_hide', 0.6, 1, 2), d('venom_sac', 0.2), d('dusk_log', 0.25, 1, 2), d('iron_ore', 0.3, 1, 2), d('nightbloom', 0.2), d('rough_gem', 0.06)],
   },
   pit_broodguard: {
-    name: 'Pit Broodguard', level: 30, hp: 120, maxHit: 11, accuracy: 30, defence: 18, speed: 2800, arena: true,
+    name: 'Pit Broodguard', counts: 'webland_spider', level: 30, hp: 120, maxHit: 11, accuracy: 30, defence: 18, speed: 2800, arena: true,
     respawn: Infinity, xp: 150, gold: [12, 28], look: { scale: 1.5, body: '#6a2a42', accent: '#ffb03c', eye: '#ffef5a', spikes: true },
     drops: [d('spider_silk', 0.8, 2, 4), d('spider_hide', 0.7, 1, 3), d('venom_sac', 0.5, 1, 2), d('iron_ore', 0.4, 1, 3), d('brood_hide', 0.12), d('rough_gem', 0.15), d('cooked_mire_eel', 0.2)],
   },
@@ -114,12 +114,12 @@ Object.assign(MONSTERS, {
     drops: [d('pit_laurel', 0.5), d('brood_hide', 0.6, 1, 2), d('spider_silk', 1, 3, 6), d('venom_sac', 0.7, 1, 3), d('rough_gem', 0.4, 1, 2), d('cooked_mire_eel', 0.5, 1, 3)],
   },
   pit_goblin: {
-    name: 'Pit Goblin', level: 44, hp: 140, maxHit: 18, accuracy: 55, defence: 32, speed: 2400, arena: true,
+    name: 'Pit Goblin', counts: 'goblin', level: 44, hp: 140, maxHit: 18, accuracy: 55, defence: 32, speed: 2400, arena: true,
     respawn: Infinity, xp: 200, gold: [20, 50], look: goblin(0.95, '#8aaa4a', '#7a3a2a', 'club', { helm: '#7a7f90' }),
     drops: [d('goblin_hide', 0.7, 1, 3), d('goblin_scrap', 0.6, 1, 3), d('goblin_rags', 0.5, 1, 2), d('goblin_tooth', 0.25), d('bogiron_ore', 0.25, 1, 2), d('gloomcap', 0.2)],
   },
   pit_hobgoblin: {
-    name: 'Pit Hobgoblin', level: 56, hp: 280, maxHit: 26, accuracy: 70, defence: 46, speed: 2700, arena: true,
+    name: 'Pit Hobgoblin', counts: 'hobgoblin', level: 56, hp: 280, maxHit: 26, accuracy: 70, defence: 46, speed: 2700, arena: true,
     respawn: Infinity, xp: 480, gold: [60, 130], look: goblin(1.35, '#b8803c', '#5a2a2a', 'axe', { helm: '#6a6f80', plate: '#7a7f90' }),
     drops: [d('hobgoblin_plate', 0.5, 1, 2), d('hobgoblin_hide', 0.6, 1, 3), d('warbanner_cloth', 0.5, 1, 3), d('blackiron_ore', 0.4, 1, 3), d('hexbloom', 0.25), d('ironbark_log', 0.25, 1, 2), d('rough_gem', 0.15)],
   },

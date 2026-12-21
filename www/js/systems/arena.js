@@ -98,6 +98,7 @@ function win(game) {
   state.arena.phase = 'won';
   state.arena.chest = rollChest(game, def, state.arena.kills);
   state.arena.opened = false;
+  state.arena.dir = state.x < game.area.width / 2 ? 1 : -1;
   const first = !state.arenaWins[def.id];
   state.arenaWins[def.id] = (state.arenaWins[def.id] || 0) + 1;
   state.gold += def.rewardGold;
@@ -111,8 +112,9 @@ function win(game) {
 // Things standing in the arena after the win: the way out, and the chest until it is opened.
 export function arenaObjects(game) {
   if (game.run?.step !== 'won') return [];
-  const mid = game.area.width / 2, out = [{ id: 'arenaportal', x: mid }];
-  if (!game.state.arena.opened) out.push({ id: 'arenachest', x: mid + 80 });
+  // The chest stands in front (nearest the side the player was on) and the portal sits behind it.
+  const mid = game.area.width / 2, dir = game.state.arena.dir || 1, out = [{ id: 'arenaportal', x: mid + dir * 150 }];
+  if (!game.state.arena.opened) out.push({ id: 'arenachest', x: mid - dir * 20 });
   return out;
 }
 
@@ -122,16 +124,16 @@ export function openChest(game) {
   const items = state.arena.chest || [];
   state.arena.opened = true;
   for (const { id, qty } of items) give(game, id, qty, 'drop');
-  game.events.emit('loot', { x: game.area.width / 2 + 80, items, chest: true });
+  game.events.emit('loot', { x: game.area.width / 2 - (game.state.arena.dir || 1) * 20, items, chest: true });
   game.events.emit('arenaChest', { items });
   game.events.emit('changed', {});
   return true;
 }
 
-export function useArenaObject(game, id) {
+export function useArenaObject(game, id, confirmed = false) {
   if (id === 'arenachest') return openChest(game);
   if (id !== 'arenaportal') return false;
-  if (!game.state.arena.opened) { game.events.emit('message', { text: 'Open the chest before you leave.' }); return false; }
+  if (!game.state.arena.opened && !confirmed) { game.events.emit('confirmLeave', {}); return false; }
   leaveArena(game);
   return true;
 }

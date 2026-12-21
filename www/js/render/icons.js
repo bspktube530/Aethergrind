@@ -53,8 +53,8 @@ export function iconURL(id) {
     c.rotate(bow ? -0.6 : 0.75);
     if (bow) c.scale(0.48, 0.48); else { c.scale(0.6, 0.6); c.translate(0, look.kind === 'sword' || look.kind === 'fang' ? 17 : 15); }
     drawWeapon(c, look, 500);
-  } else if (look.shape === 'robe' && look.kind === 'head') { shape(c, look.color, [[-12, 11], [-10, -4], [0, -13], [10, -4], [12, 11], [5, 9], [5, -1], [-5, -1], [-5, 9]]); line(c, look.trim, 2, [[-10, 8], [-8, -3], [0, -10], [8, -3], [10, 8]]); }
-  else if (look.shape === 'robe' && look.kind === 'body') { shape(c, look.color, [[-7, -13], [7, -13], [14, -3], [8, 0], [11, 14], [-11, 14], [-8, 0], [-14, -3]]); line(c, look.trim, 2.5, [[0, -10], [0, 13]]); line(c, look.trim, 2, [[-8, 3], [8, 3]]); }
+  } else if ((look.shape === 'robe' || look.shape === 'brood_robe') && look.kind === 'head') { shape(c, look.color, [[-12, 11], [-10, -4], [0, -13], [10, -4], [12, 11], [5, 9], [5, -1], [-5, -1], [-5, 9]]); line(c, look.trim, 2, [[-10, 8], [-8, -3], [0, -10], [8, -3], [10, 8]]); }
+  else if ((look.shape === 'robe' || look.shape === 'brood_robe') && look.kind === 'body') { shape(c, look.color, [[-7, -13], [7, -13], [14, -3], [8, 0], [11, 14], [-11, 14], [-8, 0], [-14, -3]]); line(c, look.trim, 2.5, [[0, -10], [0, 13]]); line(c, look.trim, 2, [[-8, 3], [8, 3]]); }
   else paint[look.kind](c, look);
   const url = canvas.toDataURL();
   cache.set(id, url);

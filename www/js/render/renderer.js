@@ -5,6 +5,7 @@ import { castEffect, drawEffect } from './effects.js';
 import { bestTool } from '../systems/gathering.js';
 import { skillIcon, iconURL } from './icons.js';
 import { RARITY } from '../data/rarity.js';
+import { questNeeds } from '../systems/quests.js';
 import { isLocked } from '../data/areas.js';
 import { drawBackdrop, drawGround, drawProps, drawLake, drawNode, drawExit, drawWaypoint, drawBoard, drawStash, drawArenaPortal, drawArenaChest } from './scenery.js';
 import { shape, oval, line, glow } from './draw.js';
@@ -23,7 +24,9 @@ export class Renderer {
     if (!w || !h) return;
     this.w = w; this.h = h; this.ratio = ratio;
     this.canvas.width = w * ratio; this.canvas.height = h * ratio;
-    this.scale = Math.max(0.68, Math.min(1.6, w / 420, h / 250));
+    this.baseScale = Math.max(0.68, Math.min(1.6, w / 420, h / 250));
+    this.portrait = h > w;
+    this.scale = this.baseScale * (this.portrait ? (this.zoom ?? 0.84) : 1);
     this.groundY = h - Math.max(36, Math.min(h * 0.2, 150)); // room for the floor under the character
   }
   float(x, y, text, color, big) { this.floats.push({ x, y, text, color, big, age: 0 }); if (this.floats.length > 40) this.floats.shift(); }
@@ -85,6 +88,14 @@ export class Renderer {
     if (this.banner && (this.banner.age += dt) > this.banner.life) this.banner = null;
     this.updateLoot(dt);
     for (const k of ['levelFx', 'rareFx', 'quake', 'arriveFx', 'repFx']) this[k] = Math.max(0, (this[k] || 0) - dt);
+    // Portrait: pulled back while moving, fighting or skilling, easing in after a few idle seconds.
+    const g0 = this.game, busy = g0.moving || g0.target || g0.gather || g0.casting || g0.goal || g0.hunting || g0.monsters.some((m) => m.alive && m.engaged);
+    this.idle = busy ? 0 : (this.idle || 0) + dt;
+    if (this.baseScale && this.portrait) {
+      const goal = this.idle > 3000 ? 0.97 : 0.8;
+      this.zoom = (this.zoom ?? 0.84) + (goal - (this.zoom ?? 0.84)) * Math.min(1, dt / (goal > (this.zoom ?? 0.84) ? 700 : 250));
+      this.scale = this.baseScale * this.zoom;
+    }
     const viewW = this.w / this.scale, area = this.game.area;
     const want = area.width <= viewW ? (area.width - viewW) / 2 : Math.max(0, Math.min(area.width - viewW, this.game.state.x - viewW / 2));
     // Locked to the hero (no lag, no drifting after a stop), and rounded to whole device pixels so scenery never shimmers.
@@ -167,7 +178,7 @@ export class Renderer {
         c.fillStyle = '#e5484d'; c.fillRect(-20, y - 3, 40 * (m.hp / m.def.hp), 4);
       }
     });
-    for (const m of g.monsters) if (m.def.boss && !m.alive) at(m.x, () => {      // where the boss will return
+    for (const m of g.monsters) if (m.def.boss && !m.alive && Number.isFinite(m.def.respawn)) at(m.x, () => {      // where the boss will return
       const sec = Math.ceil(m.respawnIn / 1000), p = 1 - m.respawnIn / m.def.respawn;
       c.globalAlpha = 0.5 + Math.sin(t / 300) * 0.15; oval(c, '#0000', 0, 0, 60, 10, '#b14bff'); c.globalAlpha = 1;
       oval(c, '#1c1420e0', 0, -52, 19, 19); c.strokeStyle = '#b14bff'; c.lineWidth = 3; c.beginPath(); c.arc(0, -52, 15, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2); c.stroke();
@@ -311,14 +322,23 @@ export class Renderer {
     const g = this.game, out = [];
     const add = (x, y, kind, goal, extra) => out.push({ x, y, kind, goal, ...extra });
     for (const e of g.area.exits) { const left = (e.dir || (e.x < 100 ? 'left' : 'right')) === 'left'; add(e.x + (left ? 26 : -26), -100, left ? 'left' : 'right', { type: 'exit', ref: e, x: e.x }); }
+    const need = questNeeds(g.state);
     for (const n of g.nodes) {
       if (n.depleted > 0 || g.gather?.node === n) continue;
-      const k = n.def.look.kind;
-      add(n.x, k === 'tree' ? -160 : k === 'water' ? -52 : -76, 'skill', { type: 'node', ref: n, x: n.x }, { skill: n.def.skill });
+      const k = n.def.look.kind, y = k === 'tree' ? -160 : k === 'water' ? -52 : -76;
+      add(n.x, y, 'skill', { type: 'node', ref: n, x: n.x }, { skill: n.def.skill });
+      if (need.items.has(n.def.item)) add(n.x, y - 30, '!', { type: 'node', ref: n, x: n.x });
     }
     for (const s of g.area.npcs) add(s.x, -110, this.questMark?.(s.id) || 'chat', { type: 'npc', ref: s.id, x: s.x });
     for (const o of g.objects) add(o.x, o.id === 'board' ? -128 : o.id === 'arenaportal' ? -150 : -76, o.id === 'board' ? (g.state.board.slots.some((q) => q && !q.taken) ? '!' : 'board') : o.id === 'arenaportal' ? 'right' : 'chest', { type: 'object', ref: o.id, x: o.x });
-    for (const m of g.monsters) if (m.alive && g.target !== m) add(m.x, m.def.boss ? -150 : -40 * m.def.look.scale - 40, 'fight', { type: 'monster', ref: m, x: m.x });
+    // While auto hunting, the fight buttons over the kind you are already fighting get out of the way.
+    const hunted = g.state.settings.autoHunt ? (g.target?.type || g.hunting || null) : null;
+    for (const m of g.monsters) {
+      if (!m.alive || g.target === m) continue;
+      const y = m.def.boss ? -150 : -40 * m.def.look.scale - 40, wanted = need.kills.has(m.type) || need.kills.has(m.def.counts) || (need.items.size && m.def.drops.some((d) => need.items.has(d.item)));
+      if (hunted !== m.type) add(m.x, y, 'fight', { type: 'monster', ref: m, x: m.x });
+      if (wanted) add(m.x, (hunted === m.type ? y : y - 30), '!', { type: 'monster', ref: m, x: m.x });
+    }
     return out;
   }
   drawSymbol(c, s, t) {

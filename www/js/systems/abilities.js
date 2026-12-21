@@ -11,7 +11,9 @@ const gearSum = (state, key) => Object.values(state.equipment).reduce((n, id) =>
 export const passive = (state, key) => state.abilities.learned.reduce((n, id) => n + (ABILITIES[id]?.passive?.[key] || 0), 0);
 export const maxMana = (state) => 30 + 2 * level(state, 'magic') + gearSum(state, 'mana') + passive(state, 'mana');
 export const manaRegen = (state) => Math.round((1 + level(state, 'magic') * 0.06 + gearSum(state, 'regen') + passive(state, 'regen')) * 100) / 100; // per second
-export const costOf = (state, a) => Math.max(1, Math.ceil(a.mana * (1 - Math.min(0.4, passive(state, 'cost')))));
+// Abilities cost this many times their listed mana, so keeping a fight going takes food.
+const MANA_USE = 2.2;
+export const costOf = (state, a) => Math.max(1, Math.ceil(a.mana * MANA_USE * (1 - Math.min(0.4, passive(state, 'cost')))));
 export const cooldownOf = (state, a) => Math.round(a.cd * (1 - Math.min(0.4, passive(state, 'cdr'))));
 
 export const earned = (state, tree) => Math.floor(tree === 'melee' ? (level(state, 'attack') + level(state, 'strength')) / 10 : level(state, tree) / 5);

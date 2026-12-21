@@ -29,17 +29,30 @@ function tone(freq, dur, { type = 'square', gain = 0.12, to, delay = 0, out = sf
   g.gain.setValueAtTime(gain, at); g.gain.exponentialRampToValueAtTime(0.001, at + dur);
   osc.connect(g).connect(out); osc.start(at); osc.stop(at + dur);
 }
+// Filtered noise gives the airy, physical part of a sound (swishes, thuds, whooshes) that plain tones cannot.
+let noiseBuf;
+function noise(dur, { filter = 'bandpass', from = 1000, to = from, q = 1, gain = 0.2, delay = 0, attack = 0.005, out = sfxGain } = {}) {
+  noiseBuf ||= (() => { const b = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; })();
+  const at = ctx.currentTime + delay, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  src.buffer = noiseBuf; src.loop = true; f.type = filter; f.Q.value = q;
+  f.frequency.setValueAtTime(from, at); f.frequency.exponentialRampToValueAtTime(Math.max(20, to), at + dur);
+  g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(gain, at + attack); g.gain.exponentialRampToValueAtTime(0.001, at + dur);
+  src.connect(f).connect(g).connect(out); src.start(at, Math.random() * 0.5); src.stop(at + dur + 0.02);
+}
 const chord = (notes, step, opts) => notes.forEach((f, i) => tone(f, 0.22, { ...opts, delay: i * step }));
 const SOUNDS = {
   click: () => tone(520, 0.05, { gain: 0.05 }),
   pickup: () => chord([660, 880], 0.06, { gain: 0.07 }),
   gold: () => chord([1200, 1600], 0.05, { type: 'triangle' }),
-  chop: () => tone(160, 0.09, { type: 'sawtooth', to: 70 }),
-  melee: () => tone(240, 0.1, { type: 'sawtooth', to: 60 }),
-  ranged: () => tone(900, 0.12, { type: 'triangle', to: 250 }),
-  magic: () => tone(300, 0.28, { type: 'sine', to: 1100, gain: 0.18 }),
-  hurt: () => tone(130, 0.14, { to: 60 }),
-  death: () => tone(320, 0.35, { type: 'sawtooth', to: 40 }),
+  chop: () => { noise(0.09, { filter: 'lowpass', from: 900, to: 200, gain: 0.35 }); tone(95, 0.12, { type: 'sine', to: 55, gain: 0.3 }); noise(0.03, { filter: 'highpass', from: 3000, gain: 0.08 }); },
+  // Sword: an airy swish, then steel meeting something solid.
+  melee: () => { noise(0.2, { from: 700, to: 3800, q: 0.9, gain: 0.22, attack: 0.07 }); noise(0.05, { filter: 'highpass', from: 2500, gain: 0.2, delay: 0.14 }); tone(140, 0.14, { type: 'sine', to: 60, gain: 0.3, delay: 0.14 }); tone(1900, 0.1, { type: 'triangle', gain: 0.025, delay: 0.14 }); },
+  // Bow: the string snaps, the limbs thrum, the arrow hisses away.
+  ranged: () => { tone(210, 0.16, { type: 'triangle', to: 150, gain: 0.22 }); tone(420, 0.1, { type: 'sine', to: 300, gain: 0.07 }); noise(0.025, { filter: 'highpass', from: 4000, gain: 0.18 }); noise(0.3, { filter: 'bandpass', from: 5200, to: 1800, q: 1.4, gain: 0.1, delay: 0.03, attack: 0.04 }); },
+  // Magic: a rising airy swell with a soft bell shimmer on top.
+  magic: () => { noise(0.45, { from: 300, to: 2600, q: 2, gain: 0.2, attack: 0.18 }); tone(392, 0.5, { type: 'sine', gain: 0.07, delay: 0.1 }); tone(587, 0.5, { type: 'sine', gain: 0.05, delay: 0.14 }); tone(1175, 0.6, { type: 'sine', gain: 0.03, delay: 0.18 }); },
+  hurt: () => { tone(90, 0.16, { type: 'sine', to: 50, gain: 0.35 }); noise(0.12, { filter: 'lowpass', from: 1100, to: 250, gain: 0.3 }); },
+  death: () => { tone(160, 0.6, { type: 'sine', to: 40, gain: 0.3 }); noise(0.5, { filter: 'lowpass', from: 1500, to: 120, gain: 0.25 }); },
   levelup: () => chord([523, 659, 784, 1047], 0.11, { type: 'triangle', gain: 0.18 }),
   rare: () => chord([784, 988, 1175, 1568, 1175, 1568], 0.13, { type: 'triangle', gain: 0.22 }),
   waypoint: () => chord([392, 523, 659, 784, 1047], 0.09, { type: 'sine', gain: 0.22 }),

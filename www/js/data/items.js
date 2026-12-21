@@ -137,7 +137,7 @@ export const BROOD_PIECES = [
   ['feet', ['Broodplate Sabatons', 'Broodstalker Boots', 'Broodweave Slippers'], 1, [[11, 0, 1], [7, 2, 1], [4, 2, 1]]],
   ['hands', ['Broodplate Gauntlets', 'Broodstalker Gloves', 'Broodweave Gloves'], 1, [[8, 0, 2], [5, 3, 2], [3, 3, 2]]],
 ];
-export const BROOD_SETS = [['melee', 'brood_melee', '#4a2a5e', '#ff8a3c', 'plate', 10], ['ranged', 'brood_range', '#3f5a3a', '#c14bff', 'leather', 5], ['magic', 'brood_magic', '#5a2a86', '#ff7af0', 'robe', 5]];
+export const BROOD_SETS = [['melee', 'brood_melee', '#4a2a5e', '#ff8a3c', 'brood_plate', 10], ['ranged', 'brood_range', '#3f5a3a', '#c14bff', 'brood_leather', 5], ['magic', 'brood_magic', '#5a2a86', '#ff7af0', 'brood_robe', 5]];
 BROOD_SETS.forEach(([style, key, color, trim, shape, req], s) => {
   for (const [slot, names, , stats] of BROOD_PIECES) ITEMS[`${key}_${slot}`] = gear(slot, style, names[s], stats[s], req, color, trim, shape, { log: true });
 });
@@ -209,4 +209,10 @@ for (const [id, item] of Object.entries(ITEMS)) {
   item.id = id;
   if (item.type === 'tool') item.slot = item.tool; // tools have their own gear slots
   item.sell ??= item.type === 'quest' ? 0 : Math.floor(item.value * 0.4);
+}
+
+// Boss gear glows on the hero, and boss weapons shed particles. The glow takes the piece's trim (or accent) colour.
+for (const [id, it] of Object.entries(ITEMS)) {
+  const boss = /^(brood_(melee|range|magic)_|war_)/.test(id) || ['brood_cape', 'goblin_king_cape', 'broodfang_blade', 'eye_broodmother', 'widowstring_bow'].includes(id);
+  if (boss && it.look) it.look.glow = it.look.trim || it.look.accent || it.look.gem || '#ffd23f';
 }

@@ -3,11 +3,33 @@ import { shape, oval, line, limb, glow, OUTLINE } from './draw.js';
 import { drawWeapon } from './weapons.js';
 import { ITEMS } from '../data/items.js';
 
+const isRobe = (l) => l.shape === 'robe' || l.shape === 'brood_robe';
+// Particles drifting off glowing boss weapons (drawn in the weapon's own space, grip at 0,0).
+function weaponFx(c, color, t) {
+  glow(c, color, 0, -24, 26 + Math.sin(t / 260) * 3);
+  for (let i = 0; i < 7; i++) {
+    const p = (t / 1100 + i / 7) % 1;
+    c.globalAlpha = (1 - p) * 0.9; oval(c, color, Math.sin(i * 2.9 + t / 400) * 7, -6 - p * 44, 1.7 * (1 - p) + 0.5, 1.7 * (1 - p) + 0.5, null); c.globalAlpha = 1;
+  }
+}
+// A soft pulsing aura plus embers for every glowing armour piece worn.
+function armourFx(c, pieces, t) {
+  pieces.forEach((l, i) => {
+    glow(c, l.glow, 0, -34, 30 + Math.sin(t / 420 + i) * 3);
+    for (let k = 0; k < 2; k++) {
+      const p = (t / 1500 + i * 0.31 + k / 2) % 1;
+      c.globalAlpha = (1 - p) * 0.8; oval(c, l.glow, Math.sin(i * 5 + k * 3 + t / 700) * 12, -14 - p * 46, 1.3, 1.3, null); c.globalAlpha = 1;
+    }
+  });
+}
 function head(c, skin, hair, helm, hat) {
   oval(c, skin, 1, -52, 10, 10.5);
   if (helm) {
     shape(c, helm.color, [[-11, -46], [-12, -58], [-5, -65], [6, -64], [12, -56], [3, -55], [1, -47]]);
     line(c, helm.trim, 2.5, [[-8, -59], [9, -59]]);
+    if (helm.shape === 'brood_plate') { for (const x of [-7, 0, 7]) shape(c, helm.trim, [[x - 2, -62], [x, -72], [x + 2, -62]]); line(c, helm.trim, 1.5, [[-10, -50], [-4, -46]]); }
+    else if (helm.shape === 'brood_leather') { shape(c, helm.color, [[-13, -58], [2, -70], [13, -57], [3, -62]]); line(c, helm.trim, 1.2, [[-6, -64], [4, -60], [-3, -56], [6, -54]]); }
+    else if (helm.shape === 'brood_robe') { shape(c, helm.color, [[-14, -48], [-12, -64], [0, -74], [12, -63], [14, -47], [8, -44], [-8, -44]]); oval(c, helm.trim, 1, -60, 2, 2, null); for (const x of [-9, 11]) line(c, helm.trim, 1, [[x, -46], [x + (x < 0 ? -2 : 2), -37]]); }
   } else {
     shape(c, hair, [[-11, -47], [-12, -59], [-4, -65], [7, -63], [12, -55], [4, -58], [-3, -56], [-5, -49]]);
     if (hat) shape(c, hat, [[-15, -57], [16, -57], [6, -61], [1, -76], [-7, -61]]);
@@ -128,11 +150,26 @@ export function drawHero(c, equipment, pose) {
   }
   const armSwing = moving ? Math.sin(t / 75) * 10 : 0;
   if (moving) limb(c, body.color, 4.5, [[-4, -39], [-7 - armSwing * 0.4, -31], [-6 - armSwing, -27]]);   // far arm pumps while running
-  if (body.shape === 'robe') shape(c, body.color, [[-10, -40], [9, -40], [13, -9], [-12 - (moving ? 4 : 0), -9]]);
+  if (isRobe(body)) shape(c, body.color, [[-10, -40], [9, -40], [13, -9], [-12 - (moving ? 4 : 0), -9]]);
   shape(c, body.color, [[-10, -42], [9, -42], [10, -21], [-10, -21]]);
   line(c, body.trim, 2.5, [[-10, -23], [10, -23]]);
-  line(c, body.trim, 2, [[1, -41], [1, body.shape === 'robe' ? -10 : -25]]);
+  line(c, body.trim, 2, [[1, -41], [1, isRobe(body) ? -10 : -25]]);
   if (body.shape === 'plate') for (const x of [-10, 9]) oval(c, body.color, x, -40, 5, 4);
+  if (body.shape === 'brood_plate') {            // chitin plates, spiked shoulders, fang-trimmed waist
+    for (const x of [-11, 10]) { oval(c, body.color, x, -40, 6, 5); shape(c, body.trim, [[x - 2, -43], [x, -52], [x + 2, -43]]); }
+    for (const y of [-36, -30]) line(c, body.trim, 1.5, [[-8, y], [8, y]]);
+    for (const x of [-8, -3, 3, 8]) shape(c, '#f3ead0', [[x - 1.5, -23], [x, -17], [x + 1.5, -23]], null);
+  } else if (body.shape === 'brood_leather') {   // hide straps and a web-stitched cross
+    line(c, body.trim, 1.6, [[-9, -41], [9, -22]]); line(c, body.trim, 1.6, [[9, -41], [-9, -22]]);
+    for (const y of [-34, -28]) oval(c, body.trim, 0, y, 1.4, 1.4, null);
+    shape(c, body.color, [[-11, -42], [-6, -45], [-3, -41]]);
+  } else if (body.shape === 'brood_robe') {      // web-patterned robe with hanging tendrils
+    line(c, body.trim, 1, [[-5, -40], [-7, -12]]); line(c, body.trim, 1, [[6, -40], [8, -12]]);
+    for (const y of [-34, -26, -18]) line(c, body.trim, 0.8, [[-8, y], [8, y + 2]]);
+    for (const x of [-10, -5, 0, 5, 10]) line(c, body.trim, 1.2, [[x, -11], [x + Math.sin(t / 300 + x) * 1.5, -5]]);
+  }
+  const glowing = ['head', 'body', 'legs', 'feet', 'hands', 'cape'].map(eq).filter((l) => l && l.glow);
+  if (glowing.length) armourFx(c, glowing, t);
   const amulet = eq('neck');
   if (amulet) { line(c, amulet.color, 1.2, [[-4, -42], [1, -35], [6, -42]]); oval(c, amulet.trim, 1, -34, 2.5, 2.5); }
   head(c, lich ? '#dfe8d8' : '#f0bd94', lich ? '#9dffc8' : '#8a4b25', lich ? null : eq('head'), null);
@@ -167,7 +204,7 @@ export function drawHero(c, equipment, pose) {
         else limb(c, work.look.head, 3.5, [[-13, -18], [0, -25], [13, -18]]);
       }
     }
-  } else if (w) { c.rotate(angle); c.scale(1.08, 1.08); drawWeapon(c, w.look, t, pull); }
+  } else if (w) { c.rotate(angle); c.scale(1.08, 1.08); drawWeapon(c, w.look, t, pull); if (w.look.glow) weaponFx(c, w.look.glow, t); }
   c.restore();
   oval(c, gloves && !['ring', 'bracelet'].includes(gloves.shape) ? gloves.color : '#f0bd94', hand[0], hand[1], 3.4, 3.4);
   if (gloves?.shape === 'ring') oval(c, gloves.trim, hand[0] + 2, hand[1], 1.3, 1.3, null);

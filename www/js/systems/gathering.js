@@ -3,6 +3,7 @@ import { SKILLS } from '../data/skills.js';
 import { RECIPES } from '../data/nodes.js';
 import { level, addXp } from './progression.js';
 import { count, remove, give, spaceFor } from './inventory.js';
+import { owned, spend } from './stash.js';
 import { notify } from './quests.js';
 import { addRep, dropMultiplier } from './reputation.js';
 
@@ -14,7 +15,7 @@ export function bestTool(state, kind) {
   }
   return best;
 }
-const recipeFor = (state) => RECIPES.find((r) => count(state, r.from) && level(state, 'cooking') >= r.level);
+const recipeFor = (state) => RECIPES.find((r) => owned(state, r.from) && level(state, 'cooking') >= r.level);
 export const spawnNode = (def, x) => ({ def, x, depleted: 0 });
 const TOOL_NAMES = { axe: 'an axe', pick: 'a pickaxe', rod: 'a fishing rod' };
 
@@ -67,7 +68,7 @@ export function updateNodes(game, dt) {
 function cook(game, node) {
   const { state, rng } = game;
   const r = recipeFor(state);
-  remove(state, r.from, 1);
+  spend(state, r.from, 1);
   const burnt = rng() < Math.max(0, r.burn - (level(state, 'cooking') - r.level) * 0.025);
   give(game, burnt ? 'burnt_fish' : r.to, 1);
   if (!burnt) { addXp(game, 'cooking', r.xp); addRep(game, 1 + Math.floor(r.level / 5)); }

@@ -116,7 +116,8 @@ export function kill(game, m, style = 'melee') {
   if (m.def.boss) game.poison = null;
   if (arena) arenaKill(game, m);
   game.events.emit('kill', { monster: m, gold, drops });
-  if (arena) return;
+  // Arena kills still count toward quests and board papers (as the matching wild creature), so repeat runs are never wasted.
+  if (arena) { if (m.def.counts) { notify(game, 'kill', m.def.counts); boardProgress(game, 'kill', m.def.counts); } return; }
   notify(game, 'kill', m.type);
   boardProgress(game, 'kill', m.type);
   addRep(game, m.def.boss ? 40 : 1 + Math.floor(m.def.level / 4));

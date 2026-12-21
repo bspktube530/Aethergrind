@@ -11,16 +11,30 @@ export function stackLimit(id) {
 // Ammunition has its own slot on the equipment screen. It behaves like part of the bag: it counts,
 // is added to and spent from there, as long as the slot is empty or already holds the same ammunition.
 const ammoSlotFor = (state, id) => ITEMS[id].type === 'ammo' && id === 'arrow' && (!state.ammo || state.ammo.id === id);
-export const count = (state, id) => state.inventory.reduce((n, s) => n + (s && s.id === id ? s.qty : 0), 0) + (state.ammo?.id === id ? state.ammo.qty : 0);
+// Food slots hold their own stacks. Food that enters the bag goes into a slot already holding it, else an empty slot.
+const foodSlotFor = (state, id) => {
+  if (!ITEMS[id].heal || !state.foods) return -1;
+  const same = state.foods.findIndex((f) => f?.id === id && f.qty < stackLimit(id));
+  return same >= 0 ? same : state.foods.findIndex((f) => !f);
+};
+export const count = (state, id) => state.inventory.reduce((n, s) => n + (s && s.id === id ? s.qty : 0), 0) + (state.ammo?.id === id ? state.ammo.qty : 0) + (state.foods || []).reduce((n, f) => n + (f?.id === id ? f.qty : 0), 0);
 export const spaceFor = (state, id) => {
   const limit = stackLimit(id);
-  const bag = state.inventory.reduce((n, s) => n + (!s ? limit : s.id === id ? limit - s.qty : 0), 0);
-  return ammoSlotFor(state, id) ? bag + limit - (state.ammo?.qty || 0) : bag;
+  let space = state.inventory.reduce((n, s) => n + (!s ? limit : s.id === id ? limit - s.qty : 0), 0);
+  if (ammoSlotFor(state, id)) space += limit - (state.ammo?.qty || 0);
+  if (ITEMS[id].heal) for (const f of state.foods || []) space += !f ? limit : f.id === id ? limit - f.qty : 0;
+  return space;
 };
 
 // Returns how many did NOT fit.
-export function add(state, id, qty = 1) {
+export function add(state, id, qty = 1, toBagOnly = false) {
   const limit = stackLimit(id);
+  while (qty && !toBagOnly) {
+    const i = foodSlotFor(state, id);
+    if (i < 0) break;
+    const n = Math.min(qty, limit - (state.foods[i]?.qty || 0));
+    state.foods[i] = { id, qty: (state.foods[i]?.qty || 0) + n }; qty -= n;
+  }
   if (ammoSlotFor(state, id)) {
     const n = Math.min(qty, limit - (state.ammo?.qty || 0));
     if (n > 0) { state.ammo = { id, qty: (state.ammo?.qty || 0) + n }; qty -= n; }
@@ -37,6 +51,13 @@ export function add(state, id, qty = 1) {
 // All or nothing.
 export function remove(state, id, qty = 1) {
   if (qty <= 0 || count(state, id) < qty) return false;
+  for (let i = 0; i < (state.foods || []).length && qty; i++) {
+    const f = state.foods[i];
+    if (f?.id !== id) continue;
+    const n = Math.min(qty, f.qty);
+    f.qty -= n; qty -= n;
+    if (!f.qty) state.foods[i] = null;
+  }
   if (state.ammo?.id === id) {
     const n = Math.min(qty, state.ammo.qty);
     state.ammo.qty -= n; qty -= n;

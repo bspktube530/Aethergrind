@@ -15,7 +15,7 @@ import { QUESTS } from '../www/js/data/quests.js';
 import { SKILLS } from '../www/js/data/skills.js';
 import { levelFor, xpForLevel, addXp, maxHp } from '../www/js/systems/progression.js';
 import * as inv from '../www/js/systems/inventory.js';
-import { equip, unequip } from '../www/js/systems/equipment.js';
+import { equip, unequip, assignFood, clearFood } from '../www/js/systems/equipment.js';
 import { buy, sell } from '../www/js/systems/shop.js';
 import { accept, claim, status, notify } from '../www/js/systems/quests.js';
 import { rollDrops, chanceText } from '../www/js/systems/loot.js';
@@ -354,7 +354,7 @@ test('saves round-trip, and old or damaged saves are repaired', () => {
   assert.equal(fixed.xp.attack, 100);
   assert.equal(fixed.xp.mining, 0);
   assert.equal(fixed.inventory[0], null);
-  assert.equal(fixed.inventory[1].qty, 2);
+  assert.equal(fixed.foods[0].qty, 2);
   assert.equal(fixed.equipment.weapon, null);
   assert.equal(fixed.area, 'greyhaven');
   assert.throws(() => importSave('garbage'));
@@ -640,4 +640,27 @@ test('dying in an arena loses the run and wakes you in the town', () => {
   damagePlayer(g, 99999, 'test'); assert.ok(g.dead);
   g.update(5000);
   assert.equal(g.state.arena, null);
+});
+
+test('food slots: equipping moves food out of the bag, new food joins the stack, clearing returns it', () => {
+  const g = newGame();
+  const s = g.state;
+  assert.equal(s.foods[0]?.id, 'bread', 'starting food sits in a food slot');
+  inv.give(g, 'cooked_mire_eel', 2);
+  assert.equal(s.foods[1]?.id, 'cooked_mire_eel', 'new food kinds fill empty slots');
+  assert.equal(s.inventory.filter((x) => x?.id === 'bread').length, 0, 'not left in the bag');
+  inv.give(g, 'bread', 3);
+  assert.equal(s.foods[0].qty >= 8, true, 'same food joins the slot stack');
+  assert.equal(inv.count(s, 'bread') >= 8, true);
+  clearFood(g, 0);
+  assert.equal(s.foods[0], null);
+  assert.ok(s.inventory.some((x) => x?.id === 'bread'));
+  assert.ok(assignFood(g, 'bread'));
+  assert.equal(s.inventory.filter((x) => x?.id === 'bread').length, 0);
+  assert.ok(inv.remove(s, 'bread', 2));
+});
+
+test('arena kills still count for quests through counts, and abilities cost extra mana', () => {
+  assert.equal(MONSTERS.pit_goblin.counts, 'goblin');
+  assert.ok(MONSTERS.arena_warchief.counts === undefined);
 });

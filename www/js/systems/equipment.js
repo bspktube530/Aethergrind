@@ -42,19 +42,28 @@ export function unequip(game, slot) {
   return true;
 }
 
-// Food slots hold a favourite food; the food itself stays in the bag and is eaten from there.
+// Food slots hold stacks of their own: equipping moves the food out of the bag, and new food of the same kind joins the stack.
 export function assignFood(game, id) {
   const { state } = game;
   if (!ITEMS[id]?.heal) return false;
-  if (state.foods.includes(id)) { game.events.emit('message', { text: `${ITEMS[id].name} is already in a food slot.` }); return false; }
-  let i = state.foods.indexOf(null);
-  if (i < 0) i = state.foods.findIndex((f) => !count(state, f));
-  if (i < 0) i = 0;
-  state.foods[i] = id;
+  if (state.foods.some((f) => f?.id === id)) { game.events.emit('message', { text: `${ITEMS[id].name} is already in a food slot.` }); return false; }
+  const i = state.foods.indexOf(null);
+  if (i < 0) { game.events.emit('message', { text: 'All food slots are full. Remove one first.' }); return false; }
+  const have = state.inventory.reduce((n, s) => n + (s?.id === id ? s.qty : 0), 0);
+  if (!have) return false;
+  for (let k = 0; k < state.inventory.length; k++) if (state.inventory[k]?.id === id) state.inventory[k] = null;
+  state.foods[i] = { id, qty: have };
   game.events.emit('changed', {});
   return true;
 }
-export function clearFood(game, i) { game.state.foods[i] = null; game.events.emit('changed', {}); }
+export function clearFood(game, i) {
+  const { state } = game, f = state.foods[i];
+  if (!f) return;
+  state.foods[i] = null;
+  const left = add(state, f.id, f.qty, true);
+  if (left) { state.stash[f.id] = (state.stash[f.id] || 0) + left; game.events.emit('message', { text: 'Bag full: the rest went to your stash.' }); }
+  game.events.emit('changed', {});
+}
 // Ammunition goes to the stash (it would walk straight back into the slot if it went to the bag).
 export function stashAmmo(game) {
   const { state } = game;

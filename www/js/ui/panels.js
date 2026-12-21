@@ -114,8 +114,8 @@ export function bag(ui) {
   const ammo = state.ammo
     ? `<button class="slot worn item ammo ${ITEMS[state.ammo.id].rarity}" style="${rc(state.ammo.id)}" data-act="ammoslot" aria-label="Ammunition: ${esc(ITEMS[state.ammo.id].name)}">${icon(state.ammo.id)}<b>${state.ammo.qty.toLocaleString('en-US')}</b></button>`
     : `<div class="slot empty ammo" role="img" aria-label="Empty ammo slot"><img class="ghost" src="${iconURL(GHOSTS.ammo)}" alt=""></div>`;
-  const foods = state.foods.map((id, i) => (id
-    ? `<button class="slot worn item food${i + 1} ${ITEMS[id].rarity} ${count(state, id) ? '' : 'poor'}" style="${rc(id)}" data-act="foodslot" data-arg="${i}" aria-label="Food slot: ${esc(ITEMS[id].name)}">${icon(id)}<b>${count(state, id)}</b></button>`
+  const foods = state.foods.map((f, i) => (f
+    ? `<button class="slot worn item food${i + 1} ${ITEMS[f.id].rarity}" style="${rc(f.id)}" data-act="foodslot" data-arg="${i}" aria-label="Food slot: ${esc(ITEMS[f.id].name)}">${icon(f.id)}<b>${f.qty}</b></button>`
     : `<div class="slot empty food${i + 1}" role="img" aria-label="Empty food slot"><img class="ghost" src="${iconURL(GHOSTS.food)}" alt=""></div>`)).join('');
   const cells = state.inventory.map((it, i) => (it ? cell(it.id, it.qty, 'select', i, `data-slot="${i}"`) : `<div class="slot" data-slot="${i}"></div>`)).join('');
   return `<div class="power"><span>POWER LEVEL</span><b>${p.total}</b><small>gear ${p.gear} + ${STYLE_NAMES[p.style].toLowerCase()} skills ${p.skills}</small></div>
