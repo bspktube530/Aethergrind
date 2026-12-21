@@ -36,10 +36,13 @@ function road([from, to], state) {
   return `<path d="M${x1} ${y1} Q${mx} ${my} ${x2} ${y2}" fill="none" stroke="${off ? '#9aa5ad' : '#f1e2b0'}" stroke-width="5" stroke-dasharray="3 12" stroke-linecap="round" opacity="${off ? 0.55 : 0.95}"/>`;
 }
 
+const BOX = {"arena": [43, 53, 348, 247], "greyhaven": [428, 130, 339, 241], "woods": [168, 315, 340, 239], "nest": [510, 406, 318, 234], "pit": [36, 567, 299, 214], "brindlewick": [349, 605, 322, 266], "mire": [103, 838, 349, 234], "warcamp": [488, 853, 333, 258]};
 function island(ui, id) {
-  const { area, state } = ui.game, { c: [cx, cy], r: [rx, ry] } = ISLES[id], sel = ui.zone === id;
-  return `<div class="isle ${dimmed(state, id) ? 'locked' : ''} ${sel ? 'sel' : ''} ${sel && ui.popZone ? 'pop' : ''} ${ui.zone && !sel ? 'faded' : ''}" data-act="zone" data-arg="${id}" role="button" aria-label="${AREAS[id].name}"
-    style="clip-path:ellipse(${pct(rx, W)} ${pct(ry, H)} at ${pct(cx, W)} ${pct(cy, H)});--ox:${pct(cx, W)};--oy:${pct(cy, H)}"></div>`;
+  const { state } = ui.game, { c: [cx, cy], r: [rx, ry] } = ISLES[id], [bx, by, bw, bh] = BOX[id], sel = ui.zone === id;
+  const cls = `${dimmed(state, id) ? 'locked' : ''} ${sel ? 'sel' : ''} ${sel && ui.popZone ? 'pop' : ''} ${ui.zone && !sel ? 'faded' : ''}`;
+  // the painted island (never takes taps) and an invisible oval over it that does
+  return `<div class="isle ${cls}" style="left:${pct(bx, W)};top:${pct(by, H)};width:${pct(bw, W)};height:${pct(bh, H)};background-image:url(img/isle_${id}.png)"></div>
+    <div class="ishit" data-act="zone" data-arg="${id}" role="button" aria-label="${AREAS[id].name}" style="clip-path:ellipse(${pct(rx, W)} ${pct(ry, H)} at ${pct(cx, W)} ${pct(cy, H)})"></div>`;
 }
 function tag(ui, id) {
   const { area, state } = ui.game, [lx, ly] = ISLES[id].label, sel = ui.zone === id, off = dimmed(state, id);
