@@ -74,7 +74,11 @@ export const ITEMS = {
   iron_pick:   thing('tool', 'Iron Pickaxe', 160, { kind: 'pick', head: '#c9d2dd' }, { tool: 'pick', power: 1 }),
   fishing_rod: thing('tool', 'Fishing Rod', 15, { kind: 'rod' }, { tool: 'rod', power: 0 }),
 
-  arrow:       thing('ammo', 'Ash Arrows', 2, { kind: 'arrow' }, { sell: 0 }),
+  arrow:       thing('ammo', 'Ash Arrows', 2, { kind: 'arrow' }, { sell: 0, arrowPower: 0 }),
+  copper_arrow: thing('ammo', 'Copper Arrows', 4, { kind: 'arrow', tip: '#e08a4a' }, { sell: 0, arrowPower: 2, desc: 'Copper-tipped. +2 power. Tier 4.' }),
+  iron_arrow:  thing('ammo', 'Iron Arrows', 8, { kind: 'arrow', tip: '#d0604e' }, { sell: 0, arrowPower: 5, desc: 'Duskoak shafts, iron heads. +5 power. Tier 10.' }),
+  bog_arrow:   thing('ammo', 'Bogiron Arrows', 14, { kind: 'arrow', tip: '#7fb08f' }, { sell: 0, arrowPower: 9, desc: 'Mirewillow shafts, bogiron heads. +9 power. Tier 15.' }),
+  black_arrow: thing('ammo', 'Blackiron Arrows', 24, { kind: 'arrow', tip: '#5a6080' }, { sell: 0, arrowPower: 14, desc: 'Ironbark shafts, blackiron heads. +14 power. Tier 20.' }),
   spark_shard: thing('ammo', 'Spark Shard', 3, { kind: 'shard', color: '#7fdcff' }, { sell: 1, desc: 'Magic no longer needs these. A merchant will take them.' }),
 
   bread:            thing('food', 'Hearth Bread', 8, { kind: 'bread' }, { heal: 8, mana: 6, sell: 2 }),

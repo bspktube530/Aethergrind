@@ -2,7 +2,7 @@
 import { ABILITIES, BAR_SIZE } from '../data/abilities.js';
 import { ITEMS } from '../data/items.js';
 import { level, maxHp } from './progression.js';
-import { playerStats, playerWeapon, reachOf, strike, engage, AMMO, XP_STYLE } from './combat.js';
+import { playerStats, playerWeapon, reachOf, strike, engage, ammoFor, XP_STYLE } from './combat.js';
 import { count, remove } from './inventory.js';
 
 export const GLOBAL_CD = 700;
@@ -68,7 +68,7 @@ export function cast(game, id) {
   if (offensive) {
     target = game.target?.alive ? game.target : nearest(game, 420);
     if (!target) return say('Nothing to attack.');
-    if (AMMO[a.tree] && count(state, AMMO[a.tree]) < a.hits) return say('Not enough arrows.');
+    if (ammoFor(state, a.tree) && count(state, ammoFor(state, a.tree)) < a.hits) return say('Not enough arrows.');
     if (Math.abs(target.x - state.x) > reachOf(state, target) + 2) { // walk into range, then cast
       if (game.target !== target) { game.gather = game.goal = null; engage(game, target); }
       game.queued = id;
@@ -85,7 +85,7 @@ export function cast(game, id) {
   const foes = !offensive ? [] : a.aoe ? game.monsters.filter((m) => m.alive && Math.abs(m.x - target.x) <= a.aoe) : [target];
   game.events.emit('cast', { ability: a, target, foes: foes.map((m) => m.x) });
   if (offensive) {
-    if (AMMO[a.tree]) remove(state, AMMO[a.tree], a.hits);
+    if (ammoFor(state, a.tree)) remove(state, ammoFor(state, a.tree), a.hits);
     const max = playerStats(state, game).maxHit * a.mult * (1 + passive(state, 'dmg'));
     for (const m of foes) {
       for (let h = 0; h < a.hits && m.alive; h++) {

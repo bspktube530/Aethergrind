@@ -14,7 +14,13 @@ import { notify } from './quests.js';
 import { arenaKill } from './arena.js';
 
 export const RANGE = { melee: 58, ranged: 240, magic: 220 };
-export const AMMO = { ranged: 'arrow' }; // magic is powered by the staff itself
+// Ranged weapons shoot whatever arrows are in the ammo slot, else the best stack in the bag. Magic is powered by the staff itself.
+export function ammoFor(state, style) {
+  if (style !== 'ranged') return null;
+  if (state.ammo?.qty) return state.ammo.id;
+  const best = state.inventory.filter((s) => s && ITEMS[s.id].arrowPower !== undefined).sort((a, b) => ITEMS[b.id].arrowPower - ITEMS[a.id].arrowPower)[0];
+  return best ? best.id : 'arrow';
+}
 export const XP_STYLE = { melee: 'melee', ranged: 'ranged', magic: 'magic' };
 const FISTS = { style: 'melee', accuracy: 0, power: 0, speed: 2000 };
 
@@ -35,7 +41,7 @@ export function playerStats(state, game) {
   return {
     style: w.style, speed: w.speed * (1 - buff('haste')),
     attack: (level(state, accuracySkill) + 8) * (w.accuracy + bonus('accuracy') + 40),
-    maxHit: Math.floor((3 + level(state, damageSkill) * 0.3 + (w.power + bonus('power')) * 0.4) * (1 + buff('dmg'))),
+    maxHit: Math.floor((3 + level(state, damageSkill) * 0.3 + (w.power + bonus('power') + (w.style === 'ranged' ? ITEMS[ammoFor(state, 'ranged')]?.arrowPower || 0 : 0)) * 0.4) * (1 + buff('dmg'))),
     defence: (level(state, 'defence') + 8) * (defenceBonus(state) + 40),
   };
 }
@@ -53,7 +59,7 @@ export function resetMonster(m) {
 
 export function engage(game, m) {
   if (!m.alive) return false;
-  const ammo = AMMO[playerWeapon(game.state).style];
+  const ammo = ammoFor(game.state, playerWeapon(game.state).style);
   if (ammo && !count(game.state, ammo)) {
     game.events.emit('message', { text: 'You are out of arrows.' });
     return false;
@@ -86,7 +92,8 @@ export function strike(game, m, amount, style, { color, delay = 0, leech = 0 } =
 function playerAttack(game, m) {
   const { state, rng } = game;
   const stats = playerStats(state, game);
-  if (AMMO[stats.style] && !remove(state, AMMO[stats.style], 1)) {
+  const shot = ammoFor(state, stats.style);
+  if (shot && !remove(state, shot, 1)) {
     game.events.emit('message', { text: 'Out of arrows!' });
     game.target = null;
     return;

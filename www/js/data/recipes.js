@@ -16,6 +16,10 @@ export const CRAFT_RECIPES = [
   r('broodfang_blade', 'smithing', 15, 800, 600, { brood_leg: 1, brood_fang: 1, iron_ore: 6 }),
   // Fletching: bows and ammunition
   r('arrow', 'fletching', 1, 2, 20, { ash_log: 1 }, 25),
+  r('copper_arrow', 'fletching', 4, 4, 30, { ash_log: 1, copper_ore: 1 }, 20),
+  r('iron_arrow', 'fletching', 10, 10, 60, { dusk_log: 1, iron_ore: 1 }, 20),
+  r('bog_arrow', 'fletching', 15, 25, 110, { mire_log: 1, bogiron_ore: 1 }, 20),
+  r('black_arrow', 'fletching', 20, 60, 200, { ironbark_log: 1, blackiron_ore: 1 }, 20),
   r('ash_bow', 'fletching', 1, 10, 40, { ash_log: 3, spider_silk: 1 }),
   r('hunter_bow', 'fletching', 7, 70, 150, { dusk_log: 3, spider_silk: 4 }),
   r('widowstring_bow', 'fletching', 15, 800, 600, { brood_leg: 1, brood_web: 1, dusk_log: 6 }),

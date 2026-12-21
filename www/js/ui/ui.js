@@ -19,7 +19,7 @@ import { RARITY } from '../data/rarity.js';
 import { REGIONS, REP_TIERS } from '../data/reputation.js';
 import { buy, sell, sellSlots, sellStash, sellStashMany } from '../systems/shop.js';
 import { accept, claim, status, progressOf, rewardText } from '../systems/quests.js';
-import { AMMO, playerWeapon } from '../systems/combat.js';
+import { ammoFor, playerWeapon } from '../systems/combat.js';
 import { ARENAS } from '../data/arenas.js';
 import { save, exportSave, importSave } from '../core/save.js';
 import { newState } from '../core/state.js';
@@ -153,6 +153,7 @@ export class UI {
     on('rare', ({ id }) => this.rare(id));
     on('questComplete', ({ id }) => { this.toast(`Quest complete: ${QUESTS[id].name}. ${rewardText(QUESTS[id])}`, 'level'); audio.play('levelup'); });
     on('playerAttack', ({ style }) => audio.play(style));
+    on('swing', ({ node }) => audio.play(({ woodcutting: 'wood', mining: 'rock', fishing: 'water', herbalism: 'rustle', cooking: 'sizzle' })[node.def.skill] || 'click'));
     on('playerHit', ({ damage }) => damage && audio.play('hurt'));
     on('swing', () => audio.play('chop'));
     on('gathered', () => audio.play('pickup'));
@@ -562,7 +563,7 @@ export class UI {
     const t = g.target;
     const tele = g.monsters.some((m) => m.telegraph && !m.telegraph.dodged);
     const food = g.chosenFood();
-    const ammo = AMMO[playerWeapon(state).style];
+    const ammo = ammoFor(state, playerWeapon(state).style);
     const mana = Math.floor(state.mana);
     const key = [mana, repOf(state), state.hp, state.gold, g.area.id, t?.hp, t?.type, boss?.hp, tele, food, ammo && count(state, ammo), g.run ? `${g.run.step}${state.arena?.wave}${monstersLeft(g)}` : '', this.dirty].join('|');
     if (key === this.key) return;
@@ -570,7 +571,7 @@ export class UI {
     this.key = key; this.dirty = false;
     const max = maxHp(state);
     $('#hp').innerHTML = `${bar(state.hp / max, '#e5484d')}<span>HP ${state.hp}/${max}</span>`;
-    $('#info').innerHTML = `<b>${g.area.name}</b><span>Lv ${combatLevel(state)} · ⚔ ${powerLevel(state).total} · <span class="gold">${state.gold}g</span>${ammo ? ` · ${count(state, ammo)} arrows` : ''}</span>`;
+    $('#info').innerHTML = `<b>${g.area.name}</b><span>Lv ${combatLevel(state)} · ⚔ ${powerLevel(state).total} · <span class="gold">${state.gold}g</span>${ammo ? ` · ${count(state, ammo)} ${ITEMS[ammo].name.toLowerCase()}` : ''}</span>`;
     $('#target').innerHTML = boss ? `<div class="boss"><b>☠ ${boss.def.name}</b>${bar(boss.hp / boss.def.hp, '#b14bff')}<small>${boss.hp} / ${boss.def.hp}</small></div>`
       : t?.alive ? `<div><b>${t.def.name}</b>${bar(t.hp / t.def.hp, '#e5484d')}</div>` : '';
     $('#mp').innerHTML = `${bar(state.mana / maxMana(state), '#3f86e8')}<span>MP ${mana}/${maxMana(state)}</span>`;

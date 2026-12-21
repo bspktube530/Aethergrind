@@ -45,6 +45,16 @@ const SOUNDS = {
   pickup: () => chord([660, 880], 0.06, { gain: 0.07 }),
   gold: () => chord([1200, 1600], 0.05, { type: 'triangle' }),
   chop: () => { noise(0.09, { filter: 'lowpass', from: 900, to: 200, gain: 0.35 }); tone(95, 0.12, { type: 'sine', to: 55, gain: 0.3 }); noise(0.03, { filter: 'highpass', from: 3000, gain: 0.08 }); },
+  // Gathering. Each is a short run of hits, since one attempt takes a couple of seconds.
+  // Axe on wood: a hollow knock (low sine + lowpassed noise) with a crisp splinter tick.
+  wood: () => [0, 0.42, 0.84].forEach((d, i) => { const f = 1 - i * 0.07; noise(0.07, { filter: 'lowpass', from: 1400, to: 300, gain: 0.4, delay: d }); tone(150 * f, 0.13, { type: 'sine', to: 70, gain: 0.38, delay: d }); tone(310 * f, 0.05, { type: 'triangle', to: 200, gain: 0.1, delay: d }); noise(0.025, { filter: 'highpass', from: 3500, gain: 0.1, delay: d + 0.01 }); }),
+  // Pick on rock: sharp metallic clink over a dull crack, with falling grit.
+  rock: () => [0, 0.5].forEach((d) => { noise(0.04, { filter: 'highpass', from: 2500, gain: 0.3, delay: d }); tone(1750, 0.12, { type: 'triangle', to: 1500, gain: 0.07, delay: d }); tone(2650, 0.08, { type: 'sine', gain: 0.035, delay: d }); tone(110, 0.1, { type: 'sine', to: 60, gain: 0.25, delay: d }); noise(0.22, { filter: 'bandpass', from: 3000, to: 900, q: 0.8, gain: 0.08, delay: d + 0.05, attack: 0.02 }); }),
+  // Fishing: a line whip, then a plop and ripple.
+  water: () => { noise(0.18, { from: 1200, to: 4200, q: 1, gain: 0.12, attack: 0.08 }); tone(420, 0.12, { type: 'sine', to: 180, gain: 0.2, delay: 0.25 }); noise(0.35, { filter: 'bandpass', from: 900, to: 400, q: 2, gain: 0.14, delay: 0.25, attack: 0.03 }); },
+  // Herbs: soft leafy rustle and a snip.
+  rustle: () => { noise(0.3, { filter: 'bandpass', from: 2800, to: 5200, q: 0.7, gain: 0.12, attack: 0.1 }); noise(0.025, { filter: 'highpass', from: 4500, gain: 0.16, delay: 0.28 }); },
+  sizzle: () => { noise(0.6, { filter: 'highpass', from: 4000, gain: 0.12, attack: 0.1 }); tone(300, 0.05, { type: 'sine', gain: 0.05, delay: 0.1 }); },
   // Sword: an airy swish, then steel meeting something solid.
   melee: () => { noise(0.2, { from: 700, to: 3800, q: 0.9, gain: 0.22, attack: 0.07 }); noise(0.05, { filter: 'highpass', from: 2500, gain: 0.2, delay: 0.14 }); tone(140, 0.14, { type: 'sine', to: 60, gain: 0.3, delay: 0.14 }); tone(1900, 0.1, { type: 'triangle', gain: 0.025, delay: 0.14 }); },
   // Bow: the string snaps, the limbs thrum, the arrow hisses away.

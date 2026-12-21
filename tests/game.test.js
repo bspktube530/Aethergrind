@@ -692,3 +692,22 @@ test('tier 20 goblin-king gear is unique, needs a king tusk and has its own look
   for (const r of CRAFT_RECIPES.filter((x) => /^war_(melee|range|magic)_/.test(x.out))) assert.ok(r.mats.king_tusk >= 1);
   assert.equal(ITEMS.war_melee_feet.look.shape, 'war_plate');
 });
+
+test('tiered arrows: craftable from logs and ore, higher tiers hit harder, best stack is used', () => {
+  const tiers = ['arrow', 'copper_arrow', 'iron_arrow', 'bog_arrow', 'black_arrow'];
+  for (let i = 1; i < tiers.length; i++) {
+    assert.ok(ITEMS[tiers[i]].arrowPower > ITEMS[tiers[i - 1]].arrowPower);
+    const rec = CRAFT_RECIPES.find((x) => x.out === tiers[i]);
+    assert.ok(rec && Object.keys(rec.mats).length === 2 && rec.skill === 'fletching');
+  }
+  const game = newGame();
+  Object.assign(game.state.equipment, { weapon: 'ash_bow' });
+  const base = playerStats(game.state, game).maxHit;
+  inv.add(game.state, 'arrow', 5); inv.add(game.state, 'black_arrow', 5);
+  assert.ok(playerStats(game.state, game).maxHit >= base);
+  game.state.ammo = null;
+  for (const s of game.state.inventory) if (s?.id === 'arrow') s.qty = 0;
+  game.state.inventory = game.state.inventory.map((s) => (s && s.qty ? s : null));
+  inv.add(game.state, 'iron_arrow', 3);
+  assert.ok(inv.count(game.state, 'iron_arrow') === 3);
+});

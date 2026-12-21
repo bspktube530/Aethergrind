@@ -159,7 +159,7 @@ export function skills(ui) {
 
 export function craft(ui) {
   const { state } = ui.game;
-  const styleOf = (r) => ITEMS[r.out].style || (r.out === 'arrow' ? 'ranged' : 'any');
+  const styleOf = (r) => ITEMS[r.out].style || (ITEMS[r.out].arrowPower !== undefined ? 'ranged' : 'any');
   const slotOf = (r) => ITEMS[r.out].slot || 'ammo';
   const toStash = !!state.settings.craftToStash;
   const chips = (act, current, options) => `<div class="chips-row">${options.map(([v, label]) => btn(label, act, v, `chipbtn ${current === v ? 'on' : ''}`)).join('')}</div>`;

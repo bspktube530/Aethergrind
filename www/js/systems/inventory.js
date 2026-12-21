@@ -10,7 +10,7 @@ export function stackLimit(id) {
 }
 // Ammunition has its own slot on the equipment screen. It behaves like part of the bag: it counts,
 // is added to and spent from there, as long as the slot is empty or already holds the same ammunition.
-const ammoSlotFor = (state, id) => ITEMS[id].type === 'ammo' && id === 'arrow' && (!state.ammo || state.ammo.id === id);
+const ammoSlotFor = (state, id) => ITEMS[id].arrowPower !== undefined && (!state.ammo || state.ammo.id === id);
 // Food slots hold their own stacks. Food that enters the bag goes into a slot already holding it, else an empty slot.
 const foodSlotFor = (state, id) => {
   if (!ITEMS[id].heal || !state.foods) return -1;
