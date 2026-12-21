@@ -340,3 +340,8 @@ button.chip { font: inherit; color: inherit; background: var(--panel2, #1b1c2a);
 .qgroup { margin-bottom: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 4px 10px 8px; } .qgroup > summary { cursor: pointer; font: bold 16px Georgia, serif; color: #ffe9a8; padding: 6px 0; }
 
 nav button { position: relative; } .navbadge { position: absolute; top: 0; right: 14%; min-width: 16px; padding: 0 4px; line-height: 16px; text-align: center; box-shadow: 0 0 0 2px #1a1420; pointer-events: none; }
+
+#loot { position: fixed; left: calc(8px + env(safe-area-inset-left, 0px)); bottom: calc(var(--dock) + 66px); width: 190px; height: 0; pointer-events: none; z-index: 6; }
+.lootdrop { position: absolute; left: 0; bottom: 0; display: flex; align-items: center; gap: 5px; max-width: 190px; font-weight: 800; font-size: 13px; color: var(--r, #fff); text-shadow: 0 1px 2px #000, 0 0 3px #000; opacity: 0; animation: lootdrop 2.2s ease-out forwards; }
+.lootdrop img { width: 26px; height: 26px; flex: none; filter: drop-shadow(0 0 2px #000); } .lootdrop span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes lootdrop { 0% { opacity: 0; transform: translateY(0); } 15% { opacity: 1; } 65% { opacity: 1; } 100% { opacity: 0; transform: translateY(max(-150px, -20vh)); } }

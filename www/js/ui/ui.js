@@ -147,7 +147,7 @@ export class UI {
     on('crafted', ({ recipe, stashed }) => { this.toast(`Made ${recipe.qty > 1 ? recipe.qty + ' × ' : ''}${ITEMS[recipe.out].name}${stashed ? ' (sent to stash)' : ''}`, 'loot'); audio.play('chop'); changed(); });
     on('kill', ({ monster, drops }) => {
       audio.play('death');
-      if (drops.length) this.toast(`Loot: ${drops.map((d) => `${d.qty > 1 ? d.qty + '× ' : ''}${ITEMS[d.id].name}`).join(', ')}`, 'loot');
+      for (const d of drops) this.lootDrop(d.id, d.qty);
       if (monster.def.boss && Number.isFinite(monster.def.respawn)) this.toast(`${monster.def.name} falls! It will return in ${Math.round(monster.def.respawn / 1000)}s.`, 'level');
     });
     on('rare', ({ id }) => this.rare(id));
@@ -156,7 +156,7 @@ export class UI {
     on('swing', ({ node }) => audio.play(({ woodcutting: 'wood', mining: 'rock', fishing: 'water', herbalism: 'rustle', cooking: 'sizzle' })[node.def.skill] || 'click'));
     on('playerHit', ({ damage }) => damage && audio.play('hurt'));
     on('swing', () => audio.play('chop'));
-    on('gathered', () => audio.play('pickup'));
+    on('gathered', ({ id }) => { audio.play('pickup'); this.lootDrop(id, 1); });
     on('telegraph', () => audio.play('boss'));
     on('death', ({ cause }) => this.toast(g.area.arena ? `You fell in the arena to ${cause}. The run is lost: no chest. Waking in Greyhaven.` : `You were slain by ${cause}. Waking in Greyhaven, nothing lost.`, 'danger'));
     on('confirmLeave', () => this.modal(`<h2>Leave without your chest?</h2><p>You have not opened the arena chest. <b>Leave now and all of its loot is lost.</b></p><div class="actions">${btn('Go back', 'dismiss')}${btn('Leave anyway', 'arenaleave', '', 'danger')}</div>`));
@@ -164,7 +164,7 @@ export class UI {
     on('regionUnlocked', ({ title }) => { this.toast(title, 'level'); audio.play('rare'); changed(); });
     on('arenaWave', ({ wave, total, boss }) => { audio.play(boss ? 'boss' : 'waypoint'); changed(); });
     on('arenaWon', ({ def, first, gold }) => { this.toast(`${def.name} cleared! +${gold} gold${first ? ` · +${def.renown} renown` : ''}`, 'level'); audio.play('rare'); changed(); });
-    on('arenaChest', ({ items }) => { this.toast(`Chest: ${items.map((d) => `${d.qty > 1 ? d.qty + '× ' : ''}${ITEMS[d.id].name}`).join(', ') || 'empty'}`, 'loot'); audio.play('rare'); changed(); });
+    on('arenaChest', ({ items }) => { for (const d of items) this.lootDrop(d.id, d.qty); if (!items.length) this.toast('The chest is empty.'); audio.play('rare'); changed(); });
     on('area', ({ area }) => { this.close(); audio.setTheme(area.theme); this.toast(area.name, 'level'); changed(); });
     on('waypoint', () => { audio.play('waypoint'); changed(); });
     on('portal', () => audio.play('portal'));
@@ -214,6 +214,23 @@ export class UI {
     box.append(el);
     while (box.children.length > 3) box.firstChild.remove();
     setTimeout(() => el.remove(), 3200);
+  }
+  // Loot drops: item picture and name, one at a time, fading in as they slide up the left side, then fading away.
+  lootDrop(id, qty = 1) {
+    if (!ITEMS[id]) return;
+    this.lootQueue ||= [];
+    const waiting = this.lootQueue.find((d) => d.id === id);
+    if (waiting) waiting.qty += qty; else this.lootQueue.push({ id, qty });
+    this.lootTimer ||= setInterval(() => {
+      const d = this.lootQueue.shift();
+      if (!d) { clearInterval(this.lootTimer); this.lootTimer = null; return; }
+      const box = $('#loot'), el = document.createElement('div');
+      el.className = 'lootdrop'; el.style.setProperty('--r', RARITY[ITEMS[d.id].rarity].color);
+      el.innerHTML = `<img src="${iconURL(d.id)}" alt=""><span>${d.qty > 1 ? `${d.qty.toLocaleString('en-US')} × ` : ''}${esc(ITEMS[d.id].name)}</span>`;
+      box.append(el);
+      while (box.children.length > 5) box.firstChild.remove();
+      setTimeout(() => el.remove(), 2200);
+    }, 380);
   }
   // OSRS-style drops: skill icon plus amount, floating up the right side.
   xpDrop(skill, amount) {
