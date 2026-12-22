@@ -712,3 +712,17 @@ test('tiered arrows: craftable from logs and ore, higher tiers hit harder, best 
   inv.add(game.state, 'iron_arrow', 3);
   assert.ok(inv.count(game.state, 'iron_arrow') === 3);
 });
+
+test('every killable creature has a hidden gear score, scaled off the Broodmother at 100', async () => {
+  const { threat, areaPower } = await import('../www/js/systems/gear.js');
+  for (const [id, m] of Object.entries(MONSTERS)) assert.ok(Number.isFinite(m.gs), id);
+  assert.equal(MONSTERS.broodmother.gs, 100);
+  assert.ok(MONSTERS.young_spider.gs <= 5 && MONSTERS.webland_spider.gs > MONSTERS.forest_spider.gs);
+  assert.equal(threat(100, 100).color, '#ffd84a');
+  assert.equal(threat(130, 100).color, '#6fe08a');
+  assert.equal(threat(80, 100).color, '#ff5a5a'); assert.equal(threat(80, 100).skull, false);
+  assert.equal(threat(60, 100).skull, true);
+  assert.deepEqual(areaPower(AREAS.woods), [0, 35]);
+  assert.deepEqual(areaPower(AREAS.nest), [50, 100]);
+  assert.equal(areaPower(AREAS.greyhaven), null);
+});

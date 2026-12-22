@@ -9,6 +9,7 @@ import { level } from '../systems/progression.js';
 import { iconURL } from '../render/icons.js';
 import { btn } from './dom.js';
 import { questsHere } from '../systems/quests.js';
+import { powerLevel, threat, areaPower } from '../systems/gear.js';
 
 // The map is one painted picture (img/map.jpg). Every island is the same picture cut out with a clip-path, so an island can be
 // greyed out or lifted off the map on its own. The dotted roads are drawn on top of the water and follow the way you really walk.
@@ -45,10 +46,16 @@ function island(ui, id) {
   return `<div class="isle ${cls}" style="left:${pct(bx, W)};top:${pct(by, H)};width:${pct(bw, W)};height:${pct(bh, H)};background-image:url(img/isle_${id}.png)"></div>
     <div class="ishit" data-act="zone" data-arg="${id}" role="button" aria-label="${AREAS[id].name}" style="clip-path:ellipse(${pct(rx, W)} ${pct(ry, H)} at ${pct(cx, W)} ${pct(cy, H)})"></div>`;
 }
+function tagPower(state, id) {
+  const pr = areaPower(AREAS[id]);
+  if (!pr) return '';
+  const th = threat(powerLevel(state).total, pr[1]);
+  return `<small class="isepower" style="color:${th.color}">${th.skull ? '☠ ' : ''}⚔ ${pr[0]}–${pr[1]}</small>`;
+}
 function tag(ui, id) {
   const { area, state } = ui.game, [lx, ly] = ISLES[id].label, sel = ui.zone === id, off = dimmed(state, id);
   const [cx, cy] = ISLES[id].c, [, , bw] = BOX[id], hasQuest = !isLocked(state, AREAS[id]) && questsHere(state, AREAS[id]).length > 0;
-  return `<div class="isletag ${sel ? 'sel' : ''} ${off ? 'locked' : ''}" style="left:${pct(lx, W)};top:${pct(ly, H)}">${isLocked(state, AREAS[id]) ? '🔒 ' : ''}${AREAS[id].name}</div>`
+  return `<div class="isletag ${sel ? 'sel' : ''} ${off ? 'locked' : ''}" style="left:${pct(lx, W)};top:${pct(ly, H)}">${isLocked(state, AREAS[id]) ? '🔒 ' : ''}${AREAS[id].name}${tagPower(state, id)}</div>`
     + (hasQuest ? `<div class="qpin" style="left:${pct(cx + bw * 0.28, W)};top:${pct(cy - 70, H)}" aria-label="Quest here">!</div>` : '')
     + (area.id === id ? `<div class="youpin" style="left:${pct(ISLES[id].c[0], W)};top:${pct(ISLES[id].c[1], H)}"><b>▼</b><small>YOU</small></div>` : '');
 }
@@ -60,7 +67,7 @@ function details(ui, id) {
   const way = here === there ? 'You are here' : there < here ? '◀ Walk LEFT to get there' : 'Walk RIGHT to get there ▶';
   const unique = (list) => [...new Set(list.map((x) => x.id))];
   const chips = (items) => `<div class="chips">${items.join('')}</div>`;
-  const monsters = [...new Set(roster)].map((m) => `<button class="chip" data-act="maplook" data-arg="${m}" aria-label="Drops of ${MONSTERS[m].name}"><canvas data-portrait="${m}" width="96" height="72"></canvas>${MONSTERS[m].name}<small>Lv ${MONSTERS[m].level}${MONSTERS[m].boss ? ' · BOSS' : ''}</small><em class="tapnote">tap for drops</em></button>`);
+  const monsters = [...new Set(roster)].map((m) => `<button class="chip" data-act="maplook" data-arg="${m}" aria-label="Drops of ${MONSTERS[m].name}"><canvas data-portrait="${m}" width="96" height="72"></canvas>${MONSTERS[m].name}<small><span style="color:${threat(powerLevel(state).total, MONSTERS[m].gs).color}">${threat(powerLevel(state).total, MONSTERS[m].gs).skull ? '☠ ' : ''}Lv ${MONSTERS[m].level}</span>${MONSTERS[m].boss ? ' · BOSS' : ''}</small><em class="tapnote">tap for drops</em></button>`);
   const jobs = questsHere(state, a).map((t) => `<div class="row"><b class="qbang">!</b><div class="grow"><small>${t.replace(/</g, '&lt;')}</small></div></div>`);
   const resources = unique(a.nodes).filter((n) => !NODES[n].cook).map((n) => {
     const node = NODES[n], ok = level(state, node.skill) >= node.level;
@@ -79,7 +86,9 @@ function details(ui, id) {
     return `<div class="row"><span class="stone ${known ? 'lit' : ''}">◆</span><div class="grow"><b>${w.name}</b></div>${action}</div>`;
   }).join('');
   const section = (title, list) => (list.length ? `<h3>${title}</h3>${chips(list)}` : '');
-  return `<div class="card zonecard ${ui.popZone ? 'pop' : ''}"><b class="zonename">${a.name}</b><br><small>${a.blurb} · <b class="gold">${way}</b></small>
+  const pr = areaPower(a), th = pr && threat(powerLevel(state).total, pr[1]);
+  const power = pr ? `<br><small>Power level: <b style="color:${th.color}">${th.skull ? '☠ ' : ''}${pr[0]}–${pr[1]}</b></small>` : '';
+  return `<div class="card zonecard ${ui.popZone ? 'pop' : ''}"><b class="zonename">${a.name}</b><br><small>${a.blurb} · <b class="gold">${way}</b></small>${power}
     ${locked ? `<p class="lockmsg">🔒 Locked. Complete the quest <b>The Grey Trial</b> (from the Town Guide in Greyhaven) to open this area.</p>` : (travel ? `<h3>Teleport</h3>${travel}` : '')}${!area.safe && !locked && !area.noEscape && id !== 'greyhaven' && id !== 'brindlewick' ? '<p class="dim">Teleporting works from Greyhaven. Use Portal first.</p>' : ''}
     ${jobs.length ? `<h3>Quests here</h3>${jobs.join('')}` : ''}${section('Monsters', monsters)}${section('Resources', resources)}${section('People and places', people)}${section('Boss materials', rares)}</div>`;
 }

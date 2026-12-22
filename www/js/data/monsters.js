@@ -135,3 +135,13 @@ Object.assign(MONSTERS, {
   },
 });
 for (const [id, m] of Object.entries(MONSTERS)) { m.id = id; m.leash ??= m.arena ? Infinity : 420; if (m.arena) m.aggroRange ??= 9999; }
+
+// Hidden recommended gear score (the player's ⚔ power level) for every killable creature, with the Broodmother as the 100 mark.
+// Not shown to the player yet; the level text and the map's power ranges are coloured by comparing it with the player's score.
+const GEAR_SCORE = {
+  young_spider: 3, forest_spider: 35, webland_spider: 50, broodkeeper: 70, broodmother: 100,
+  goblin: 100, goblin_elite: 125, hobgoblin: 150, goblin_king: 190,
+  pit_spiderling: 30, pit_stalker: 50, pit_broodguard: 70, arena_champion: 105,
+  pit_goblin: 115, pit_hobgoblin: 160, arena_warchief: 215,
+};
+for (const [id, m] of Object.entries(MONSTERS)) m.gs = GEAR_SCORE[id];

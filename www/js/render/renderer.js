@@ -5,6 +5,7 @@ import { castEffect, drawEffect } from './effects.js';
 import { bestTool } from '../systems/gathering.js';
 import { skillIcon, iconURL } from './icons.js';
 import { RARITY } from '../data/rarity.js';
+import { powerLevel, threat } from '../systems/gear.js';
 import { questNeeds } from '../systems/quests.js';
 import { boardOf } from '../systems/board.js';
 import { isLocked } from '../data/areas.js';
@@ -178,9 +179,12 @@ export class Renderer {
       const y = -40 * s - 8;
       if (tg) { label(tg.dodged ? 'Dodging!' : `⚠ ${m.def.specials[tg.kind].name}`, y - 26, tg.dodged ? '#7fdcff' : '#ff5a5a', 15); }
       if (!m.def.boss) {
-        label(`${m.def.name} (${m.def.level})`, y - 8, '#fff', 10);
-        c.fillStyle = '#1c1420'; c.fillRect(-21, y - 4, 42, 6);
-        c.fillStyle = '#e5484d'; c.fillRect(-20, y - 3, 40 * (m.hp / m.def.hp), 4);
+        const th = threat(powerLevel(state).total, m.def.gs);
+        label(m.def.name, y - 18, '#fff', 10);
+        label(`${th.skull ? '☠ ' : ''}lvl ${m.def.level}`, y - 8.5, th.color, 10);
+        c.fillStyle = '#1c1420'; c.fillRect(-25, y - 5, 50, 10);
+        c.fillStyle = '#e5484d'; c.fillRect(-24, y - 4, 48 * (m.hp / m.def.hp), 8);
+        label(`${Math.ceil(m.hp)}/${m.def.hp}`, y + 3, '#fff', 8);
       }
     });
     for (const m of g.monsters) if (m.def.boss && !m.alive && Number.isFinite(m.def.respawn)) at(m.x, () => {      // where the boss will return

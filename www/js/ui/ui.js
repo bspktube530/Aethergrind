@@ -588,15 +588,15 @@ export class UI {
     const food = g.chosenFood();
     const ammo = ammoFor(state, playerWeapon(state).style);
     const mana = Math.floor(state.mana);
-    const key = [mana, repOf(state), state.hp, state.gold, g.area.id, t?.hp, t?.type, boss?.hp, tele, food, ammo && count(state, ammo), g.run ? `${g.run.step}${state.arena?.wave}${monstersLeft(g)}` : '', this.dirty].join('|');
+    const key = [mana, repOf(state), state.hp, state.gold, g.area.id, t?.hp, t?.type, boss?.hp, powerLevel(state).total, tele, food, ammo && count(state, ammo), g.run ? `${g.run.step}${state.arena?.wave}${monstersLeft(g)}` : '', this.dirty].join('|');
     if (key === this.key) return;
     const redraw = this.dirty;
     this.key = key; this.dirty = false;
     const max = maxHp(state);
     $('#hp').innerHTML = `${bar(state.hp / max, '#e5484d')}<span>HP ${state.hp}/${max}</span>`;
     $('#info').innerHTML = `<b>${g.area.name}</b><span>Lv ${combatLevel(state)} · ⚔ ${powerLevel(state).total} · <span class="gold">${state.gold}g</span>${ammo ? ` · ${count(state, ammo)} ${ITEMS[ammo].name.toLowerCase()}` : ''}</span>`;
-    $('#target').innerHTML = boss ? `<div class="boss"><b>☠ ${boss.def.name}</b>${bar(boss.hp / boss.def.hp, '#b14bff')}<small>${boss.hp} / ${boss.def.hp}</small></div>`
-      : t?.alive ? `<div><b>${t.def.name}</b>${bar(t.hp / t.def.hp, '#e5484d')}</div>` : '';
+    $('#target').innerHTML = boss ? `<div class="boss"><b>☠ ${boss.def.name}</b>${bar(boss.hp / boss.def.hp, '#b14bff')}<small>${Math.ceil(boss.hp)} / ${boss.def.hp}</small></div>`
+      : t?.alive ? `<div><b>${t.def.name}</b>${bar(t.hp / t.def.hp, '#e5484d')}<small>${Math.ceil(t.hp)} / ${t.def.hp}</small></div>` : '';
     $('#mp').innerHTML = `${bar(state.mana / maxMana(state), '#3f86e8')}<span>MP ${mana}/${maxMana(state)}</span>`;
     const have = repOf(state), next = nextTier(state, g.area.region), prev = [...REP_TIERS].reverse().find((t) => t.at <= have)?.at || 0;
     $('#repbar').innerHTML = `<b>★ ${REGIONS[g.area.region].name}</b><small>${have.toLocaleString('en-US')}${next ? ` / ${next.at.toLocaleString('en-US')}` : ''}</small>${bar(next ? (have - prev) / (next.at - prev) : 1, '#f2c14e')}`;
