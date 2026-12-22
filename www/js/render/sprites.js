@@ -188,17 +188,57 @@ function drawGlove(c, gloves, x, y, big = 1) {
   else { oval(c, '#0000', x, y, r + 1.5, r * 0.5, gloves.trim); oval(c, gloves.trim, x + 1, y - r * 0.9, 1.5 * big, 1.5 * big, null); }
 }
 // Icon pictures: the same drawing the hero wears, framed to fill the tile. [centre x, centre y, scale]
-const ICON_FRAME = { head: [1, -60, 2.7], body: [0, -26, 2.2], legs: [2, -12, 2.6], feet: [4, -5, 4], hands: [2, 0, 6.5], cape: [-13, -25, 2.6], shield: [-14, -31, 2.9] };
+const ICON_FRAME = { head: [1, -60, 2.7], body: [0, -26, 2.2], legs: [0, 0, 1.45], feet: [5, 0, 1.5], hands: [-3, 0, 1.45], cape: [-13, -25, 2.6], shield: [-14, -31, 2.9] };
 export const PIECE_SLOTS = Object.keys(ICON_FRAME);
+
+// Standalone item pictures for legs, boots and gloves (just the item, nothing of the hero).
+const darken = (hex, f = 0.7) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * f).toString(16).padStart(2, '0')).join('');
+const unique = (look) => /^(brood|war)_/.test(look.shape || '');
+function iconLegs(c, look) {
+  const col = look.color, tr = look.trim || '#333';
+  shape(c, col, [[-15, -26], [15, -26], [16, 26], [3, 26], [0, -4], [-3, 26], [-16, 26]]);
+  shape(c, tr, [[-15, -26], [15, -26], [15.4, -19], [-15.4, -19]]);
+  line(c, darken(col, 0.75), 1.2, [[0, -19], [0, -4]]);
+  line(c, darken(col, 0.8), 1.4, [[-9, -12], [-10, 18]]); line(c, darken(col, 0.8), 1.4, [[9, -12], [10, 18]]);
+  for (const [x0, x1] of [[-16, -3], [3, 16]]) shape(c, tr, [[x0, 19], [x1, 19], [x1 + (x1 > 0 ? 0 : 0), 26], [x0, 26]], null);
+  for (const [x0, x1] of [[-16, -3], [3, 16]]) line(c, OUTLINE, 1.5, [[x0, 26], [x1, 26]]);
+  if (unique(look)) for (const x of [-10, 10]) shape(c, tr, [[x - 4, -2], [x, -12], [x + 4, -2]]);
+  oval(c, tr, 0, -22.5, 2.2, 2.2, null);
+}
+function iconBoot(c, look, dx, dy, col) {
+  const tr = look.trim || darken(col, 0.6), sole = darken(col, 0.4);
+  c.save(); c.translate(dx, dy);
+  shape(c, col, [[-8, -22], [6, -22], [7, 2], [20, 6], [23, 15], [-9, 15]]);
+  shape(c, tr, [[-9, -22], [7, -22], [7, -15], [-9, -15]]);
+  shape(c, sole, [[-9, 15], [23, 15], [24, 21], [-9, 21]]);
+  shape(c, sole, [[-9, 15], [-3, 15], [-3, 21], [-9, 21]], null);
+  line(c, darken(col, 0.65), 1.3, [[7, 3], [11, 8]]); line(c, darken(col, 0.65), 1.3, [[3, -3], [8, 2]]);
+  if (unique(look)) shape(c, tr, [[20, 6], [30, 10], [23, 15]]);
+  c.restore();
+}
+function iconBoots(c, look) { iconBoot(c, look, -8, -3, darken(look.color, 0.8)); iconBoot(c, look, 4, 4, look.color); }
+function iconGlove(c, look) {
+  const col = look.color, tr = look.trim || darken(col, 0.6);
+  for (const [x, top] of [[-9, -17], [-3, -21], [3, -20], [9, -15]]) { line(c, OUTLINE, 6.8, [[x, 0], [x, top]]); }
+  line(c, OUTLINE, 7.5, [[-11, 6], [-19, -3]]);
+  for (const [x, top] of [[-9, -17], [-3, -21], [3, -20], [9, -15]]) { line(c, col, 4.4, [[x, 0], [x, top]]); }
+  line(c, col, 5, [[-11, 6], [-19, -3]]);
+  shape(c, col, [[-12, -2], [12, -2], [13, 14], [-12, 14]], null);
+  line(c, OUTLINE, 1.5, [[-12, -1], [-12, 14]]); line(c, OUTLINE, 1.5, [[12.5, -1], [12.5, 14]]);
+  for (const x of [-6, 0, 6]) line(c, darken(col, 0.75), 1, [[x, -4], [x, -1]]);
+  shape(c, tr, [[-14, 13], [14, 13], [15, 25], [-14, 25]]);
+  line(c, darken(tr, 0.7), 1.3, [[-14, 19], [15, 19]]);
+  if (unique(look)) for (const x of [-9, -3, 3, 9]) shape(c, tr, [[x - 2, -1], [x, -8], [x + 2, -1]], null);
+}
 export function drawIconPiece(c, slot, look) {
   const [cx, cy, k] = ICON_FRAME[slot];
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.translate(48, 48); c.scale(k, k); c.translate(-cx, -cy);
   const stand = { t: 0, moving: false };
   if (slot === 'head') head(c, '#f0bd94', '#8a4b25', look, null, true);
   else if (slot === 'body') drawBody(c, look, 0, false);
-  else if (slot === 'legs') drawLegPair(c, look, { color: '#4a2f22' }, false, stand, null);
-  else if (slot === 'feet') drawLegPair(c, {}, look, true, stand, null, true);
-  else if (slot === 'hands') drawGlove(c, look, 0, 0, 1);
+  else if (slot === 'legs') iconLegs(c, look);
+  else if (slot === 'feet') iconBoots(c, look);
+  else if (slot === 'hands') iconGlove(c, look);
   else if (slot === 'cape') { shape(c, look.color, [[-8, -41], [3, -41], [-2, -12], [-12, -6], [-24, -10]]); line(c, look.trim, 2, [[-9, -40], [-21, -10]]); }
   else offhand(c, look, 0);
   c.restore();
