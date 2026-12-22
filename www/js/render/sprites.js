@@ -12,11 +12,18 @@ function weaponFx(c, color, t) {
     c.globalAlpha = (1 - p) * 0.9; oval(c, color, Math.sin(i * 2.9 + t / 400) * 7, -6 - p * 44, 1.7 * (1 - p) + 0.5, 1.7 * (1 - p) + 0.5, null); c.globalAlpha = 1;
   }
 }
-function head(c, skin, hair, helm, hat) {
-  oval(c, skin, 1, -52, 10, 10.5);
+function head(c, skin, hair, helm, hat, icon) {
+  if (!icon) oval(c, skin, 1, -52, 10, 10.5);
   if (helm) {
+    if (icon && !/^(brood|war)_/.test(helm.shape || '')) {   // plain helmet picture: dome, brow band, cheek guards, nasal bar
+      oval(c, '#14111c', 0, -48, 6.5, 6);
+      shape(c, helm.color, [[-12, -42], [-13, -57], [-7, -66], [0, -69], [7, -66], [13, -57], [12, -42], [7, -42], [6, -52], [-6, -52], [-7, -42]]);
+      line(c, helm.trim, 2.6, [[-12.5, -57], [12.5, -57]]); line(c, helm.trim, 2, [[0, -57], [0, -47]]);
+      oval(c, helm.trim, 0, -67, 1.8, 1.8, null);
+    } else {
     shape(c, helm.color, [[-11, -46], [-12, -58], [-5, -65], [6, -64], [12, -56], [3, -55], [1, -47]]);
     line(c, helm.trim, 2.5, [[-8, -59], [9, -59]]);
+    }
     if (helm.shape === 'brood_plate') { for (const x of [-7, 0, 7]) shape(c, helm.trim, [[x - 2, -62], [x, -72], [x + 2, -62]]); line(c, helm.trim, 1.5, [[-10, -50], [-4, -46]]); }
     else if (helm.shape === 'brood_leather') { shape(c, helm.color, [[-13, -58], [2, -70], [13, -57], [3, -62]]); line(c, helm.trim, 1.2, [[-6, -64], [4, -60], [-3, -56], [6, -54]]); }
     else if (helm.shape === 'war_plate') { shape(c, '#2a2a30', [[-12, -47], [-12, -58], [-4, -64], [8, -63], [13, -55], [13, -47]]); shape(c, helm.trim, [[-9, -60], [-17, -72], [-4, -63]]); shape(c, helm.trim, [[9, -60], [18, -71], [4, -62]]); line(c, '#0a0a10', 3, [[-2, -52], [12, -52]]); line(c, helm.trim, 1.4, [[1, -64], [3, -48]]); }
@@ -27,7 +34,7 @@ function head(c, skin, hair, helm, hat) {
     shape(c, hair, [[-11, -47], [-12, -59], [-4, -65], [7, -63], [12, -55], [4, -58], [-3, -56], [-5, -49]]);
     if (hat) shape(c, hat, [[-15, -57], [16, -57], [6, -61], [1, -76], [-7, -61]]);
   }
-  oval(c, OUTLINE, 6, -52, 1.3, 2, null);
+  if (!icon) oval(c, OUTLINE, 6, -52, 1.3, 2, null);
 }
 
 // Legs as [hip, knee, foot] for one side. A full stride takes about 470 ms.
@@ -187,7 +194,7 @@ export function drawIconPiece(c, slot, look) {
   const [cx, cy, k] = ICON_FRAME[slot];
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.translate(48, 48); c.scale(k, k); c.translate(-cx, -cy);
   const stand = { t: 0, moving: false };
-  if (slot === 'head') head(c, '#f0bd94', '#8a4b25', look, null);
+  if (slot === 'head') head(c, '#f0bd94', '#8a4b25', look, null, true);
   else if (slot === 'body') drawBody(c, look, 0, false);
   else if (slot === 'legs') drawLegPair(c, look, { color: '#4a2f22' }, false, stand, null);
   else if (slot === 'feet') drawLegPair(c, {}, look, true, stand, null, true);
