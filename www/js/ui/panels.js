@@ -258,7 +258,7 @@ export function spells(ui) {
     detail = `<div class="card tdetail"><div class="treerow"><img class="icon big" src="${abilityIcon(sel.id)}" alt=""><div class="grow"><b>${esc(sel.name)}</b> ${has ? '<em class="ok">learned</em>' : !open ? `<em class="lock">needs ${esc(ABILITIES[sel.parent].name)}</em>` : ''}<br><small class="dim">${facts}</small><br><small>${esc(sel.desc)}</small></div>${act}</div></div>`;
   }
   return `${tabs}<div class="card treehead"><div><b style="color:${T.color}">${points(state, tree)} point${points(state, tree) === 1 ? '' : 's'} to spend</b><br><small class="dim">${earned(state, tree)} earned · one ${T.per} of ${T.skills}</small></div>${btn('Respec (free)', 'respec', tree, 'mini')}</div>
-    <div class="barpick">${slots}</div>${detail}<div class="tree" style="height:${ROWS * PITCH}px"><svg viewBox="0 0 ${COLS} ${ROWS}" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${nodes}</div>`;
+    <div class="barpick">${slots}</div>${detail}<div class="tree" style="height:${ROWS * PITCH + 34}px"><svg viewBox="0 0 ${COLS} ${ROWS}" preserveAspectRatio="none" aria-hidden="true" style="height:${ROWS * PITCH}px;inset:0 0 auto 0">${lines}</svg>${nodes}</div>`;
 }
 
 // The stash: bag on top, everything stored below.
