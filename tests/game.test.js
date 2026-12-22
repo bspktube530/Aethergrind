@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { updateNodes } from '../www/js/systems/gathering.js';
 import assert from 'node:assert/strict';
 import { newState, migrate } from '../www/js/core/state.js';
 import { exportSave, importSave } from '../www/js/core/save.js';
@@ -725,4 +726,35 @@ test('every killable creature has a hidden gear score, scaled off the Broodmothe
   assert.deepEqual(areaPower(AREAS.woods), [0, 35]);
   assert.deepEqual(areaPower(AREAS.nest), [50, 100]);
   assert.equal(areaPower(AREAS.greyhaven), null);
+});
+
+test('quest routes follow the real exits and tapping the arrow walks you there', async () => {
+  const { questRoutes, questGoal } = await import('../www/js/systems/quests.js');
+  const game = newGame();
+  game.state.board = { filled: true, nextAt: 0, slots: [{ type: 'kill', target: 'webland_spider', count: 3, have: 0, taken: true, tier: 1, art: 'x', title: 't', gold: 1, rep: 1 }, null, null, null, null, null] };
+  const r = questRoutes(game.state, 'greyhaven');
+  assert.deepEqual(r.map((x) => [x.target, x.dir, x.exit.to]), [['nest', 'right', 'woods']]);
+  game.enter('woods', 600);
+  assert.equal(questGoal(game, 'right').type, 'exit');
+  assert.equal(questGoal(game, 'left'), null);
+  game.enter('nest', 400);
+  const goal = questGoal(game, 'right');
+  assert.equal(goal.type, 'monster');
+  assert.equal(game.area.id, 'nest');
+});
+
+test('auto-gather walks on to the next node of the same kind when one is used up', () => {
+  const game = newGame();
+  game.state.settings.autoGather = true;
+  game.enter('woods', 900);
+  const trees = game.nodes.filter((n) => n.def.skill === 'woodcutting');
+  const [a, b] = trees;
+  game.state.x = a.x;
+  game.rng = () => 0;   // always succeeds, always depletes
+  startGather(game, a);
+  updateNodes(game, 100000);
+  assert.ok(a.depleted > 0);
+  assert.equal(game.goal?.type, 'node');
+  assert.notEqual(game.goal.ref, a);
+  assert.equal(game.goal.ref.def, a.def);
 });

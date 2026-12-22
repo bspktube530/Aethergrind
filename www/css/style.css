@@ -313,7 +313,7 @@ textarea { width: 100%; margin-top: 8px; background: #0006; color: var(--ink); b
 @media (prefers-reduced-motion:reduce){.spPiece,.spBob,.spShadow,.spShine,.spFace,.spEyes,.spName span,.spStars i{animation:none!important}.spName span{opacity:1}.spStars{display:none}}
 
 
-.qdir { position: fixed; top: 34vh; z-index: 4; display: flex; align-items: center; gap: 2px; padding: 3px 7px; border-radius: 99px; background: #17121fdd; border: 2px solid #ffd23f; color: #ffd23f; font: 900 14px Georgia, serif; pointer-events: none; animation: qdirpulse 1.4s ease-in-out infinite; }
+.qdir { position: fixed; top: 34vh; z-index: 4; display: flex; align-items: center; gap: 2px; padding: 3px 7px; border-radius: 99px; background: #17121fdd; border: 2px solid #ffd23f; color: #ffd23f; font: 900 14px Georgia, serif; pointer-events: auto; min-height: 0; animation: qdirpulse 1.4s ease-in-out infinite; }
 .qdir.left { left: 4px; } .qdir.right { right: 4px; flex-direction: row-reverse; } .qdir i { font-style: normal; font-size: 12px; }
 @keyframes qdirpulse { 50% { transform: scale(1.12); } }
 

@@ -6,7 +6,7 @@ import { bestTool } from '../systems/gathering.js';
 import { skillIcon, iconURL } from './icons.js';
 import { RARITY } from '../data/rarity.js';
 import { powerLevel, threat } from '../systems/gear.js';
-import { questNeeds } from '../systems/quests.js';
+import { questNeeds, questRoutes } from '../systems/quests.js';
 import { boardOf } from '../systems/board.js';
 import { isLocked } from '../data/areas.js';
 import { drawBackdrop, drawGround, drawProps, drawLake, drawNode, drawExit, drawWaypoint, drawBoard, drawStash, drawArenaPortal, drawArenaChest } from './scenery.js';
@@ -356,6 +356,14 @@ export class Renderer {
     const g = this.game, out = [];
     const add = (x, y, kind, goal, extra) => out.push({ x, y, kind, goal, ...extra });
     for (const e of g.area.exits) { const left = (e.dir || (e.x < 100 ? 'left' : 'right')) === 'left'; add(e.x + (left ? 26 : -26), -100, left ? 'left' : 'right', { type: 'exit', ref: e, x: e.x }); }
+    // Quest arrows live on the area signs once those are on screen (the side arrow handles them until then).
+    const shown = {}, viewW = this.w / this.scale;
+    if (!g.area.arena && !g.dead) for (const r of questRoutes(g.state, g.area.id)) {
+      if (r.exit.x < this.camX - 40 || r.exit.x > this.camX + viewW + 40) continue;
+      shown[r.dir] = true;
+      add(r.exit.x + (r.dir === 'left' ? 26 : -26), -136, '!', { type: 'exit', ref: r.exit, x: r.exit.x });
+    }
+    this.signShown = shown;
     const need = g.area.arena ? { items: new Set(), kills: new Set() } : questNeeds(g.state);   // no quest marks inside an arena
     for (const n of g.nodes) {
       if (n.depleted > 0 || g.gather?.node === n) continue;

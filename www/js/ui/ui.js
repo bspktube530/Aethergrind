@@ -5,7 +5,7 @@ import { QUESTS } from '../data/quests.js';
 import { maxHp, combatLevel } from '../systems/progression.js';
 import { equip, unequip, assignFood, clearFood, stashAmmo } from '../systems/equipment.js';
 import { isLocked } from '../data/areas.js';
-import { questAreas, questsHere } from '../systems/quests.js';
+import { questAreas, questsHere, questRoutes, questGoal } from '../systems/quests.js';
 import { MAP_ORDER } from '../data/areas.js';
 import { arenaDef, monstersLeft, useArenaObject } from '../systems/arena.js';
 import { count, sortInventory, moveSlot } from '../systems/inventory.js';
@@ -482,6 +482,8 @@ export class UI {
       case 'claim': claim(g, arg); this.dirty = true; return this.talk(this.talking);
       case 'ask': return this.talk(this.talking, SKILLS[arg].how);
       case 'auto': g.state.settings.autoHunt = !g.state.settings.autoHunt; return after();
+      case 'autogather': g.state.settings.autoGather = !g.state.settings.autoGather; return after();
+      case 'questgo': { const goal = questGoal(g, arg); if (goal) g.command(goal); return; }
       case 'save': return void save(g.state).then((ok) => this.toast(ok ? 'Game saved.' : 'Saving failed: storage is unavailable.', ok ? '' : 'danger'));
       case 'export': { const box = $('#savetext'); box.value = exportSave(g.state); box.select(); return; }
       case 'import': {
@@ -509,15 +511,15 @@ export class UI {
   // The eat button shows what you are about to eat and what it gives back.
   // Small quest markers at the screen edge, pointing the way to other areas that hold something for an open quest.
   updateQuestDirs() {
-    const g = this.game, here = MAP_ORDER.indexOf(g.area.id);
-    const dirs = { left: 0, right: 0 };
-    if (!g.dead && !g.area.arena) for (const id of questAreas(g.state, g.area.id)) dirs[MAP_ORDER.indexOf(id) < here ? 'left' : 'right']++;
+    const g = this.game, dirs = { left: 0, right: 0 }, shown = this.renderer?.signShown || {};
+    // Once an area's sign is on screen the quest icon moves up onto the sign itself, so the side arrow steps aside.
+    if (!g.dead && !g.area.arena) for (const r of questRoutes(g.state, g.area.id)) if (!shown[r.dir]) dirs[r.dir]++;
     const sig = `${dirs.left}:${dirs.right}`;
     if (sig === this.qdirSig) return;
     this.qdirSig = sig;
     let box = $('#qdirs');
     if (!box) { box = document.createElement('div'); box.id = 'qdirs'; document.body.append(box); }
-    box.innerHTML = ['left', 'right'].map((d) => (dirs[d] ? `<div class="qdir ${d}" aria-label="Quest ${d}"><b>!</b><i>${d === 'left' ? '◀' : '▶'}</i></div>` : '')).join('');
+    box.innerHTML = ['left', 'right'].map((d) => (dirs[d] ? `<button class="qdir ${d}" data-act="questgo" data-arg="${d}" aria-label="Walk ${d} to your quest"><b>!</b><i>${d === 'left' ? '◀' : '▶'}</i></button>` : '')).join('');
   }
   updateFood() {
     const { state } = this.game, id = this.game.chosenFood();
@@ -568,6 +570,7 @@ export class UI {
   update() {
     const g = this.game, { state } = g;
     this.updateAbilities();
+    if ((this.qdirTick = (this.qdirTick || 0) + 1) % 6 === 0) this.updateQuestDirs();   // follows the camera, so it can't wait for other changes
     if (this.boardOpen) {
       if (this.boardDirty) this.renderBoard();
       else if (boardOf(state, g.area.region).nextAt) {
@@ -601,7 +604,6 @@ export class UI {
     const have = repOf(state), next = nextTier(state, g.area.region), prev = [...REP_TIERS].reverse().find((t) => t.at <= have)?.at || 0;
     $('#repbar').innerHTML = `<b>★ ${REGIONS[g.area.region].name}</b><small>${have.toLocaleString('en-US')}${next ? ` / ${next.at.toLocaleString('en-US')}` : ''}</small>${bar(next ? (have - prev) / (next.at - prev) : 1, '#f2c14e')}`;
     this.updateFood();
-    this.updateQuestDirs();
     $('#dodge').hidden = !tele;
     $('#portal').hidden = !!g.area.safe || !!g.area.noEscape;
     if (redraw) {

@@ -33,6 +33,7 @@ async function start() {
   const renderer = new Renderer(canvas, game);
   const ui = new UI(game);
   renderer.questMark = (id) => ui.questMark(id);
+  ui.renderer = renderer;
   audio.setVolume('sfx', state.settings.sfx);
   audio.setVolume('music', state.settings.music);
   audio.setTheme(game.area.theme);

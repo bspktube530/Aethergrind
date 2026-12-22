@@ -58,7 +58,7 @@ function baseState() {
     waypoints: ['greyhaven'],
     area: 'greyhaven',
     x: 180,
-    settings: { autoHunt: true, sfx: 0.6, music: 0.3, food: null, craftToStash: false, dmgSize: 1.35 },
+    settings: { autoHunt: true, autoGather: true, sfx: 0.6, music: 0.3, food: null, craftToStash: false, dmgSize: 1.35 },
   };
 }
 

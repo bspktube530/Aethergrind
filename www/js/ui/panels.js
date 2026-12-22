@@ -362,7 +362,7 @@ export function settings(ui) {
   const slider = (key, label) => `<label>${label}<input type="range" min="0" max="1" step="0.05" value="${s[key]}" data-volume="${key}"></label>`;
   const dmg = `<label>Damage numbers: small ↔ large<input type="range" min="1" max="2.2" step="0.1" value="${s.dmgSize || 1.35}" data-dmg="dmgSize"></label>`;
   return `${slider('sfx', 'Sound effects')}${slider('music', 'Music')}${dmg}
-    <div class="actions wrap">${btn('★ Reputation', 'open', 'rep')}${btn(`Auto-hunt: ${s.autoHunt ? 'on' : 'off'}`, 'auto')}${btn('Check for updates', 'checkupdate')}${btn('Save now', 'save')}${btn('Export save', 'export')}${btn('Import save', 'import')}${btn('Reset progress', 'reset', '', 'danger')}</div>
+    <div class="actions wrap">${btn('★ Reputation', 'open', 'rep')}${btn(`Auto-hunt: ${s.autoHunt ? 'on' : 'off'}`, 'auto')}${btn(`Auto-gather: ${s.autoGather ? 'on' : 'off'}`, 'autogather')}${btn('Check for updates', 'checkupdate')}${btn('Save now', 'save')}${btn('Export save', 'export')}${btn('Import save', 'import')}${btn('Reset progress', 'reset', '', 'danger')}</div>
     <textarea id="savetext" rows="4" placeholder="Save codes appear here. Paste one to import."></textarea>
     <p class="dim">Build ${BUILD}. Progress saves automatically on this device only. There is no cloud sync. Use Export to move it elsewhere.</p>`;
 }

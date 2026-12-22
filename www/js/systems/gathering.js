@@ -64,7 +64,13 @@ export function updateNodes(game, dt) {
   game.events.emit('action', { type: 'gather' });
   notify(game, 'gather', d.item);
   addRep(game, 1 + Math.floor(d.level / 5));
-  if (rng() < d.deplete) { g.node.depleted = d.respawn; game.gather = null; game.events.emit('depleted', { node: g.node }); }
+  if (rng() < d.deplete) { g.node.depleted = d.respawn; game.gather = null; game.events.emit('depleted', { node: g.node });
+    // Auto-gather: walk on to the nearest untouched one of the same resource and carry on.
+    if (state.settings.autoGather) {
+      const next = game.nodes.filter((n) => n.def === d && n.depleted <= 0 && !blocker(game, n) && Math.abs(n.x - state.x) < 900).sort((a, b) => Math.abs(a.x - state.x) - Math.abs(b.x - state.x))[0];
+      if (next) game.goal = { type: 'node', x: next.x, ref: next };
+    }
+  }
 }
 
 function cook(game, node) {
