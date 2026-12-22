@@ -45,11 +45,11 @@ const SOUNDS = {
   pickup: () => chord([660, 880], 0.06, { gain: 0.07 }),
   gold: () => chord([1200, 1600], 0.05, { type: 'triangle' }),
   chop: () => { noise(0.09, { filter: 'lowpass', from: 900, to: 200, gain: 0.35 }); tone(95, 0.12, { type: 'sine', to: 55, gain: 0.3 }); noise(0.03, { filter: 'highpass', from: 3000, gain: 0.08 }); },
-  // Gathering. Each is a short run of hits, since one attempt takes a couple of seconds.
+  // Gathering. One strike each; they play on every visible hit of the work animation.
   // Axe on wood: a hollow knock (low sine + lowpassed noise) with a crisp splinter tick.
-  wood: () => [0, 0.42, 0.84].forEach((d, i) => { const f = 1 - i * 0.07; noise(0.07, { filter: 'lowpass', from: 1400, to: 300, gain: 0.4, delay: d }); tone(150 * f, 0.13, { type: 'sine', to: 70, gain: 0.38, delay: d }); tone(310 * f, 0.05, { type: 'triangle', to: 200, gain: 0.1, delay: d }); noise(0.025, { filter: 'highpass', from: 3500, gain: 0.1, delay: d + 0.01 }); }),
+  wood: () => [0].forEach((d, i) => { const f = 1 - i * 0.07; noise(0.07, { filter: 'lowpass', from: 1400, to: 300, gain: 0.4, delay: d }); tone(150 * f, 0.13, { type: 'sine', to: 70, gain: 0.38, delay: d }); tone(310 * f, 0.05, { type: 'triangle', to: 200, gain: 0.1, delay: d }); noise(0.025, { filter: 'highpass', from: 3500, gain: 0.1, delay: d + 0.01 }); }),
   // Pick on rock: sharp metallic clink over a dull crack, with falling grit.
-  rock: () => [0, 0.5].forEach((d) => { noise(0.04, { filter: 'highpass', from: 2500, gain: 0.3, delay: d }); tone(1750, 0.12, { type: 'triangle', to: 1500, gain: 0.07, delay: d }); tone(2650, 0.08, { type: 'sine', gain: 0.035, delay: d }); tone(110, 0.1, { type: 'sine', to: 60, gain: 0.25, delay: d }); noise(0.22, { filter: 'bandpass', from: 3000, to: 900, q: 0.8, gain: 0.08, delay: d + 0.05, attack: 0.02 }); }),
+  rock: () => [0].forEach((d) => { noise(0.04, { filter: 'highpass', from: 2500, gain: 0.3, delay: d }); tone(1750, 0.12, { type: 'triangle', to: 1500, gain: 0.07, delay: d }); tone(2650, 0.08, { type: 'sine', gain: 0.035, delay: d }); tone(110, 0.1, { type: 'sine', to: 60, gain: 0.25, delay: d }); noise(0.22, { filter: 'bandpass', from: 3000, to: 900, q: 0.8, gain: 0.08, delay: d + 0.05, attack: 0.02 }); }),
   // Fishing: a line whip, then a plop and ripple.
   water: () => { noise(0.18, { from: 1200, to: 4200, q: 1, gain: 0.12, attack: 0.08 }); tone(420, 0.12, { type: 'sine', to: 180, gain: 0.2, delay: 0.25 }); noise(0.35, { filter: 'bandpass', from: 900, to: 400, q: 2, gain: 0.14, delay: 0.25, attack: 0.03 }); },
   // Herbs: soft leafy rustle and a snip.
@@ -69,7 +69,20 @@ const SOUNDS = {
   portal: () => tone(180, 1.3, { type: 'sine', to: 900, gain: 0.16 }),
   boss: () => chord([110, 98, 82], 0.14, { type: 'sawtooth', gain: 0.16 }),
 };
-export function play(name) { if (ctx && ctx.state === 'running' && vol.sfx > 0) SOUNDS[name]?.(); }
+const lastPlayed = {}, trims = {};
+const QUIET = { wood: 0.55, rock: 0.55, water: 0.6, rustle: 0.7, sizzle: 0.5 };
+export function play(name) {
+  if (!ctx || ctx.state !== 'running' || vol.sfx <= 0) return;
+  const now = performance.now();
+  if (now - (lastPlayed[name] || 0) < 120) return;   // never stack the same sound on top of itself
+  lastPlayed[name] = now;
+  if (!QUIET[name]) return void SOUNDS[name]?.();
+  // Gathering sounds repeat all day, so they go through their own quieter trim.
+  const real = sfxGain;
+  if (!trims[name]) { trims[name] = ctx.createGain(); trims[name].gain.value = QUIET[name]; trims[name].connect(real); }
+  sfxGain = trims[name];
+  try { SOUNDS[name]?.(); } finally { sfxGain = real; }
+}
 
 const SCALES = { town: [262, 294, 330, 392, 440], forest: [220, 262, 294, 330, 392], nest: [147, 156, 196, 220, 233],
   arena: [196, 233, 262, 294, 349], pit: [175, 208, 233, 262, 311], frontier: [247, 277, 311, 370, 415], bog: [185, 208, 247, 277, 311], warcamp: [131, 156, 175, 196, 233] };
