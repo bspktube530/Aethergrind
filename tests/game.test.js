@@ -758,3 +758,16 @@ test('auto-gather walks on to the next node of the same kind when one is used up
   assert.notEqual(game.goal.ref, a);
   assert.equal(game.goal.ref.def, a.def);
 });
+
+test('choosing a different arrow loads it and returns the old ones to the bag', async () => {
+  const { pickAmmo } = await import('../www/js/systems/equipment.js');
+  const game = newGame();
+  game.state.ammo = { id: 'arrow', qty: 40 };
+  inv.add(game.state, 'iron_arrow', 25);
+  assert.equal(game.state.ammo.id, 'arrow');
+  assert.ok(pickAmmo(game, 'iron_arrow'));
+  assert.deepEqual(game.state.ammo, { id: 'iron_arrow', qty: 25 });
+  assert.equal(inv.count(game.state, 'arrow'), 40);
+  assert.equal(inv.count(game.state, 'iron_arrow'), 25);
+  assert.equal(pickAmmo(game, 'iron_arrow'), false);
+});

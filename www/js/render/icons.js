@@ -113,3 +113,27 @@ export function paperArt(art, target) {
   cache.set(key, url);
   return url;
 }
+
+// A pile of gold coins that grows with how much you carry (0 = a single coin ... 4 = a hoard).
+export function coinPile(tier) {
+  const key = `coins:${tier}`;
+  if (cache.has(key)) return cache.get(key);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 96;
+  const c = canvas.getContext('2d');
+  const coin = (x, y, r = 15) => {
+    c.fillStyle = '#9a6a12'; c.beginPath(); c.ellipse(x, y + 5, r, r * 0.46, 0, 0, Math.PI * 2); c.fill();
+    c.fillRect(x - r, y, r * 2, 5);
+    c.fillStyle = '#e7a81c'; c.beginPath(); c.ellipse(x, y, r, r * 0.46, 0, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#6b470a'; c.lineWidth = 1.6; c.stroke();
+    c.fillStyle = '#ffd95a'; c.beginPath(); c.ellipse(x, y - 0.5, r * 0.68, r * 0.28, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#e7a81c'; c.fillRect(x - 1.5, y - 3, 3, 5);
+  };
+  const rows = [[[48, 70]], [[36, 74], [60, 74], [48, 64]], [[26, 76], [48, 78], [70, 76], [37, 66], [59, 66], [48, 56]],
+    [[22, 78], [40, 80], [58, 80], [74, 78], [31, 68], [50, 70], [67, 68], [40, 58], [58, 58], [49, 48]],
+    [[16, 80], [32, 82], [48, 83], [64, 82], [80, 80], [24, 71], [40, 73], [56, 73], [72, 71], [32, 62], [48, 63], [64, 62], [40, 53], [56, 53], [48, 43], [48, 33]]][tier] || [];
+  for (const [x, y] of rows) coin(x, y, tier === 0 ? 20 : 15);
+  const url = canvas.toDataURL();
+  cache.set(key, url);
+  return url;
+}

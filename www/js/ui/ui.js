@@ -3,7 +3,7 @@ import { SKILLS } from '../data/skills.js';
 import { NPCS, SHOPS } from '../data/npcs.js';
 import { QUESTS } from '../data/quests.js';
 import { maxHp, combatLevel } from '../systems/progression.js';
-import { equip, unequip, assignFood, clearFood, stashAmmo } from '../systems/equipment.js';
+import { equip, unequip, assignFood, clearFood, stashAmmo, pickAmmo } from '../systems/equipment.js';
 import { isLocked } from '../data/areas.js';
 import { questAreas, questsHere, questRoutes, questGoal } from '../systems/quests.js';
 import { MAP_ORDER } from '../data/areas.js';
@@ -23,7 +23,7 @@ import { ammoFor, playerWeapon } from '../systems/combat.js';
 import { ARENAS } from '../data/arenas.js';
 import { save, exportSave, importSave } from '../core/save.js';
 import { newState } from '../core/state.js';
-import { iconURL, skillIcon, abilityIcon } from '../render/icons.js';
+import { iconURL, skillIcon, abilityIcon, coinPile } from '../render/icons.js';
 import * as audio from '../audio.js';
 import * as panels from './panels.js';
 import { celebrate } from './levelup.js';
@@ -420,6 +420,8 @@ export class UI {
       case 'respec': respec(g, arg); this.ability = null; return after();
       case 'cast': g.cast(arg); return;
       case 'foods': return this.foodPicker();
+      case 'arrowpick': return this.arrowPicker();
+      case 'pickarrow': pickAmmo(g, arg); $('#ammos').hidden = true; return after();
       case 'pickfood': g.state.settings.food = arg; $('#foods').hidden = true; g.events.emit('changed', {}); return after();
       case 'closeDialog': $('#dialog').hidden = true; return;
       case 'back': return this.close();
@@ -497,6 +499,36 @@ export class UI {
   replaceState(state) {
     this.locked = true; // stop autosave writing the old game back over the new one
     save(state).then(() => location.reload());
+  }
+
+  // Arrows you carry: the slot first, then whatever else is in the bag. Tapping one loads it.
+  arrowChoices() {
+    const { state } = this.game, ids = [];
+    if (state.ammo) ids.push(state.ammo.id);
+    for (const sl of state.inventory) if (sl && ITEMS[sl.id].arrowPower !== undefined && !ids.includes(sl.id)) ids.push(sl.id);
+    return ids;
+  }
+  arrowPicker() {
+    const box = $('#ammos');
+    if (!box.hidden) { box.hidden = true; return; }
+    const { state } = this.game, now = ammoFor(state, 'ranged');
+    box.innerHTML = this.arrowChoices().map((id) => `<button class="${id === now ? 'on' : ''}" data-act="pickarrow" data-arg="${id}"><img src="${iconURL(id)}" alt=""><span>${esc(ITEMS[id].name)}<small>+${ITEMS[id].arrowPower} power · ×${count(state, id)}</small></span></button>`).join('') || '<small class="dim">No arrows.</small>';
+    box.hidden = false;
+  }
+  // Bottom-left: a pile of coins that grows with your gold (white from 100k, green from 10m), and the arrow in use.
+  updateWallet() {
+    const { state } = this.game, gold = state.gold;
+    const tier = gold < 50 ? 0 : gold < 1000 ? 1 : gold < 10000 ? 2 : gold < 1e6 ? 3 : 4;
+    const text = gold >= 1e7 ? `${(gold / 1e6).toFixed(1).replace(/\.0$/, '')}m` : gold >= 1e5 ? `${Math.floor(gold / 1000)}k` : gold.toLocaleString('en-US');
+    const color = gold >= 1e7 ? '#6fe08a' : gold >= 1e5 ? '#ffffff' : '#ffd84a';
+    const g = `${tier}|${text}`;
+    if (g !== this.goldSig) { this.goldSig = g; $('#goldbox').innerHTML = `<img src="${coinPile(tier)}" alt=""><b style="color:${color}">${text}</b>`; }
+    const ammo = ammoFor(state, playerWeapon(state).style), box = $('#arrowbox');
+    box.hidden = !ammo;
+    if (ammo) {
+      const a = `${ammo}|${count(state, ammo)}`;
+      if (a !== this.ammoSig) { this.ammoSig = a; $('#arrowshow').innerHTML = `<img src="${iconURL(ammo)}" alt=""><b>${count(state, ammo).toLocaleString('en-US')}</b>`; }
+    } else $('#ammos').hidden = true;
   }
 
   foodPicker() {
@@ -591,19 +623,20 @@ export class UI {
     const food = g.chosenFood();
     const ammo = ammoFor(state, playerWeapon(state).style);
     const mana = Math.floor(state.mana);
-    const key = [mana, repOf(state), state.hp, state.gold, g.area.id, t?.hp, t?.type, boss?.hp, powerLevel(state).total, tele, food, ammo && count(state, ammo), g.run ? `${g.run.step}${state.arena?.wave}${monstersLeft(g)}` : '', this.dirty].join('|');
+    const key = [mana, repOf(state), state.hp, state.gold, g.area.id, t?.hp, t?.type, boss?.hp, powerLevel(state).total, tele, food, ammo, ammo && count(state, ammo), g.run ? `${g.run.step}${state.arena?.wave}${monstersLeft(g)}` : '', this.dirty].join('|');
     if (key === this.key) return;
     const redraw = this.dirty;
     this.key = key; this.dirty = false;
     const max = maxHp(state);
     $('#hp').innerHTML = `${bar(state.hp / max, '#e5484d')}<span>HP ${state.hp}/${max}</span>`;
-    $('#info').innerHTML = `<b>${g.area.name}</b><span>Lv ${combatLevel(state)} · ⚔ ${powerLevel(state).total} · <span class="gold">${state.gold}g</span>${ammo ? ` · ${count(state, ammo)} ${ITEMS[ammo].name.toLowerCase()}` : ''}</span>`;
+    $('#info').innerHTML = `<b>${g.area.name}</b><span>Lv ${combatLevel(state)} · ⚔ ${powerLevel(state).total}</span>`;
     $('#target').innerHTML = boss ? `<div class="boss"><b>☠ ${boss.def.name}</b>${bar(boss.hp / boss.def.hp, '#b14bff')}<small>${Math.ceil(boss.hp)} / ${boss.def.hp}</small></div>`
       : t?.alive ? `<div><b>${t.def.name}</b>${bar(t.hp / t.def.hp, '#e5484d')}<small>${Math.ceil(t.hp)} / ${t.def.hp}</small></div>` : '';
     $('#mp').innerHTML = `${bar(state.mana / maxMana(state), '#3f86e8')}<span>MP ${mana}/${maxMana(state)}</span>`;
     const have = repOf(state), next = nextTier(state, g.area.region), prev = [...REP_TIERS].reverse().find((t) => t.at <= have)?.at || 0;
     $('#repbar').innerHTML = `<b>★ ${REGIONS[g.area.region].name}</b><small>${have.toLocaleString('en-US')}${next ? ` / ${next.at.toLocaleString('en-US')}` : ''}</small>${bar(next ? (have - prev) / (next.at - prev) : 1, '#f2c14e')}`;
     this.updateFood();
+    this.updateWallet();
     $('#dodge').hidden = !tele;
     $('#portal').hidden = !!g.area.safe || !!g.area.noEscape;
     if (redraw) {

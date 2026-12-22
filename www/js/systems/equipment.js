@@ -1,7 +1,8 @@
 import { ITEMS } from '../data/items.js';
 import { SKILLS } from '../data/skills.js';
 import { level } from './progression.js';
-import { add, count } from './inventory.js';
+import { add, count, remove } from './inventory.js';
+import { CONFIG } from '../data/config.js';
 
 export const weapon = (state) => (state.equipment.weapon ? ITEMS[state.equipment.weapon] : null);
 export const defenceBonus = (state) => Object.values(state.equipment).reduce((n, id) => n + (id ? ITEMS[id].def || 0 : 0), 0);
@@ -70,6 +71,22 @@ export function stashAmmo(game) {
   if (!state.ammo) return false;
   state.stash[state.ammo.id] = (state.stash[state.ammo.id] || 0) + state.ammo.qty;
   state.ammo = null;
+  game.events.emit('changed', {});
+  return true;
+}
+
+// Put a different kind of arrow in the ammo slot; the old ones go back to the bag (or the stash if the bag is full).
+export function pickAmmo(game, id) {
+  const { state } = game;
+  if (state.ammo?.id === id || ITEMS[id]?.arrowPower === undefined) return false;
+  const have = state.inventory.reduce((n, s) => n + (s?.id === id ? s.qty : 0), 0);
+  if (!have) return false;
+  const old = state.ammo;
+  state.ammo = null;
+  const take = Math.min(have, CONFIG.bigStackLimit);
+  remove(state, id, take);
+  state.ammo = { id, qty: take };
+  if (old) { const left = add(state, old.id, old.qty); if (left) state.stash[old.id] = (state.stash[old.id] || 0) + left; }
   game.events.emit('changed', {});
   return true;
 }
