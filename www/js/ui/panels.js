@@ -16,7 +16,7 @@ import { RARITY } from '../data/rarity.js';
 import { REGIONS, REP_TIERS } from '../data/reputation.js';
 import { repOf, nextTier, buyPrice, sellPrice, dropMultiplier } from '../systems/reputation.js';
 import { owned, stashCount } from '../systems/stash.js';
-import { BOARD_SIZE, boardOf, allBoards } from '../systems/board.js';
+import { BOARD_SIZE, boardOf, allBoards, goalText } from '../systems/board.js';
 import { TREES, ABILITIES, BAR_SIZE, ROWS, COLS } from '../data/abilities.js';
 import { points, earned, learned, canLearn, maxMana, manaRegen, costOf, cooldownOf } from '../systems/abilities.js';
 import { sellable } from '../systems/shop.js';
@@ -193,11 +193,9 @@ export function questCard(ui, id, atGiver) {
     : st === 'available' ? btn('Accept', 'accept', id, 'primary') : st === 'ready' ? btn('Claim reward', 'claim', id, 'primary') : '';
   return `<div class="card"><b>${esc(q.name)}</b> <em>${st}</em><br><small>${esc(q.intro)}</small><ul>${steps}</ul><small>Reward: ${esc(rewardText(q))}</small><div class="actions">${action}</div></div>`;
 }
-const targetName = (q) => (q.type === 'kill' ? MONSTERS[q.target].name : ITEMS[q.target].name);
-const goalText = (q) => (q.type === 'kill' ? `Defeat ${q.count} × ${targetName(q)}` : `Gather ${q.count} × ${targetName(q)}`);
 export function quests(ui) {
   const { state } = ui.game;
-  const paper = (q) => `<div class="card quest"><img class="icon big" src="${paperArt(q.art, q.target)}" alt=""><div class="grow"><b>${esc(q.title)}</b> <em>${q.difficulty}</em><br><small>${esc(goalText(q))} · ${q.have}/${q.count}</small>${bar(q.have / q.count, '#f2c14e')}<small><span class="gold">${q.gold}g</span> · ★ ${q.rep} reputation</small></div></div>`;
+  const paper = (q) => `<div class="card quest"><img class="icon big" src="${paperArt(q.art, q.target)}" alt=""><div class="grow"><b>${esc(goalText(q))}</b> <em>${q.difficulty}</em><br><small>${q.have}/${q.count} done</small>${bar(q.have / q.count, '#f2c14e')}<small><span class="gold">${q.gold}g</span> · ★ ${q.rep} reputation</small></div></div>`;
   const townOf = (npc) => Object.values(AREAS).find((a) => a.npcs.some((n) => n.id === npc))?.region || 'greyhaven';
   const groups = [['greyhaven', 'Greyhaven'], ['brindlewick', 'Brindlewick']].map(([region, name]) => {
     const board = allBoards(state).find(([r]) => r === region)[1].slots.filter((q) => q?.taken).map(paper).join('');
@@ -218,9 +216,9 @@ export function board(ui) {
   const papers = Array.from({ length: BOARD_SIZE }, (_, i) => {
     const q = slots[i];
     if (!q) return '<div class="pin empty" aria-label="Empty pin"><i class="nail"></i></div>';
-    return `<button class="pin paper p${i} tier${q.tier} ${q.taken ? 'taken' : ''}" data-act="paper" data-arg="${i}" aria-label="${esc(q.title)}"><i class="nail"></i><img src="${paperArt(q.art, q.target)}" alt=""><small>×${q.count}</small><em>${q.difficulty}</em>${q.taken ? `<span class="redx">✕</span><u>${q.have}/${q.count}</u>` : ''}</button>`;
+    return `<button class="pin paper p${i} tier${q.tier} ${q.taken ? 'taken' : ''}" data-act="paper" data-arg="${i}" aria-label="${esc(goalText(q))}"><i class="nail"></i><img src="${paperArt(q.art, q.target)}" alt=""><small>×${q.count}</small><em>${q.difficulty}</em>${q.taken ? `<span class="redx">✕</span><u>${q.have}/${q.count}</u>` : ''}</button>`;
   }).join('');
-  const detail = open ? `<div class="note"><i class="nail"></i><img src="${paperArt(open.art, open.target)}" alt=""><div><b>${esc(open.title)}</b><br><small>${esc(goalText(open))}${open.taken ? ` · ${open.have}/${open.count} done` : ''}</small><br><small class="pay">${open.gold} gold · ★ ${open.rep} reputation</small></div>
+  const detail = open ? `<div class="note"><i class="nail"></i><img src="${paperArt(open.art, open.target)}" alt=""><div><b>${esc(goalText(open))}</b>${open.taken ? `<br><small>${open.have}/${open.count} done</small>` : ''}<br><small class="pay">${open.gold} gold · ★ ${open.rep} reputation</small></div>
     <div class="actions">${open.taken ? btn('Give up', 'dropquest', ui.paper) : btn('Take quest', 'takequest', ui.paper, 'primary')}${btn('Back', 'paper', '')}</div></div>` : '';
   return `<header><b>Quest Board</b><small id="boardclock">${clock}</small><button class="x" data-act="back" aria-label="Close">✕</button></header><div class="pins">${papers}</div>${detail}`;
 }

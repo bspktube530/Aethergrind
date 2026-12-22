@@ -10,7 +10,7 @@ import { MAP_ORDER } from '../data/areas.js';
 import { arenaDef, monstersLeft, useArenaObject } from '../systems/arena.js';
 import { count, sortInventory, moveSlot } from '../systems/inventory.js';
 import { deposit, depositItem, depositMany, withdraw } from '../systems/stash.js';
-import { takeQuest, dropQuest, boardOf } from '../systems/board.js';
+import { takeQuest, dropQuest, boardOf, goalText } from '../systems/board.js';
 import { repOf, nextTier, buyPrice, sellPrice } from '../systems/reputation.js';
 import { learn, toggleBar, respec, maxMana, costOf, cooldownOf, points } from '../systems/abilities.js';
 import { ABILITIES } from '../data/abilities.js';
@@ -170,7 +170,7 @@ export class UI {
     on('talk', ({ npc }) => this.talk(npc));
     on('use', ({ object }) => { this.paper = null; this.multi = null; this.close(); if (object === 'board') this.openBoard(); else this.open('stash'); });
     on('boardRefill', () => { this.toast('New papers on the quest board.', 'level'); changed(); this.boardDirty = true; });
-    on('boardComplete', ({ quest }) => { this.toast(`Quest complete: ${quest.title}! +${quest.gold} gold`, 'level'); audio.play('levelup'); this.boardDirty = true; });
+    on('boardComplete', ({ quest }) => { this.toast(`Quest complete: ${goalText(quest)}! +${quest.gold} gold`, 'level'); audio.play('levelup'); this.boardDirty = true; });
     on('rep', (info) => this.repGain(info));
     on('cast', ({ ability }) => audio.play(ability.tree === 'melee' ? 'melee' : ability.tree === 'ranged' ? 'ranged' : 'magic'));
   }

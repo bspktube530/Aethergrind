@@ -1,4 +1,5 @@
 import { QUESTS } from '../data/quests.js';
+import { goalText } from './board.js';
 import { ITEMS } from '../data/items.js';
 import { SKILLS } from '../data/skills.js';
 import { count, remove, give } from './inventory.js';
@@ -138,7 +139,7 @@ export function questsHere(state, area) {
   }
   for (const board of boardsOf(state)) for (const q of board.slots) {
     if (!q?.taken || q.have >= q.count) continue;
-    if (q.type === 'kill' ? h.kinds.has(q.target) : h.items.has(q.target)) out.push(`${q.title} ${q.have}/${q.count}`);
+    if (q.type === 'kill' ? h.kinds.has(q.target) : h.items.has(q.target)) out.push(`${goalText(q)} ${q.have}/${q.count}`);
   }
   return out;
 }

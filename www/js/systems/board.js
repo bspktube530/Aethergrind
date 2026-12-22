@@ -1,6 +1,10 @@
 import { BOARD } from '../data/board.js';
 import { perks, addRep } from './reputation.js';
+import { MONSTERS } from '../data/monsters.js';
+import { ITEMS } from '../data/items.js';
 
+// Papers are named for what they ask: "Defeat 5 × Rat" or "Gather 12 × Ash Log".
+export const goalText = (q) => `${q.type === 'kill' ? 'Defeat' : 'Gather'} ${q.count} × ${(q.type === 'kill' ? MONSTERS[q.target] : ITEMS[q.target]).name}`;
 export const BOARD_SIZE = 6;
 export const REFILL_MS = 30 * 60 * 1000;
 const DIFFICULTY = ['', 'Easy', 'Hard', 'Elite'];
@@ -47,7 +51,7 @@ export function takeQuest(game, i) {
   const q = boardOf(game.state, game.area.region).slots[i];
   if (!q || q.taken) return false;
   q.taken = true; q.have = 0;
-  game.events.emit('message', { text: `Quest taken: ${q.title}` });
+  game.events.emit('message', { text: `Quest taken: ${goalText(q)}` });
   game.events.emit('changed', {});
   return true;
 }
