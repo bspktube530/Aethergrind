@@ -235,6 +235,7 @@ export class UI {
   xpDrop(skill, amount) {
     this.xpQueue ||= new Map();
     this.xpQueue.set(skill, (this.xpQueue.get(skill) || 0) + amount);
+    // One drop per tick: everything earned in the tick is added up per skill, so drops never pile on top of each other.
     this.xpTimer ||= setTimeout(() => {
       const el = document.createElement('div');
       el.className = 'xpdrop';
@@ -243,7 +244,7 @@ export class UI {
       while ($('#xp').children.length > 4) $('#xp').firstChild.remove();
       setTimeout(() => el.remove(), 1600);
       this.xpQueue.clear(); this.xpTimer = null;
-    }, 80);
+    }, 1000);
   }
   // A flashy, non-blocking pop-up for rare-or-better drops. Bigger rarity, bigger show. Several in a row queue up.
   rare(id) {

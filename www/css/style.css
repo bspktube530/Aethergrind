@@ -357,3 +357,11 @@ nav button { position: relative; } .navbadge { position: absolute; top: 0; right
 #ammos[hidden] { display: none; }
 #ammos button { display: flex; align-items: center; gap: 8px; text-align: left; padding: 4px 9px; } #ammos img { width: 30px; height: 30px; } #ammos small { display: block; font-weight: 400; font-size: 11px; } #ammos button.on { border-color: var(--accent); }
 @media (max-height: 520px) { #wallet button { height: 38px; } #goldbox img, #arrowshow img { width: 24px; height: 24px; } #ammos { bottom: calc(var(--dock) + 50px); } }
+
+/* Arrows sit on the right, just above the food button; xp drops rise from higher up so the two never overlap. */
+#arrowbox { position: fixed; right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(var(--dock) + 58px); z-index: 3; }
+#arrowbox button { background: #12131ddd; display: flex; align-items: center; gap: 4px; height: 46px; padding: 2px 8px; font-weight: 800; font-size: 13px; }
+#arrowbox[hidden] { display: none; }
+#ammos { left: auto; right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(var(--dock) + 110px); }
+#xp { bottom: calc(var(--dock) + 126px); }
+@media (max-height: 520px) { #arrowbox { bottom: calc(var(--dock) + 50px); } #arrowbox button { height: 38px; } #ammos { bottom: calc(var(--dock) + 94px); } #xp { bottom: calc(var(--dock) + 100px); } }
