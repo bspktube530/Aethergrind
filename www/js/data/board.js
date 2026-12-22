@@ -23,7 +23,7 @@ export const BOARD = [
   q(3, 'kill', 'broodkeeper', 12, 20, 'spider', 'Break the brood guard', 900, 1100),
   q(3, 'kill', 'broodmother', 3, 4, 'broodmother', 'Wanted: end her brood', 1800, 1800),
   // Brindlewick region
-  q(2, 'collect', 'goblin_hide', 8, 14, 'herb', 'Hides for the garrison', 700, 900, 'mire'),
+  q(2, 'collect', 'goblin_hide', 8, 14, 'hide', 'Hides for the garrison', 700, 900, 'mire'),
   q(2, 'collect', 'goblin_scrap', 8, 14, 'ore', 'Scrap for the forge', 700, 900, 'mire'),
   q(2, 'collect', 'mire_log', 8, 14, 'log', 'Mirewillow for the stilts', 720, 920, 'mire'),
   q(2, 'collect', 'bogiron_ore', 8, 14, 'ore', 'Bogiron for the smiths', 760, 960, 'mire'),

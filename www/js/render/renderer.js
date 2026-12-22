@@ -128,17 +128,6 @@ export class Renderer {
       const left = (exit.dir || (exit.x < 100 ? 'left' : 'right')) === 'left', sealed = exit.requires && !state.quests[exit.requires]?.done;
       drawExit(c, 0, `${sealed ? '🔒 ' : ''}${left ? '← ' : ''}${exit.label}${left ? '' : ' →'}`, t, left, exit.confirm || sealed);
     });
-    for (const w of area.waypoints) at(w.x, () => {
-      const lit = state.waypoints.includes(w.id), fx = this.unlockFx?.id === w.id ? this.unlockFx : null;
-      drawWaypoint(c, lit, t);
-      if (fx) {            // beam of light and expanding rings as the stone wakes
-        const p = fx.age / 2600;
-        c.globalAlpha = Math.max(0, 1 - p); c.fillStyle = '#8ff0ff55'; c.fillRect(-18 * (1 - p), top, 36 * (1 - p), -top);
-        for (let k = 0; k < 3; k++) { const r = (p * 3 + k / 3) % 1; c.globalAlpha = (1 - r) * (1 - p); oval(c, '#0000', 0, 0, 20 + r * 110, 5 + r * 24, '#bdf6ff'); }
-        c.globalAlpha = 1;
-      }
-      label(w.name, -92, lit ? '#8ff0ff' : '#b8b4c4', 10);
-    });
     const ponds = [];      // neighbouring fishing spots share one lake
     for (const n of g.nodes) if (n.def.look.kind === 'water') { const p = ponds.find((q) => n.x - q.x1 < 160); if (p) p.x1 = n.x; else ponds.push({ x0: n.x, x1: n.x }); }
     for (const p of ponds) if (p.x1 - cam > -400 && p.x0 - cam < viewW + 400) { c.save(); c.translate(0 - cam, 0); drawLake(c, p.x0, p.x1, t); c.restore(); }
@@ -157,6 +146,18 @@ export class Renderer {
       else if (o.id === 'arenaportal') { drawArenaPortal(c, t); label('Portal out', -128, '#bdf6ff'); }
       else if (o.id === 'arenachest') { drawArenaChest(c, t); label('Arena Chest', -66, '#ffe27a'); }
       else { drawStash(c, t); label('Your Stash', -52, '#ffe9a8'); }
+    });
+    // Waystones and their names sit in front of trees, rocks and objects; only people are drawn over them.
+    for (const w of area.waypoints) at(w.x, () => {
+      const lit = state.waypoints.includes(w.id), fx = this.unlockFx?.id === w.id ? this.unlockFx : null;
+      drawWaypoint(c, lit, t);
+      if (fx) {            // beam of light and expanding rings as the stone wakes
+        const p = fx.age / 2600;
+        c.globalAlpha = Math.max(0, 1 - p); c.fillStyle = '#8ff0ff55'; c.fillRect(-18 * (1 - p), top, 36 * (1 - p), -top);
+        for (let k = 0; k < 3; k++) { const r = (p * 3 + k / 3) % 1; c.globalAlpha = (1 - r) * (1 - p); oval(c, '#0000', 0, 0, 20 + r * 110, 5 + r * 24, '#bdf6ff'); }
+        c.globalAlpha = 1;
+      }
+      label(w.name, -92, lit ? '#8ff0ff' : '#b8b4c4', 10);
     });
     for (const spot of area.npcs) at(spot.x, () => {
       const npc = NPCS[spot.id];
