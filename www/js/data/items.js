@@ -68,10 +68,8 @@ export const ITEMS = {
   archer_bracer: gear('hands', 'ranged', "Archer's Bracelet", [2, 4, 1], 1, '#c98a4b', '#7ccf5f', 'bracelet'),
   rune_bangle:   gear('hands', 'magic', 'Rune Bangle', [2, 3, 2], 1, '#c9a24b', '#5aa9ff', 'bracelet'),
 
-  bronze_axe:  thing('tool', 'Bronze Axe', 20, { kind: 'axe', head: '#c98a4b' }, { tool: 'axe', power: 0 }),
-  iron_axe:    thing('tool', 'Iron Axe', 160, { kind: 'axe', head: '#c9d2dd' }, { tool: 'axe', power: 1 }),
-  bronze_pick: thing('tool', 'Bronze Pickaxe', 20, { kind: 'pick', head: '#c98a4b' }, { tool: 'pick', power: 0 }),
-  iron_pick:   thing('tool', 'Iron Pickaxe', 160, { kind: 'pick', head: '#c9d2dd' }, { tool: 'pick', power: 1 }),
+  axe:         thing('tool', 'Axe', 20, { kind: 'axe', head: '#c9d2dd' }, { tool: 'axe', power: 1 }),
+  pickaxe:     thing('tool', 'Pickaxe', 20, { kind: 'pick', head: '#c9d2dd' }, { tool: 'pick', power: 1 }),
   fishing_rod: thing('tool', 'Fishing Rod', 15, { kind: 'rod' }, { tool: 'rod', power: 0 }),
 
   arrow:       thing('ammo', 'Ash Arrows', 2, { kind: 'arrow' }, { sell: 0, arrowPower: 0 }),
@@ -125,8 +123,6 @@ export const ITEMS = {
   king_tusk:     mat('Goblin King Tusk', 400, { kind: 'tooth' }, { rare: true, log: true, desc: "Needed for every Warcamp weapon. Grubnak's own tusk." }),
   cooked_bog_pike: thing('food', 'Cooked Bog Pike', 60, { kind: 'fish', color: '#b8803a' }, { heal: 36, mana: 32, sell: 32 }),
   cooked_ash_carp: thing('food', 'Cooked Ash Carp', 110, { kind: 'fish', color: '#d08a3a' }, { heal: 50, mana: 46, sell: 60 }),
-  steel_axe:   thing('tool', 'Steel Axe', 420, { kind: 'axe', head: '#dfe8f2' }, { tool: 'axe', power: 2 }),
-  steel_pick:  thing('tool', 'Steel Pickaxe', 420, { kind: 'pick', head: '#dfe8f2' }, { tool: 'pick', power: 2 }),
 
   pit_laurel:  mat('Pit Champion Laurel', 500, { kind: 'gem', color: '#ffd23f' }, { rare: true, log: true, desc: 'Awarded for beating Velka in the Greyhaven Arena.' }),
   pit_warbrand: mat('Pit Warchief Brand', 1200, { kind: 'gem', color: '#ff6b35' }, { rare: true, log: true, desc: "Awarded for beating Thrag in the Brindlewick Pit." }),
@@ -192,7 +188,7 @@ for (const [id, mana, regen] of [['mire_magic_head', 14, 0.5], ['mire_magic_body
 
 // Rarity: everything not listed is common.
 const RARITIES = {
-  uncommon: ['iron_sword', 'hunter_bow', 'ember_staff', 'iron_helm', 'iron_body', 'iron_legs', 'iron_boots', 'iron_gauntlets', 'iron_shield', 'iron_axe', 'iron_pick',
+  uncommon: ['iron_sword', 'hunter_bow', 'ember_staff', 'iron_helm', 'iron_body', 'iron_legs', 'iron_boots', 'iron_gauntlets', 'iron_shield', 
     'might_ring', 'keen_ring', 'mind_ring', 'apprentice_orb', 'apprentice_tome', 'dusk_log', 'iron_ore', 'nightbloom', 'raw_mire_eel', 'cooked_mire_eel', 'venom_sac'],
   rare: ['war_bracelet', 'archer_bracer', 'rune_bangle', 'fang_amulet', 'hunter_amulet', 'sage_amulet', 'ember_orb', 'grimoire', 'rough_gem'],
   epic: ['storm_orb', 'brood_hide', 'brood_sigil'],
@@ -200,7 +196,7 @@ const RARITIES = {
   unique: ['brood_cape', 'goblin_king_cape', 'broodfang_blade', 'eye_broodmother', 'widowstring_bow', ...Object.keys(ITEMS).filter((id) => /^brood_(melee|range|magic)_/.test(id))],
 };
 const tierRarity = (rarity, test) => { for (const id of Object.keys(ITEMS)) if (test.test(id)) (RARITIES[rarity] ||= []).push(id); };
-RARITIES.uncommon.push('steel_sword', 'ranger_bow', 'adept_staff', 'steel_axe', 'steel_pick', 'goblin_hide', 'goblin_scrap', 'goblin_rags', 'goblin_tooth', 'mire_log', 'bogiron_ore', 'gloomcap', 'raw_bog_pike', 'cooked_bog_pike');
+RARITIES.uncommon.push('steel_sword', 'ranger_bow', 'adept_staff', 'goblin_hide', 'goblin_scrap', 'goblin_rags', 'goblin_tooth', 'mire_log', 'bogiron_ore', 'gloomcap', 'raw_bog_pike', 'cooked_bog_pike');
 tierRarity('uncommon', /^(steel|ranger|adept)_(head|body|legs|feet|hands)$/);
 RARITIES.rare.push('mire_blade', 'mire_bow', 'mire_staff', 'hobgoblin_plate', 'hobgoblin_hide', 'warbanner_cloth', 'ironbark_log', 'blackiron_ore', 'hexbloom', 'raw_ash_carp', 'cooked_ash_carp');
 tierRarity('rare', /^mire_(melee|range|magic)_/);

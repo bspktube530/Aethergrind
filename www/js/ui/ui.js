@@ -153,9 +153,8 @@ export class UI {
     on('rare', ({ id }) => this.rare(id));
     on('questComplete', ({ id }) => { this.toast(`Quest complete: ${QUESTS[id].name}. ${rewardText(QUESTS[id])}`, 'level'); audio.play('levelup'); });
     on('playerAttack', ({ style }) => audio.play(style));
-    on('swing', ({ node }) => audio.play(({ woodcutting: 'wood', mining: 'rock', fishing: 'water', herbalism: 'rustle', cooking: 'sizzle' })[node.def.skill] || 'click'));
+    on('workhit', ({ kind }) => audio.play({ chop: 'wood', mine: 'rock', fish: 'water', forage: 'rustle', cook: 'sizzle' }[kind]));
     on('playerHit', ({ damage }) => damage && audio.play('hurt'));
-    on('swing', () => audio.play('chop'));
     on('gathered', ({ id }) => { audio.play('pickup'); this.lootDrop(id, 1); });
     on('telegraph', () => audio.play('boss'));
     on('death', ({ cause }) => this.toast(g.area.arena ? `You fell in the arena to ${cause}. The run is lost: no chest. Waking in Greyhaven.` : `You were slain by ${cause}. Waking in Greyhaven, nothing lost.`, 'danger'));

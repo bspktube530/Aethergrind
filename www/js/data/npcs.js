@@ -13,11 +13,11 @@ for (const [id, n] of Object.entries(NPCS)) n.id = id;
 // One general store. Gear here is all level 1, for every combat style; better kit is crafted or dropped.
 const T10 = ['steel', 'ranger', 'adept'].flatMap((k) => ['head', 'body', 'legs', 'feet', 'hands'].map((slot) => `${k}_${slot}`));
 export const SHOPS = {
-  brindlewick: ['steel_sword', 'ranger_bow', 'adept_staff', ...T10, 'arrow', 'steel_axe', 'steel_pick', 'cooked_bog_pike', 'cooked_mire_eel', 'bread'],
+  brindlewick: ['steel_sword', 'ranger_bow', 'adept_staff', ...T10, 'arrow', 'cooked_bog_pike', 'cooked_mire_eel', 'bread'],
   general: [
     'rusty_sword', 'bronze_sword', 'bronze_helm', 'bronze_body', 'bronze_legs', 'bronze_boots', 'bronze_gauntlets', 'plank_shield',
     'ash_bow', 'leather_cap', 'leather_vest', 'leather_legs', 'leather_boots', 'leather_gloves', 'arrow',
     'apprentice_staff', 'cloth_hood', 'cloth_robe', 'cloth_skirt', 'cloth_shoes', 'cloth_gloves', 'apprentice_orb', 'apprentice_tome',
-    'bronze_axe', 'bronze_pick', 'fishing_rod', 'iron_axe', 'iron_pick', 'bread',
+    'axe', 'pickaxe', 'fishing_rod', 'bread',
   ],
 };

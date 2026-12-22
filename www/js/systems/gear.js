@@ -2,7 +2,7 @@ import { ITEMS } from '../data/items.js';
 import { level } from './progression.js';
 import { weapon } from './equipment.js';
 
-export const gearScore = (id) => { const i = ITEMS[id]; return (i.def || 0) + (i.accuracy || 0) + (i.power || 0) + Math.round((i.mana || 0) / 4); };
+export const gearScore = (id) => { const i = ITEMS[id]; if (i.type === 'tool') return 0; return (i.def || 0) + (i.accuracy || 0) + (i.power || 0) + Math.round((i.mana || 0) / 4); };
 
 // Power level: everything you wear, plus the skills your current weapon actually uses.
 export function powerLevel(state) {

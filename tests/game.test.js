@@ -434,12 +434,13 @@ test('sorting, dragging and multi-selling keep every item', () => {
 
 test('tools have their own slots and old saves move theirs across', () => {
   const state = newState();
-  assert.equal(state.equipment.axe, 'bronze_axe');
-  const old = { xp: {}, inventory: [{ id: 'iron_axe', qty: 1 }, { id: 'bronze_pick', qty: 1 }], equipment: {} };
+  assert.equal(state.equipment.axe, 'axe');
+  const old = { xp: {}, inventory: [{ id: 'iron_axe', qty: 1 }, { id: 'bronze_pick', qty: 1 }, { id: 'steel_axe', qty: 1 }], equipment: {} };
   const moved = migrate(old);
-  assert.equal(moved.equipment.axe, 'iron_axe');
-  assert.equal(moved.equipment.pick, 'bronze_pick');
-  assert.equal(moved.inventory.filter((s) => s && ITEMS[s.id].type === 'tool' && s.id === 'iron_axe').length, 0);
+  assert.equal(moved.equipment.axe, 'axe');
+  assert.equal(moved.equipment.pick, 'pickaxe');
+  assert.equal(moved.inventory.filter((s) => s && ITEMS[s.id].type === 'tool').length, 0);
+  for (const id of ['bronze_axe', 'iron_axe', 'steel_axe', 'bronze_pick', 'iron_pick', 'steel_pick']) assert.equal(ITEMS[id], undefined);
 });
 
 test('every ability can be learned and cast; respec is free', () => {

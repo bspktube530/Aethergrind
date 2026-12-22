@@ -203,9 +203,10 @@ export class Renderer {
         for (let k = 0; k < 3; k++) oval(c, '#0000', 0, -34, (14 + k * 9) * p + 4, (26 + k * 12) * p + 6, k % 2 ? '#8ff0ff' : '#d9a8ff', Math.sin(t / 180 + k) * 0.25);
       }
       if (this.arriveFx) { c.globalAlpha = this.arriveFx / 700; glow(c, '#bdf6ff', 0, -34, 90 - this.arriveFx / 14); c.globalAlpha = 1; }
-      const pa = this.playerAnim;
+      const pa = this.playerAnim, work = g.moving ? null : this.workKind();
+      this.workBeat(work, t);
       drawHero(c, state.equipment, { t, moving: g.moving, attack: pa.attack ? 1 - pa.attack / 360 : null, casting: pa.cast ? pa.castColor : null,
-        gather: this.workKind(), lich: g.buffs.some((b) => b.lich) });
+        gather: g.moving ? null : work, lich: g.buffs.some((b) => b.lich) });
       if (g.ward) { c.globalAlpha = 0.45 + Math.sin(t / 200) * 0.1; oval(c, '#0000', 0, -30, 24, 36, g.ward.color); glow(c, g.ward.color, 0, -30, 34); c.globalAlpha = 1; }
       g.buffs.forEach((b, i) => { if (!b.lich) { c.globalAlpha = 0.6; oval(c, '#0000', 0, 1, 18 + i * 6 + Math.sin(t / 200) * 2, 4 + i, b.color); c.globalAlpha = 1; } });
       if (this.repFx) { const p = 1 - this.repFx / 1400; c.globalAlpha = 1 - p; glow(c, '#ffd86a', 0, -35, 46 + p * 30);
@@ -309,6 +310,15 @@ export class Renderer {
     shape(c, '#ffe27a', Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5 - Math.PI / 2, k = i % 2 ? r * 0.45 : r; return [x + Math.cos(a) * k, y + Math.sin(a) * k]; }), '#6b4a10', 1);
   }
   // Which work animation to play, and the tool in hand.
+  // One 'workhit' per visible strike, reach or tug of the work animation, so sounds follow what you see.
+  // [cycle ms, moment of impact within the cycle] must match workPose in sprites.js.
+  workBeat(work, t) {
+    if (!work) { this.beatKind = null; return; }
+    const [period, at] = { chop: [720, 0], mine: [900, 0], forage: [1100, 0.5], fish: [2600, 0.86], cook: [1800, 0] }[work.kind];
+    const n = Math.floor((t - at * period) / period);
+    if (this.beatKind === work.kind && n !== this.beatN) this.game.events.emit('workhit', { kind: work.kind });
+    this.beatKind = work.kind; this.beatN = n;
+  }
   workKind() {
     const g = this.game, node = g.gather?.node;
     if (!node) return null;

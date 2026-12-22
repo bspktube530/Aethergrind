@@ -101,7 +101,7 @@ export function itemCard(ui, { id, slot, index, stash, sale, buy, ammo, food }) 
 
 const DOLL = ['cape', 'head', 'neck', 'weapon', 'body', 'shield', 'ring1', 'legs', 'ring2', 'hands', 'feet', 'axe', 'pick', 'rod'];
 // What an empty slot shows: a shadow of the thing that belongs there.
-const GHOSTS = { cape: 'brood_cape', head: 'iron_helm', neck: 'fang_amulet', weapon: 'bronze_sword', body: 'iron_body', shield: 'iron_shield', ring1: 'might_ring', ring2: 'might_ring', legs: 'iron_legs', hands: 'leather_gloves', feet: 'iron_boots', axe: 'bronze_axe', pick: 'bronze_pick', rod: 'fishing_rod', ammo: 'arrow', food: 'bread' };
+const GHOSTS = { cape: 'brood_cape', head: 'iron_helm', neck: 'fang_amulet', weapon: 'bronze_sword', body: 'iron_body', shield: 'iron_shield', ring1: 'might_ring', ring2: 'might_ring', legs: 'iron_legs', hands: 'leather_gloves', feet: 'iron_boots', axe: 'axe', pick: 'pickaxe', rod: 'fishing_rod', ammo: 'arrow', food: 'bread' };
 
 // Equipment laid out like a body on the left, the bag on the right.
 export function bag(ui) {

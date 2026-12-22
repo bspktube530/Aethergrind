@@ -40,7 +40,7 @@ function baseState() {
     xp: Object.fromEntries(Object.keys(SKILLS).map((k) => [k, 0])),
     hp: 30,
     inventory: inv,
-    equipment: { cape: null, weapon: null, head: null, neck: null, body: null, shield: null, ring1: null, ring2: null, legs: null, hands: null, feet: null, axe: 'bronze_axe', pick: 'bronze_pick', rod: 'fishing_rod' },
+    equipment: { cape: null, weapon: null, head: null, neck: null, body: null, shield: null, ring1: null, ring2: null, legs: null, hands: null, feet: null, axe: 'axe', pick: 'pickaxe', rod: 'fishing_rod' },
     ammo: null,         // { id, qty }: ammunition lives in its own slot, not the bag
     foods: [null, null, null],
     arena: null,        // the arena run in progress, if any
@@ -66,9 +66,19 @@ const num = (v, fallback) => (Number.isFinite(v) && v >= 0 ? v : fallback);
 const stack = (s) => (s && ITEMS[s.id] && Number.isInteger(s.qty) && s.qty > 0 ? { id: s.id, qty: s.qty } : null);
 
 // Fill in anything an older or partly damaged save is missing, without discarding progress.
+// Tools used to come in bronze, iron and steel; there is now just an Axe and a Pickaxe.
+const oldTool = (id) => (/^(bronze|iron|steel)_axe$/.test(id) ? 'axe' : /^(bronze|iron|steel)_pick$/.test(id) ? 'pickaxe' : id);
+function renameTools(saved) {
+  const out = { ...saved };
+  if (Array.isArray(saved.inventory)) out.inventory = saved.inventory.map((v) => (v && typeof v === 'object' ? { ...v, id: oldTool(v.id) } : v));
+  if (saved.equipment && typeof saved.equipment === 'object') out.equipment = Object.fromEntries(Object.entries(saved.equipment).map(([k, v]) => [k, typeof v === 'string' ? oldTool(v) : v]));
+  if (saved.stash && typeof saved.stash === 'object') { out.stash = {}; for (const [id, n] of Object.entries(saved.stash)) out.stash[oldTool(id)] = (out.stash[oldTool(id)] || 0) + n; }
+  return out;
+}
 export function migrate(saved) {
   const base = newState();
   if (!saved || typeof saved !== 'object') return base;
+  saved = renameTools(saved);
   const s = { ...base, ...saved };
   s.xp = Object.fromEntries(Object.entries(base.xp).map(([k, v]) => [k, num(saved.xp?.[k], v)]));
   s.inventory = base.inventory.map((v, i) => (Array.isArray(saved.inventory) ? stack(saved.inventory[i]) : v));
@@ -104,6 +114,7 @@ export function migrate(saved) {
     if (!slot || ITEMS[slot.id].type !== 'tool') return;
     const id = slot.id;
     s.inventory[i] = null;
+    if (s.equipment[ITEMS[id].tool === 'axe' ? 'axe' : 'pick'] === id) return;   // already wearing one: the spare (an old higher tier) is dropped
     if (!stowTool(s, id)) s.inventory[i] = slot;
   });
   s.rep = Object.fromEntries(Object.keys(REGIONS).map((k) => [k, num(saved.rep?.[k], 0)]));
