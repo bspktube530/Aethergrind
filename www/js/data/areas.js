@@ -42,7 +42,7 @@ arena: {
     name: 'Brindlewick', blurb: 'Town · shop, crafter, quests and the Pit', width: 1700, region: 'brindlewick', requires: 'arena_trial',
     waypoints: [{ id: 'brindlewick', name: 'Brindlewick Gate', x: 330 }], theme: 'frontier', safe: true,
     objects: [at('stash', 1330), at('board', 1450)],
-    exits: [{ x: 170, to: 'pit', spawnX: 550, label: 'Brindlewick Pit', confirm: 'brindlewick_pit', dir: 'left' },
+    exits: [{ x: 60, to: 'pit', spawnX: 550, label: 'Brindlewick Pit', confirm: 'brindlewick_pit', dir: 'left' },
       { x: 1655, to: 'mire', spawnX: 110, label: 'Mudfang Mire' }],
     npcs: [at('crafter2', 520), at('guide2', 860), at('merchant2', 1130)],
     nodes: [at('cookfire', 700)], monsters: [],

@@ -511,7 +511,7 @@ export class UI {
   updateQuestDirs() {
     const g = this.game, here = MAP_ORDER.indexOf(g.area.id);
     const dirs = { left: 0, right: 0 };
-    if (!g.dead) for (const id of questAreas(g.state, g.area.id)) dirs[MAP_ORDER.indexOf(id) < here ? 'left' : 'right']++;
+    if (!g.dead && !g.area.arena) for (const id of questAreas(g.state, g.area.id)) dirs[MAP_ORDER.indexOf(id) < here ? 'left' : 'right']++;
     const sig = `${dirs.left}:${dirs.right}`;
     if (sig === this.qdirSig) return;
     this.qdirSig = sig;

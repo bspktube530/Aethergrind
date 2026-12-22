@@ -352,7 +352,7 @@ export class Renderer {
     const g = this.game, out = [];
     const add = (x, y, kind, goal, extra) => out.push({ x, y, kind, goal, ...extra });
     for (const e of g.area.exits) { const left = (e.dir || (e.x < 100 ? 'left' : 'right')) === 'left'; add(e.x + (left ? 26 : -26), -100, left ? 'left' : 'right', { type: 'exit', ref: e, x: e.x }); }
-    const need = questNeeds(g.state);
+    const need = g.area.arena ? { items: new Set(), kills: new Set() } : questNeeds(g.state);   // no quest marks inside an arena
     for (const n of g.nodes) {
       if (n.depleted > 0 || g.gather?.node === n) continue;
       const k = n.def.look.kind, y = k === 'tree' ? -160 : k === 'water' ? -52 : -76;

@@ -40,8 +40,8 @@ export function playerStats(state, game) {
   const bonus = (key) => Object.entries(state.equipment).reduce((n, [slot, id]) => n + (id && slot !== 'weapon' && (ITEMS[id].style === w.style || (!ITEMS[id].style && ITEMS[id].slot === 'cape')) ? ITEMS[id][key] || 0 : 0), 0);
   return {
     style: w.style, speed: w.speed * (1 - buff('haste')),
-    attack: (level(state, accuracySkill) + 8) * (w.accuracy + bonus('accuracy') + 40),
-    maxHit: Math.floor((3 + level(state, damageSkill) * 0.3 + (w.power + bonus('power') + (w.style === 'ranged' ? ITEMS[ammoFor(state, 'ranged')]?.arrowPower || 0 : 0)) * 0.4) * (1 + buff('dmg'))),
+    attack: (level(state, accuracySkill) * 1.6 + 8) * (w.accuracy + bonus('accuracy') + 40),
+    maxHit: Math.floor((3 + level(state, damageSkill) * 0.4 * (1 + level(state, damageSkill) / 25) + (w.power + bonus('power') + (w.style === 'ranged' ? ITEMS[ammoFor(state, 'ranged')]?.arrowPower || 0 : 0)) * 0.4) * (1 + buff('dmg'))),
     defence: (level(state, 'defence') + 8) * (defenceBonus(state) + 40),
   };
 }
@@ -98,8 +98,10 @@ function playerAttack(game, m) {
     game.target = null;
     return;
   }
-  const hit = rng() < hitChance(stats.attack, monsterDefenceRoll(m.def));
-  const damage = hit ? randInt(rng, 1, stats.maxHit) : 0;
+  // Being above a creature's level sharpens your aim, and a hit lands between 40% and 100% of your max.
+  const skill = level(state, stats.style === 'melee' ? 'attack' : stats.style), edge = 1 + Math.min(0.5, Math.max(0, skill - m.def.level) * 0.02);
+  const hit = rng() < hitChance(stats.attack * edge, monsterDefenceRoll(m.def));
+  const damage = hit ? randInt(rng, Math.max(1, Math.round(stats.maxHit * 0.4)), stats.maxHit) : 0;
   game.events.emit('playerAttack', { monster: m, style: stats.style });
   strike(game, m, damage, stats.style, { delay: stats.style === 'melee' ? 150 : 260 });
 }
