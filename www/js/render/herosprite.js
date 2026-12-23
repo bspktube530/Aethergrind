@@ -10,6 +10,30 @@ import { atlas, drawFrame, animFrame, tinted } from './atlas.js';
 import { drawWeapon } from './weapons.js';
 import { head, offhand, workPose, weaponFx } from './sprites.js';
 
+// Shields, orbs and closed books are carried in the off (left) hand, centred on the fist.
+function heldOffhand(c, look, t) {
+  if (look.shape === 'orb') {
+    const y = -12 + Math.sin(t / 350) * 1.5;
+    glow(c, look.color, 0, y, 18);
+    oval(c, look.color, 0, y, 7, 7); oval(c, look.trim, -2, y - 2.5, 2.2, 2.2, null);
+    oval(c, '#0000', 0, y, 11, 3.6, look.trim, Math.sin(t / 700) * 0.5);
+  } else if (look.shape === 'book') {
+    c.save(); c.rotate(-0.12);
+    shape(c, look.color, [[-8, -10], [7, -10], [7, 9], [-8, 9]]);                  // cover
+    shape(c, '#f4ecd0', [[7, -9], [9.5, -9], [9.5, 8], [7, 8]], null);             // page edge
+    line(c, look.trim, 1.4, [[-5, -10], [-5, 9]]);                                   // spine band
+    shape(c, look.trim, [[-1, -3], [4, -3], [4, 2], [-1, 2]], null);                // clasp / emblem
+    glow(c, look.trim, 0, -3, 9);
+    c.restore();
+  } else {
+    c.save(); c.scale(1.15, 1.15);
+    shape(c, look.color, [[-12, -17], [12, -15], [11, 3], [0, 17], [-12, 3]]);       // kite shield, big enough to cover the forearm
+    line(c, look.trim, 2.6, [[0, -14], [0, 12]]); line(c, look.trim, 2.6, [[-9, -6], [9, -5]]);
+    line(c, '#0003', 1.2, [[-10, -15], [-10, 3]]);
+    c.restore();
+  }
+}
+
 export const heroReady = () => !!atlas('hero')?.ready;
 
 let wasLich = false, morphAt = -1e9;
@@ -76,13 +100,19 @@ export function drawHeroRaster(c, equipment, pose) {
   const bowTilt = bowCarry && !moving ? 1.5708 : bowCarry ? Math.max(-0.12, Math.min(0.2, -(hand[1] * u + 26) * 0.02)) : 0;
   const drawWield = () => {
     const hxp = hand[0] * u, hyp = hand[1] * u;
-    c.save(); c.translate(hxp, hyp); c.rotate(bowCarry ? bowTilt : pick.carry && !behind ? pick.weapon.near : pick.weapon.angle); const ws = style === 'ranged' ? (bowCarry ? 0.72 : 0.9) : style === 'magic' ? 1.15 : 1.3; c.scale(ws, ws);
+    c.save(); c.translate(hxp, hyp); c.rotate(bowCarry ? bowTilt : pick.carry ? (behind && style === 'melee' ? (moving ? -1.0 : -0.9) : pick.weapon.near) : pick.weapon.angle); const ws = style === 'ranged' ? (bowCarry ? 0.72 : 0.9) : style === 'magic' ? 1.15 : 1.3; c.scale(ws, ws);
     if (bowCarry) c.translate(-6, 0);   // the handle sits 6 units in front of the bow's origin
     drawWeapon(c, w.look, t, pick.weapon.pull || 0);
     if (w.look.glow) weaponFx(c, w.look.glow, t);
     c.restore();
   };
   if (behind && pick.weapon) drawWield();
+  // the off-hand item sits in the other hand: behind the body facing right, in front facing left
+  const offLook = !pick.lich && !pick.work && eq('shield');
+  const offHand = offLook && f.hand2 ? (pose.facing < 0 ? f.hand : f.hand2) : null;
+  const offBehind = !!offHand && pose.facing >= 0;
+  const drawOff = () => { c.save(); c.translate(offHand[0] * u, offHand[1] * u); heldOffhand(c, offLook, t); c.restore(); };
+  if (offBehind) drawOff();
 
   // the hero itself, recoloured when armour is worn
   let src = null;
@@ -105,7 +135,7 @@ export function drawHeroRaster(c, equipment, pose) {
       c.restore();
     }
     const shield = eq('shield');
-    if (shield) dress(() => offhand(c, shield, t), 1.1);
+    if (shield && !offHand) dress(() => offhand(c, shield, t), 1.1);
   }
 
   // weapon in the main hand, with the fist redrawn over the grip
@@ -115,6 +145,12 @@ export function drawHeroRaster(c, equipment, pose) {
     c.save(); c.beginPath(); c.arc(hxp, hyp, 6.5, 0, Math.PI * 2); c.clip();
     drawFrame(c, A, pick.name, src);
     c.restore();
+  }
+  if (offHand && !offBehind) {
+    drawOff();
+    if (offLook.shape !== 'plate' && offLook.shape !== 'leather' && offLook.shape !== 'kite') {   // fist closes over a held book or orb
+      c.save(); c.beginPath(); c.arc(offHand[0] * u, offHand[1] * u, 5.5, 0, Math.PI * 2); c.clip(); drawFrame(c, A, pick.name, src); c.restore();
+    }
   }
   if (pick.cast && f.hand) glow(c, pose.casting, f.hand[0] * u + 6, f.hand[1] * u - 10, 18);
   else if (pose.casting && f.hand) glow(c, pose.casting, f.hand[0] * u + 4, f.hand[1] * u - 8, 16);
