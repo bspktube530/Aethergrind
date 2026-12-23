@@ -65,7 +65,7 @@ function pickFrame(A, pose, style, hasWeapon) {
   }
   if (pose.casting) return { name: 'melee_ready', weapon: { angle: 0.35 } };
   const carry = moving ? { melee: 1.5, ranged: 0, magic: 0.7 }[style] : { melee: 0.75, ranged: 0, magic: 0.25 }[style];
-  return { name: animFrame(moving ? anims.run : anims.idle, t), run: moving, weapon: { angle: carry, near: moving ? { melee: -1.3, ranged: 0, magic: -0.5 }[style] : { melee: -0.45, ranged: 0, magic: -0.15 }[style] }, carry: true };
+  return { name: animFrame(moving ? anims.run : anims.idle, t), run: moving, weapon: { angle: carry, near: { melee: 1.45, ranged: 0, magic: 1.5708 }[style] }, carry: true };   // carried blade / staff points the way the hero faces
 }
 
 export function drawHeroRaster(c, equipment, pose) {
@@ -100,7 +100,7 @@ export function drawHeroRaster(c, equipment, pose) {
   const bowTilt = bowCarry && !moving ? 1.5708 : bowCarry ? Math.max(-0.12, Math.min(0.2, -(hand[1] * u + 26) * 0.02)) : 0;
   const drawWield = () => {
     const hxp = hand[0] * u, hyp = hand[1] * u;
-    c.save(); c.translate(hxp, hyp); c.rotate(bowCarry ? bowTilt : pick.carry ? (behind && style === 'melee' ? (moving ? -1.0 : -0.9) : pick.weapon.near) : pick.weapon.angle); const ws = style === 'ranged' ? (bowCarry ? 0.72 : 0.9) : style === 'magic' ? 1.15 : 1.3; c.scale(ws, ws);
+    c.save(); c.translate(hxp, hyp); c.rotate(bowCarry ? bowTilt : pick.carry ? pick.weapon.near : pick.weapon.angle); const ws = style === 'ranged' ? (bowCarry ? 0.72 : 0.9) : style === 'magic' ? 1.15 : 1.3; c.scale(ws, ws);
     if (bowCarry) c.translate(-6, 0);   // the handle sits 6 units in front of the bow's origin
     drawWeapon(c, w.look, t, pick.weapon.pull || 0);
     if (w.look.glow) weaponFx(c, w.look.glow, t);
@@ -112,7 +112,8 @@ export function drawHeroRaster(c, equipment, pose) {
   const offHand = offLook && f.hand2 ? (pose.facing < 0 ? f.hand : f.hand2) : null;
   const offBehind = !!offHand && pose.facing >= 0;
   const drawOff = () => { c.save(); c.translate(offHand[0] * u, offHand[1] * u); heldOffhand(c, offLook, t); c.restore(); };
-  if (offBehind) drawOff();
+  const held = offLook && (offLook.shape === 'book' || offLook.shape === 'orb');   // book / orb layer between body and arm
+  if (offBehind && !held) drawOff();
 
   // the hero itself, recoloured when armour is worn
   let src = null;
@@ -121,6 +122,17 @@ export function drawHeroRaster(c, equipment, pose) {
     if (body || legs || boots) src = tinted(A, pick.name, { shirt: body?.color, pants: legs?.color, boots: boots?.color });
   }
   drawFrame(c, A, pick.name, src);
+  if (held && offHand) {
+    drawOff();
+    c.save(); c.beginPath();
+    if (offBehind) c.rect(hx - 13, hy + 12, 25, 28);                      // facing right: the book is over the arm but under the torso
+    else {                                                               // facing left: the book is over the torso but under the arm and hand
+      const sx = hx - 8, sy = hy + 16, ex = offHand[0] * u, ey = offHand[1] * u, dx = ex - sx, dy = ey - sy, d = Math.hypot(dx, dy) || 1, nx = -dy / d * 6, ny = dx / d * 6;
+      c.moveTo(sx + nx, sy + ny); c.lineTo(ex + nx, ey + ny); c.lineTo(ex - nx, ey - ny); c.lineTo(sx - nx, sy - ny); c.closePath();
+      c.moveTo(ex + 7.5, ey); c.arc(ex, ey, 7.5, 0, Math.PI * 2);
+    }
+    c.clip(); drawFrame(c, A, pick.name, src); c.restore();
+  }
 
   const set = ['head', 'body', 'legs', 'feet', 'hands'].map(eq);
   if (!pick.lich && set.every((l) => l?.glow && l.shape === set[0].shape)) glow(c, set[0].glow, 0, -32, 46 + Math.sin(t / 500) * 4);
@@ -146,12 +158,7 @@ export function drawHeroRaster(c, equipment, pose) {
     drawFrame(c, A, pick.name, src);
     c.restore();
   }
-  if (offHand && !offBehind) {
-    drawOff();
-    if (offLook.shape !== 'plate' && offLook.shape !== 'leather' && offLook.shape !== 'kite') {   // fist closes over a held book or orb
-      c.save(); c.beginPath(); c.arc(offHand[0] * u, offHand[1] * u, 5.5, 0, Math.PI * 2); c.clip(); drawFrame(c, A, pick.name, src); c.restore();
-    }
-  }
+  if (offHand && !offBehind && !held) drawOff();
   if (pick.cast && f.hand) glow(c, pose.casting, f.hand[0] * u + 6, f.hand[1] * u - 10, 18);
   else if (pose.casting && f.hand) glow(c, pose.casting, f.hand[0] * u + 4, f.hand[1] * u - 8, 16);
 
