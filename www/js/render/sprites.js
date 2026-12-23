@@ -2,21 +2,22 @@
 import { shape, oval, line, limb, glow, OUTLINE } from './draw.js';
 import { drawWeapon } from './weapons.js';
 import { ITEMS } from '../data/items.js';
+import { heroReady, drawHeroRaster } from './herosprite.js';
 
 const isRobe = (l) => l.shape === 'robe' || /_robe$/.test(l.shape || '');
 // Particles drifting off glowing boss weapons (drawn in the weapon's own space, grip at 0,0).
-function weaponFx(c, color, t) {
+export function weaponFx(c, color, t) {
   glow(c, color, 0, -24, 26 + Math.sin(t / 260) * 3);
   for (let i = 0; i < 7; i++) {
     const p = (t / 1100 + i / 7) % 1;
     c.globalAlpha = (1 - p) * 0.9; oval(c, color, Math.sin(i * 2.9 + t / 400) * 7, -6 - p * 44, 1.7 * (1 - p) + 0.5, 1.7 * (1 - p) + 0.5, null); c.globalAlpha = 1;
   }
 }
-function head(c, skin, hair, helm, hat, icon) {
+export function head(c, skin, hair, helm, hat, icon) {
   if (!icon) oval(c, skin, 1, -52, 10, 10.5);
   if (helm) {
     if (icon && !/^(brood|war)_/.test(helm.shape || '')) {   // plain helmet picture: dome, brow band, cheek guards, nasal bar
-      oval(c, '#14111c', 0, -48, 6.5, 6);
+      if (icon === true) oval(c, '#14111c', 0, -48, 6.5, 6);   // item picture: hollow face opening; worn: the real face shows through
       shape(c, helm.color, [[-12, -42], [-13, -57], [-7, -66], [0, -69], [7, -66], [13, -57], [12, -42], [7, -42], [6, -52], [-6, -52], [-7, -42]]);
       line(c, helm.trim, 2.6, [[-12.5, -57], [12.5, -57]]); line(c, helm.trim, 2, [[0, -57], [0, -47]]);
       oval(c, helm.trim, 0, -67, 1.8, 1.8, null);
@@ -49,7 +50,7 @@ function legPose(pose, s) {
   return [[s * 3, -22], [s * 4, -12], [s * 4, -3]];
 }
 
-function offhand(c, look, t) {
+export function offhand(c, look, t) {
   if (look.shape === 'orb') {
     const y = -40 + Math.sin(t / 350) * 3;
     glow(c, look.color, -19, y, 16);
@@ -68,7 +69,7 @@ function offhand(c, look, t) {
 }
 
 // Where the hand is and what it holds while working. Every job moves differently.
-function workPose(c, gather, t) {
+export function workPose(c, gather, t) {
   const cycle = (ms) => (t % ms) / ms;
   const ease = (x) => x * x;
   if (gather.kind === 'chop') {          // wind back, then a flat swing into the trunk
@@ -246,6 +247,7 @@ export function drawIconPiece(c, slot, look) {
 
 // pose: { t, moving, attack (0..1 progress or null), casting, gather: { kind, look } | null, lich }
 export function drawHero(c, equipment, pose) {
+  if (heroReady()) return drawHeroRaster(c, equipment, pose);   // painted sprite sheet; the vector hero below is the fallback
   const { t, moving, gather } = pose;
   const w = equipment.weapon && ITEMS[equipment.weapon];
   const eq = (slot) => equipment[slot] && ITEMS[equipment[slot]].look;
