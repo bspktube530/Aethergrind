@@ -125,7 +125,39 @@ export function drawLake(c, x0, x1, t) {
   }
   c.globalAlpha = 1;
   for (const f of [-0.62, -0.1, 0.45, 0.8]) { const lx = cx + f * rx, ly = 12 + Math.sin(f * 9) * 5; oval(c, '#3f8f4a', lx, ly, 9, 3.2, null); oval(c, '#52ad5c', lx - 1, ly - 0.5, 5, 1.6, null); }
-  for (const [x, s] of [[-rx + 6, 1], [-rx + 18, 0.8], [rx - 8, 1], [rx - 22, 0.75]]) for (const d of [-3, 0, 3]) line(c, '#5c8a3a', 2.2 * s, [[cx + x + d, 8], [cx + x + d * 1.8 + Math.sin(t / 700 + x) * 1.5, -20 * s - Math.abs(d) * 2]]);
+  for (const [x, s] of [[-rx + 6, 1], [-rx + 18, 0.8], [rx - 8, 1], [rx - 22, 0.75]]) for (const d of [-3, 0, 3]) line(c, '#5c8a3a', 2.2 * s, [[cx + x + d, 8], [cx + x + d * 1.8 + Math.sin(t / 700 + x) * 1.5, -20 * s - Math.abs(d) * 2]]);  drawDock(c, x0 - 66, x1 + 66, t);
+}
+
+// A weathered wooden pier along the back of the pond: this is the strip the hero walks and fishes from.
+function drawDock(c, xa, xb, t) {
+  const top = -2, face = 6, wood = ['#a77b4a', '#9a6f40', '#b2854f', '#936a3d'];
+  for (let x = xa + 14; x < xb - 10; x += 56) {                         // pilings leaning into the water, with a ripple at each
+    shape(c, '#4f3722', [[x - 3, face], [x + 3, face], [x + 2.5, 20], [x - 2.5, 20]], null);
+    c.globalAlpha = 0.55; oval(c, '#0000', x, 20, 7 + Math.sin(t / 500 + x) * 1, 1.8, '#dff6ff'); c.globalAlpha = 1;
+  }
+  shape(c, '#5b4128', [[xa, face - 1], [xb, face - 1], [xb, face + 5], [xa, face + 5]], null);   // dark underside
+  shape(c, '#00000022', [[xa + 6, face + 5], [xb - 6, face + 5], [xb - 14, face + 9], [xa + 14, face + 9]], null);
+  shape(c, '#8a6238', [[xa, top], [xb, top], [xb, face], [xa, face]], null);                      // front board
+  shape(c, '#b58a55', [[xa, top - 4], [xb, top - 4], [xb, top], [xa, top]], null);                // deck seen from above
+  let k = 0;
+  for (let x = xa; x < xb; x += 9, k++) {                                                          // deck planks
+    shape(c, wood[k % 4], [[x, top - 4], [Math.min(x + 8.4, xb), top - 4], [Math.min(x + 8.4, xb), face], [x, face]], null);
+    line(c, '#5b4128', 0.7, [[x, top - 4], [x, face]]);
+    if (k % 3 === 0) { oval(c, '#3b2a1a', x + 2, top - 1, 0.6, 0.6, null); oval(c, '#3b2a1a', x + 6, face - 2, 0.6, 0.6, null); }
+  }
+  line(c, '#6b4a2a', 1.2, [[xa, top], [xb, top]]);                                                 // edge beam
+  line(c, '#e0b97c55', 0.8, [[xa, top - 3.4], [xb, top - 3.4]]);
+  for (const x of [xa + 5, xb - 5]) {                                                              // end posts with a rope hanging between them
+    shape(c, '#6b4a2a', [[x - 2.2, top - 4], [x + 2.2, top - 4], [x + 2.2, -22], [x - 2.2, -22]], null);
+    oval(c, '#8a6238', x, -22, 3, 1.6, null);
+  }
+  c.beginPath(); c.moveTo(xa + 5, -19); c.quadraticCurveTo((xa + xb) / 2, -2, xb - 5, -19); c.strokeStyle = '#d6c29a'; c.lineWidth = 1.2; c.globalAlpha = 0.5; c.stroke(); c.globalAlpha = 1;
+  for (const x of [xa + 30, xb - 34]) {                                                            // a bollard and a coiled bucket
+    shape(c, '#5b4128', [[x - 2.5, top - 4], [x + 2.5, top - 4], [x + 2, -12], [x - 2, -12]], null);
+    oval(c, '#7a5a38', x, -12, 3, 1.5, null);
+  }
+  shape(c, '#6f5230', [[xb - 62, top - 4], [xb - 48, top - 4], [xb - 50, -14], [xb - 60, -14]], null);   // crate
+  line(c, '#4a3520', 1, [[xb - 61, -9], [xb - 49, -9]]);
 }
 
 export function drawGround(c, area, camX, w, bottom, t) {
@@ -375,10 +407,10 @@ export function drawNode(c, node, t, active) {
     // the water itself is the area's one big lake (drawLake); a spot is just rising fish and a bobber
     if (!empty) for (let k = 0; k < 3; k++) {
       const p = (t / 1400 + k / 3) % 1;
-      c.globalAlpha = 1 - p; oval(c, '#0000', Math.sin(k * 2) * 14, 8, 6 + p * 18, 2 + p * 4, '#e8fbff'); c.globalAlpha = 1;
+      c.globalAlpha = 1 - p; oval(c, '#0000', Math.sin(k * 2) * 14, 16, 6 + p * 18, 2 + p * 4, '#e8fbff'); c.globalAlpha = 1;
     }
-    oval(c, '#ffffffaa', -18 + Math.sin(t / 500) * 2, 6, 2.5, 1.2, null); oval(c, '#ffffff88', 20 + Math.sin(t / 650) * 2, 11, 3, 1.3, null);
-    line(c, '#6a4a2a', 1.5, [[0, 8], [0, -6]]); oval(c, '#e5484d', 0, -8, 3.5, 3.5, null); oval(c, '#fff', 0, -9.5, 3.5, 1.7, null);
+    oval(c, '#ffffffaa', -18 + Math.sin(t / 500) * 2, 14, 2.5, 1.2, null); oval(c, '#ffffff88', 20 + Math.sin(t / 650) * 2, 19, 3, 1.3, null);
+    oval(c, '#e5484d', 0, 15, 3.5, 3.5, null); oval(c, '#fff', 0, 13.5, 3.5, 1.7, null);
   } else if (look.kind === 'herb') {
     for (const x of [-18, -6, 6, 18]) {
       line(c, '#2f6a30', 2.5, [[x, 2], [x + Math.sin(t / 600 + x) * 2, empty ? -5 : -18]]);

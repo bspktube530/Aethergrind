@@ -771,3 +771,20 @@ test('choosing a different arrow loads it and returns the old ones to the bag', 
   assert.equal(inv.count(game.state, 'iron_arrow'), 25);
   assert.equal(pickAmmo(game, 'iron_arrow'), false);
 });
+
+test('hero stands a working distance to the side of a resource and faces it', () => {
+  const game = newGame();
+  game.enter('woods', 600);
+  game.state.settings.autoGather = false;
+  const tree = game.nodes.find((n) => n.def.look.kind === 'tree');
+  for (const from of [tree.x - 300, tree.x + 300, tree.x]) {
+    game.state.x = from; game.gather = null;
+    game.command({ type: 'node', ref: tree, x: tree.x });
+    run(game, 15000);
+    game.gather = null;
+    const gap = tree.x - game.state.x;
+    assert.ok(Math.abs(Math.abs(gap) - 40) < 3, `stood ${gap} away`);
+    assert.equal(game.facing, Math.sign(gap));
+    if (from !== tree.x) assert.equal(Math.sign(gap), Math.sign(tree.x - from));
+  }
+});

@@ -124,10 +124,10 @@ export function drawHeroRaster(c, equipment, pose) {
     const job = workPose(c, pose.gather, t);
     if (pick.work === 'chop' || pick.work === 'mine') job.after();
     else if (pick.work === 'fish' && f.tip) {
-      const tip = [f.tip[0] * u, f.tip[1] * u], bx = 56, by = -2 + Math.sin(t / 240) * 1.5 + pick.tug * 5;
+      const tip = [f.tip[0] * u, f.tip[1] * u], bx = 56, by = 15 + Math.sin(t / 240) * 1.5 + pick.tug * 5;
       line(c, '#e8f6ff', 0.9, [tip, [(tip[0] + bx) / 2, (tip[1] + by) / 2 + 8 - pick.tug * 10], [bx, by]]);
       oval(c, '#e5604d', bx, by, 3, 3); oval(c, '#fff', bx, by - 1.5, 1.5, 1.2, null);
-      for (const k of [0, 0.5]) { const q = (t / 1100 + k) % 1; c.globalAlpha = (1 - q) * 0.8; oval(c, '#0000', bx, 1, 3 + q * 13, 1 + q * 3, '#dff6ff'); c.globalAlpha = 1; }
+      for (const k of [0, 0.5]) { const q = (t / 1100 + k) % 1; c.globalAlpha = (1 - q) * 0.8; oval(c, '#0000', bx, 16, 3 + q * 13, 1 + q * 3, '#dff6ff'); c.globalAlpha = 1; }
       if (pick.tug > 0.5) for (const d of [-1, 1]) oval(c, '#cfefff', bx + d * 6, -6 - pick.tug * 6, 1.6, 2.4, null);
     }
   }

@@ -14,6 +14,7 @@ import { refreshAllBoards } from '../systems/board.js';
 import { beginArena, updateArena, arenaObjects, useArenaObject } from '../systems/arena.js';
 import { count } from '../systems/inventory.js';
 
+const STAND = { tree: 40, rock: 40, water: 54 };   // how far from the resource the hero stands while working
 export class Game {
   constructor(state, rng = Math.random) {
     this.state = state;
@@ -152,8 +153,13 @@ export class Game {
     this.discover();
     const g = this.goal;
     if (g) {
-      const stop = g.type === 'move' || g.type === 'exit' ? 2 : 44;
-      if (this.walk(g.x, stop, dt)) {
+      // trees, rocks and fishing spots: walk to the working distance on whichever side we are already on and face them
+      if (g.type === 'node' && g.stand === undefined) {
+        const off = STAND[g.ref.def.look.kind];
+        g.stand = off ? g.x + (this.state.x > g.x ? off : -off) : null;
+      }
+      const stop = g.type === 'move' || g.type === 'exit' || g.stand != null ? 2 : 44;
+      if (this.walk(g.stand ?? g.x, stop, dt)) {
         this.goal = null;
         if (g.type === 'move' || g.type === 'exit') this.events.emit('action', { type: 'move' });
         if (g.type === 'exit') {
@@ -166,7 +172,7 @@ export class Game {
           this.facing = Math.sign(g.x - this.state.x) || this.facing;
           if (g.ref === 'arenaportal' || g.ref === 'arenachest') useArenaObject(this, g.ref); else this.events.emit('use', { object: g.ref });
         }
-        else if (g.type === 'node') { this.facing = Math.sign(g.x - this.state.x) || 1; startGather(this, g.ref); }
+        else if (g.type === 'node') { this.facing = Math.sign(g.x - this.state.x) || (g.stand != null && g.stand > g.x ? -1 : 1); startGather(this, g.ref); }
       }
     } else if (this.target) {
       this.walk(this.target.x, reachOf(this.state, this.target), dt);
