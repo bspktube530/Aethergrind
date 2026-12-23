@@ -8,7 +8,7 @@ import { ITEMS } from '../data/items.js';
 import { shape, oval, line, glow } from './draw.js';
 import { atlas, drawFrame, animFrame, tinted } from './atlas.js';
 import { drawWeapon } from './weapons.js';
-import { head, offhand, workPose, weaponFx, drawLegPair } from './sprites.js';
+import { head, offhand, workPose, weaponFx, legPose } from './sprites.js';
 
 export const heroReady = () => !!atlas('hero')?.ready;
 
@@ -40,8 +40,8 @@ function pickFrame(A, pose, style, hasWeapon) {
     return { name: 'staff_raise', weapon: { angle: -0.03 + Math.sin(a * Math.PI) * 0.35 } };
   }
   if (pose.casting) return { name: 'melee_ready', weapon: { angle: 0.35 } };
-  const carry = moving ? { melee: 1.5, ranged: 0.7, magic: 0.7 }[style] : { melee: 0.75, ranged: 0.1, magic: 0.25 }[style];
-  return { name: animFrame(moving ? anims.run : anims.idle, t), run: moving, weapon: { angle: carry, near: moving ? { melee: -1.3, ranged: -0.8, magic: -0.5 }[style] : { melee: -0.45, ranged: -0.2, magic: -0.15 }[style] }, carry: true };
+  const carry = moving ? { melee: 1.5, ranged: -1.5708, magic: 0.7 }[style] : { melee: 0.75, ranged: -1.5708, magic: 0.25 }[style];
+  return { name: animFrame(moving ? anims.run : anims.idle, t), run: moving, weapon: { angle: carry, near: moving ? { melee: -1.3, ranged: -1.5708, magic: -0.5 }[style] : { melee: -0.45, ranged: -1.5708, magic: -0.15 }[style] }, carry: true };
 }
 
 export function drawHeroRaster(c, equipment, pose) {
@@ -75,6 +75,7 @@ export function drawHeroRaster(c, equipment, pose) {
   const drawWield = () => {
     const hxp = hand[0] * u, hyp = hand[1] * u;
     c.save(); c.translate(hxp, hyp); c.rotate(pick.carry && !behind ? pick.weapon.near : pick.weapon.angle); const ws = style === 'ranged' ? 0.9 : style === 'magic' ? 1.15 : 1.3; c.scale(ws, ws);
+    if (style === 'ranged' && pick.carry) c.translate(-5, 0);   // the bow arcs to one side; centre it on the hand
     drawWeapon(c, w.look, t, pick.weapon.pull || 0);
     if (w.look.glow) weaponFx(c, w.look.glow, t);
     c.restore();
@@ -91,14 +92,23 @@ export function drawHeroRaster(c, equipment, pose) {
   // the legs are the animated pair from the vector hero, which alternate feet properly and show worn leg armour.
   const hybrid = pick.run && !pick.lich;
   if (hybrid) {
-    const legs = eq('legs') || { color: '#3d3b47', trim: '#26252e' }, boots = eq('feet') || { color: '#6b4a2b', trim: '#c79a3a' };
-    c.save(); c.translate(hx * 0.35, 0); c.scale(1.35, 1.12);
-    drawLegPair(c, legs, boots, !!eq('feet'), { t, moving: true }, null);
-    c.restore();
+    const legs = eq('legs') || { color: '#3d3b47', trim: '#26252e' }, boots = eq('feet');
+    const P = atlas('hero_parts'), ox = hx * 0.35;
+    const map = (p) => [ox + p[0] * 1.25, p[1] * 1.12];
+    for (const sd of [-1, 1]) {          // far leg first, then the near one: trousers, then the painted boot from the parts sheet
+      const [hip, knee, foot] = legPose({ t, moving: true }, sd).map(map);
+      line(c, '#1c1420', 10, [hip, knee, foot]); line(c, legs.color, 7, [hip, knee, foot]);
+      if (P?.ready) {
+        const name = sd < 0 ? 'boot_a' : 'boot_b', fr = P.frames[name];
+        c.save(); c.translate(foot[0] + 2, foot[1] + 0.5); c.rotate(Math.max(-0.6, Math.min(0.6, 0.45 * Math.atan2(knee[0] - foot[0], foot[1] - knee[1]))));
+        drawFrame(c, P, name, boots ? tinted(P, name, { boots: boots.color }, true) : null);
+        c.restore();
+      } else line(c, boots?.color || '#6b4a2b', 6, [foot, [foot[0] + 5, foot[1] + 1]]);
+    }
     c.save(); c.beginPath(); c.rect(-120, -200, 240, 200 - 25); c.clip();
     drawFrame(c, A, pick.name, src);
     c.restore();
-    shape(c, legs.color, [[hx * 0.35 - 11, -27], [hx * 0.35 + 13, -27], [hx * 0.35 + 12, -21], [hx * 0.35 - 12, -21]]);   // waistband hides the cut
+    shape(c, legs.color, [[ox - 11, -27], [ox + 13, -27], [ox + 12, -21], [ox - 12, -21]]);   // waistband hides the cut
   } else drawFrame(c, A, pick.name, src);
 
   const set = ['head', 'body', 'legs', 'feet', 'hands'].map(eq);

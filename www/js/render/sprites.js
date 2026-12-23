@@ -39,7 +39,7 @@ export function head(c, skin, hair, helm, hat, icon) {
 }
 
 // Legs as [hip, knee, foot] for one side. A full stride takes about 470 ms.
-function legPose(pose, s) {
+export function legPose(pose, s) {
   const { t, moving, gather } = pose;
   if (moving) {
     const p = t / 75 + (s > 0 ? Math.PI : 0), swing = Math.sin(p), lift = Math.max(0, Math.cos(p));

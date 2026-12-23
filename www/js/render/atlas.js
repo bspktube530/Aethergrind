@@ -38,8 +38,8 @@ const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 
 // Palette swap: recolour the shirt, trousers and boots of a frame (used until dedicated armour sheets exist).
 // map = { shirt?, pants?, boots? } as '#rrggbb'. Shading is kept by scaling the target colour by the pixel's brightness.
-export function tinted(a, name, map) {
-  const key = name + '|' + (map.shirt || '') + (map.pants || '') + (map.boots || '');
+export function tinted(a, name, map, anyY = false) {
+  const key = name + '|' + (anyY ? 'A' : '') + (map.shirt || '') + (map.pants || '') + (map.boots || '');
   if (a.tints.has(key)) return a.tints.get(key);
   const f = a.frames[name], cv = document.createElement('canvas');
   cv.width = f.w; cv.height = f.h;
@@ -53,7 +53,7 @@ export function tinted(a, name, map) {
     let to = null, ref = 1;
     if (T.shirt && g > r + 35 && b > r + 35 && r < 90) { to = T.shirt; ref = 80; }
     else if (T.pants && Math.max(r, g, b) - Math.min(r, g, b) < 26 && lum > 32 && lum < 110 && y > f.h * 0.3) { to = T.pants; ref = 58; }
-    else if (T.boots && y > f.h * 0.62 && r > g && g > b && r - b > 25 && lum > 40 && lum < 150) { to = T.boots; ref = 80; }
+    else if (T.boots && (anyY || y > f.h * 0.62) && r > g && g > b && r - b > 25 && lum > 40 && lum < 150) { to = T.boots; ref = 80; }
     if (!to) continue;
     const k = lum / ref;
     d[i] = Math.min(255, to[0] * k); d[i + 1] = Math.min(255, to[1] * k); d[i + 2] = Math.min(255, to[2] * k);
