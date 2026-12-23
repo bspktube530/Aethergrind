@@ -71,8 +71,8 @@ export function drawHeroRaster(c, equipment, pose) {
   // The main weapon is always in the right hand. Facing right that is the near fist; facing left the sprite is mirrored,
   // so it is the far fist and the weapon goes behind the body (frames with only one weapon hand keep it in front).
   const bowCarry = !!(pick.carry && style === 'ranged' && f.hand2 && w);   // the bow is held by its middle handle in the extended front arm
-  const behind = !bowCarry && !!(pick.carry && pose.facing < 0 && f.hand2 && w);
-  const hand = bowCarry || behind ? f.hand2 : f.hand;
+  const behind = !!(pick.carry && pose.facing < 0 && f.hand2 && w);   // facing left the right hand is the far one: the weapon (bow too) goes behind the body
+  const hand = behind ? f.hand2 : f.hand;
   const bowTilt = bowCarry && !moving ? 1.5708 : bowCarry ? Math.max(-0.12, Math.min(0.2, -(hand[1] * u + 26) * 0.02)) : 0;
   const drawWield = () => {
     const hxp = hand[0] * u, hyp = hand[1] * u;
