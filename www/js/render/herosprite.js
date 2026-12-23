@@ -73,7 +73,7 @@ export function drawHeroRaster(c, equipment, pose) {
   const bowCarry = !!(pick.carry && style === 'ranged' && f.hand2 && w);   // the bow is held by its middle handle in the extended front arm
   const behind = !bowCarry && !!(pick.carry && pose.facing < 0 && f.hand2 && w);
   const hand = bowCarry || behind ? f.hand2 : f.hand;
-  const bowTilt = bowCarry ? Math.max(-0.12, Math.min(0.2, -(hand[1] * u + 26) * 0.02)) : 0;
+  const bowTilt = bowCarry && !moving ? 1.5708 : bowCarry ? Math.max(-0.12, Math.min(0.2, -(hand[1] * u + 26) * 0.02)) : 0;
   const drawWield = () => {
     const hxp = hand[0] * u, hyp = hand[1] * u;
     c.save(); c.translate(hxp, hyp); c.rotate(bowCarry ? bowTilt : pick.carry && !behind ? pick.weapon.near : pick.weapon.angle); const ws = style === 'ranged' ? (bowCarry ? 0.72 : 0.9) : style === 'magic' ? 1.15 : 1.3; c.scale(ws, ws);
