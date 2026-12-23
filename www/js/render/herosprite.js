@@ -124,14 +124,13 @@ export function drawHeroRaster(c, equipment, pose) {
   drawFrame(c, A, pick.name, src);
   if (held && offHand) {
     drawOff();
-    c.save(); c.beginPath();
-    if (offBehind) c.rect(hx - 13, hy + 12, 25, 28);                      // facing right: the book is over the arm but under the torso
-    else {                                                               // facing left: the book is over the torso but under the arm and hand
-      const sx = hx - 8, sy = hy + 16, ex = offHand[0] * u, ey = offHand[1] * u, dx = ex - sx, dy = ey - sy, d = Math.hypot(dx, dy) || 1, nx = -dy / d * 6, ny = dx / d * 6;
-      c.moveTo(sx + nx, sy + ny); c.lineTo(ex + nx, ey + ny); c.lineTo(ex - nx, ey - ny); c.lineTo(sx - nx, sy - ny); c.closePath();
-      c.moveTo(ex + 7.5, ey); c.arc(ex, ey, 7.5, 0, Math.PI * 2);
+    const redraw = (path) => { c.save(); c.beginPath(); path(); c.clip(); drawFrame(c, A, pick.name, src); c.restore(); };
+    if (offBehind) redraw(() => c.rect(hx - 14, hy + 18, 28, -(hy + 18) + 3));      // facing right: the book is over the arm but under the body
+    else {                                                                         // facing left: the book is over the body but under the arm and hand
+      const sx = hx - 11, sy = hy + 25, ex = offHand[0] * u, ey = offHand[1] * u, dx = ex - sx, dy = ey - sy, d = Math.hypot(dx, dy) || 1, nx = -dy / d * 8, ny = dx / d * 8;
+      redraw(() => { c.moveTo(sx + nx, sy + ny); c.lineTo(ex + nx, ey + ny); c.lineTo(ex - nx, ey - ny); c.lineTo(sx - nx, sy - ny); c.closePath(); });
+      redraw(() => c.arc(ex, ey, 9, 0, Math.PI * 2));
     }
-    c.clip(); drawFrame(c, A, pick.name, src); c.restore();
   }
 
   const set = ['head', 'body', 'legs', 'feet', 'hands'].map(eq);
