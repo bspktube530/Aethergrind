@@ -32,7 +32,8 @@
     "run_2",
     "run_3",
     "run_4"
-   ]
+   ],
+   "norm": true
   },
   {
    "y": [
@@ -57,7 +58,8 @@
     "mine_2",
     "fish_0",
     "fish_1"
-   ]
+   ],
+   "norm": true
   },
   {
    "y": [
@@ -84,7 +86,8 @@
     "bow_aim",
     "staff_raise",
     "cast_palm"
-   ]
+   ],
+   "norm": true
   },
   {
    "y": [
@@ -111,7 +114,11 @@
  ],
  "frameScale": {
   "morph_0": 1.1,
-  "morph_1": 1.1
+  "morph_1": 1.1,
+  "bow_draw": 1.07,
+  "bow_aim": 1.07,
+  "staff_raise": 1.07,
+  "cast_palm": 1.07
  },
  "erase": {
   "melee_ready": [
