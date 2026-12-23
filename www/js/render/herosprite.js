@@ -41,7 +41,7 @@ function pickFrame(A, pose, style, hasWeapon) {
   }
   if (pose.casting) return { name: 'melee_ready', weapon: { angle: 0.35 } };
   const carry = moving ? { melee: 1.5, ranged: 0.7, magic: 0.7 }[style] : { melee: 0.75, ranged: 0.1, magic: 0.25 }[style];
-  return { name: animFrame(moving ? anims.run : anims.idle, t), weapon: { angle: carry } };
+  return { name: animFrame(moving ? anims.run : anims.idle, t), weapon: { angle: carry, near: moving ? { melee: -1.3, ranged: -0.8, magic: -0.5 }[style] : { melee: -0.45, ranged: -0.2, magic: -0.15 }[style] }, carry: true };
 }
 
 export function drawHeroRaster(c, equipment, pose) {
@@ -68,6 +68,19 @@ export function drawHeroRaster(c, equipment, pose) {
     line(c, cape.trim, 2, [[-9, -40], [-17 - flow, -10]]);
   });
 
+  // The main weapon is always in the right hand. Facing right that is the near fist; facing left the sprite is mirrored,
+  // so it is the far fist and the weapon goes behind the body (frames with only one weapon hand keep it in front).
+  const behind = !!(pick.carry && pose.facing < 0 && f.hand2 && w);
+  const hand = behind ? f.hand2 : f.hand;
+  const drawWield = () => {
+    const hxp = hand[0] * u, hyp = hand[1] * u;
+    c.save(); c.translate(hxp, hyp); c.rotate(pick.carry && !behind ? pick.weapon.near : pick.weapon.angle); const ws = style === 'ranged' ? 0.9 : style === 'magic' ? 1.15 : 1.3; c.scale(ws, ws);
+    drawWeapon(c, w.look, t, pick.weapon.pull || 0);
+    if (w.look.glow) weaponFx(c, w.look.glow, t);
+    c.restore();
+  };
+  if (behind && pick.weapon) drawWield();
+
   // the hero itself, recoloured when armour is worn
   let src = null;
   if (!pick.lich) {
@@ -93,12 +106,9 @@ export function drawHeroRaster(c, equipment, pose) {
   }
 
   // weapon in the main hand, with the fist redrawn over the grip
-  if (pick.weapon && w && f.hand) {
-    const hxp = f.hand[0] * u, hyp = f.hand[1] * u;
-    c.save(); c.translate(hxp, hyp); c.rotate(pick.weapon.angle); const ws = style === 'ranged' ? 0.9 : style === 'magic' ? 1.15 : 1.3; c.scale(ws, ws);
-    drawWeapon(c, w.look, t, pick.weapon.pull || 0);
-    if (w.look.glow) weaponFx(c, w.look.glow, t);
-    c.restore();
+  if (pick.weapon && w && hand && !behind) {
+    drawWield();
+    const hxp = hand[0] * u, hyp = hand[1] * u;
     c.save(); c.beginPath(); c.arc(hxp, hyp, 6.5, 0, Math.PI * 2); c.clip();
     drawFrame(c, A, pick.name, src);
     c.restore();

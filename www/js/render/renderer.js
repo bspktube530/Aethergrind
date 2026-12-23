@@ -210,7 +210,7 @@ export class Renderer {
       if (this.arriveFx) { c.globalAlpha = this.arriveFx / 700; glow(c, '#bdf6ff', 0, -34, 90 - this.arriveFx / 14); c.globalAlpha = 1; }
       const pa = this.playerAnim, work = g.moving ? null : this.workKind();
       this.workBeat(work, t);
-      drawHero(c, state.equipment, { t, moving: g.moving, attack: pa.attack ? 1 - pa.attack / 360 : null, casting: pa.cast ? pa.castColor : null,
+      drawHero(c, state.equipment, { t, facing: g.facing, moving: g.moving, attack: pa.attack ? 1 - pa.attack / 360 : null, casting: pa.cast ? pa.castColor : null,
         gather: g.moving ? null : work, lich: g.buffs.some((b) => b.lich) });
       if (g.ward) { c.globalAlpha = 0.45 + Math.sin(t / 200) * 0.1; oval(c, '#0000', 0, -30, 24, 36, g.ward.color); glow(c, g.ward.color, 0, -30, 34); c.globalAlpha = 1; }
       g.buffs.forEach((b, i) => { if (!b.lich) { c.globalAlpha = 0.6; oval(c, '#0000', 0, 1, 18 + i * 6 + Math.sin(t / 200) * 2, 4 + i, b.color); c.globalAlpha = 1; } });

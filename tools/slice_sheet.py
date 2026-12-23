@@ -143,6 +143,7 @@ def main(path):
         def rel(p):
             return [round((p[0] - cx) * s, 2), round((p[1] - bl) * s, 2)]
         if name in cfg.get('hands', {}): m['hand'] = rel(cfg['hands'][name])
+        if name in cfg.get('hands2', {}): m['hand2'] = rel(cfg['hands2'][name])
         if name in cfg.get('tips', {}): m['tip'] = rel(cfg['tips'][name])
         if r['hair']:
             hx0, hx1, hy0, hy1 = r['hair']
