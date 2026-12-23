@@ -41,6 +41,23 @@ def erase(arr, ox, oy, rules):
         sub[..., 3][m] = 0
 
 
+def drop_strays(arr):
+    """Remove slivers of neighbouring frames: any blob touching the crop edge that is not the main figure."""
+    m = (arr[..., 3] > 8).astype(np.uint8)
+    d = cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(d)
+    if n <= 2:
+        return
+    main = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
+    h, w = m.shape
+    for i in range(1, n):
+        if i == main:
+            continue
+        x, y, bw, bh, area = st[i]
+        if x <= 1 or x + bw >= w - 1 or y <= 1 or area < 500:
+            arr[..., 3][lab == i] = 0
+
+
 def hair_mask(arr):
     R, G, B = arr[..., 0].astype(int), arr[..., 1].astype(int), arr[..., 2].astype(int)
     return (arr[..., 3] > 200) & (R > 85) & (R < 190) & (G > 38) & (G < 108) & (B < 72) & (R - G >= 35) & (R - B >= 60) & (G > B)
@@ -82,6 +99,7 @@ def main(path):
         x0, y0, x1, y1 = box
         crop = sheet[y0:y1, x0:x1].copy()
         erase(crop, x0, y0, erase_rules.get(name, []))
+        drop_strays(crop)
         al = crop[..., 3]
         ys, xs = np.where(al > 8)
         if not len(xs):

@@ -157,7 +157,7 @@ function drawBody(c, body, t, moving) {
     for (const x of [-7, 7]) shape(c, '#f3ead0', [[x - 1.5, -24], [x + 1.5, -24], [x, -18]], null);
   }
 }
-function drawLegPair(c, legs, boots, hasBoots, pose, work, skipLegs = false) {
+export function drawLegPair(c, legs, boots, hasBoots, pose, work, skipLegs = false) {
   for (const s of [-1, 1]) {
     const [hip, knee, foot] = legPose({ ...pose, gather: work }, s);
     const k = kindOf(legs), war = isWar(legs);

@@ -8,7 +8,7 @@ import { ITEMS } from '../data/items.js';
 import { shape, oval, line, glow } from './draw.js';
 import { atlas, drawFrame, animFrame, tinted } from './atlas.js';
 import { drawWeapon } from './weapons.js';
-import { head, offhand, workPose, weaponFx } from './sprites.js';
+import { head, offhand, workPose, weaponFx, drawLegPair } from './sprites.js';
 
 export const heroReady = () => !!atlas('hero')?.ready;
 
@@ -41,7 +41,7 @@ function pickFrame(A, pose, style, hasWeapon) {
   }
   if (pose.casting) return { name: 'melee_ready', weapon: { angle: 0.35 } };
   const carry = moving ? { melee: 1.5, ranged: 0.7, magic: 0.7 }[style] : { melee: 0.75, ranged: 0.1, magic: 0.25 }[style];
-  return { name: animFrame(moving ? anims.run : anims.idle, t), weapon: { angle: carry, near: moving ? { melee: -1.3, ranged: -0.8, magic: -0.5 }[style] : { melee: -0.45, ranged: -0.2, magic: -0.15 }[style] }, carry: true };
+  return { name: animFrame(moving ? anims.run : anims.idle, t), run: moving, weapon: { angle: carry, near: moving ? { melee: -1.3, ranged: -0.8, magic: -0.5 }[style] : { melee: -0.45, ranged: -0.2, magic: -0.15 }[style] }, carry: true };
 }
 
 export function drawHeroRaster(c, equipment, pose) {
@@ -87,7 +87,19 @@ export function drawHeroRaster(c, equipment, pose) {
     const body = eq('body'), legs = eq('legs'), boots = eq('feet');
     if (body || legs || boots) src = tinted(A, pick.name, { shirt: body?.color, pants: legs?.color, boots: boots?.color });
   }
-  drawFrame(c, A, pick.name, src);
+  // Running: the sheet only has one leg phase (one foot never lands), so the painted torso is cut at the hips and
+  // the legs are the animated pair from the vector hero, which alternate feet properly and show worn leg armour.
+  const hybrid = pick.run && !pick.lich;
+  if (hybrid) {
+    const legs = eq('legs') || { color: '#3d3b47', trim: '#26252e' }, boots = eq('feet') || { color: '#6b4a2b', trim: '#c79a3a' };
+    c.save(); c.translate(hx * 0.35, 0); c.scale(1.35, 1.12);
+    drawLegPair(c, legs, boots, !!eq('feet'), { t, moving: true }, null);
+    c.restore();
+    c.save(); c.beginPath(); c.rect(-120, -200, 240, 200 - 25); c.clip();
+    drawFrame(c, A, pick.name, src);
+    c.restore();
+    shape(c, legs.color, [[hx * 0.35 - 11, -27], [hx * 0.35 + 13, -27], [hx * 0.35 + 12, -21], [hx * 0.35 - 12, -21]]);   // waistband hides the cut
+  } else drawFrame(c, A, pick.name, src);
 
   const set = ['head', 'body', 'legs', 'feet', 'hands'].map(eq);
   if (!pick.lich && set.every((l) => l?.glow && l.shape === set[0].shape)) glow(c, set[0].glow, 0, -32, 46 + Math.sin(t / 500) * 4);
