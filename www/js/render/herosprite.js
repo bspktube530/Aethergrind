@@ -40,8 +40,8 @@ function pickFrame(A, pose, style, hasWeapon) {
     return { name: 'staff_raise', weapon: { angle: -0.03 + Math.sin(a * Math.PI) * 0.35 } };
   }
   if (pose.casting) return { name: 'melee_ready', weapon: { angle: 0.35 } };
-  const carry = moving ? { melee: 1.5, ranged: 1.5708, magic: 0.7 }[style] : { melee: 0.75, ranged: 1.5708, magic: 0.25 }[style];
-  return { name: animFrame(moving ? anims.run : anims.idle, t), run: moving, weapon: { angle: carry, near: moving ? { melee: -1.3, ranged: 1.5708, magic: -0.5 }[style] : { melee: -0.45, ranged: 1.5708, magic: -0.15 }[style] }, carry: true };
+  const carry = moving ? { melee: 1.5, ranged: 0, magic: 0.7 }[style] : { melee: 0.75, ranged: 0, magic: 0.25 }[style];
+  return { name: animFrame(moving ? anims.run : anims.idle, t), run: moving, weapon: { angle: carry, near: moving ? { melee: -1.3, ranged: 0, magic: -0.5 }[style] : { melee: -0.45, ranged: 0, magic: -0.15 }[style] }, carry: true };
 }
 
 export function drawHeroRaster(c, equipment, pose) {
@@ -70,12 +70,14 @@ export function drawHeroRaster(c, equipment, pose) {
 
   // The main weapon is always in the right hand. Facing right that is the near fist; facing left the sprite is mirrored,
   // so it is the far fist and the weapon goes behind the body (frames with only one weapon hand keep it in front).
-  const behind = !!(pick.carry && pose.facing < 0 && f.hand2 && w);
-  const hand = behind ? f.hand2 : f.hand;
+  const bowCarry = !!(pick.carry && style === 'ranged' && f.hand2 && w);   // the bow is held by its middle handle in the extended front arm
+  const behind = !bowCarry && !!(pick.carry && pose.facing < 0 && f.hand2 && w);
+  const hand = bowCarry || behind ? f.hand2 : f.hand;
+  const bowTilt = bowCarry ? Math.max(-0.12, Math.min(0.2, -(hand[1] * u + 26) * 0.02)) : 0;
   const drawWield = () => {
     const hxp = hand[0] * u, hyp = hand[1] * u;
-    c.save(); c.translate(hxp, hyp); c.rotate(pick.carry && !behind ? pick.weapon.near : pick.weapon.angle); const ws = style === 'ranged' ? 0.9 : style === 'magic' ? 1.15 : 1.3; c.scale(ws, ws);
-    if (style === 'ranged' && pick.carry) c.translate(5, 0);   // the bow arcs to one side; centre it on the hand
+    c.save(); c.translate(hxp, hyp); c.rotate(bowCarry ? bowTilt : pick.carry && !behind ? pick.weapon.near : pick.weapon.angle); const ws = style === 'ranged' ? (bowCarry ? 0.72 : 0.9) : style === 'magic' ? 1.15 : 1.3; c.scale(ws, ws);
+    if (bowCarry) c.translate(-6, 0);   // the handle sits 6 units in front of the bow's origin
     drawWeapon(c, w.look, t, pick.weapon.pull || 0);
     if (w.look.glow) weaponFx(c, w.look.glow, t);
     c.restore();
@@ -110,7 +112,7 @@ export function drawHeroRaster(c, equipment, pose) {
   if (pick.weapon && w && hand && !behind) {
     drawWield();
     const hxp = hand[0] * u, hyp = hand[1] * u;
-    c.save(); c.beginPath(); c.arc(hxp, hyp, pick.carry && style === 'ranged' ? 11 : 6.5, 0, Math.PI * 2); c.clip();
+    c.save(); c.beginPath(); c.arc(hxp, hyp, 6.5, 0, Math.PI * 2); c.clip();
     drawFrame(c, A, pick.name, src);
     c.restore();
   }
