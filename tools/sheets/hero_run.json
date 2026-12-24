@@ -1,0 +1,85 @@
+{
+ "name": "hero_run",
+ "sheet": "tools/sheets/src/hero_run.png",
+ "scale": 0.75,
+ "unit": 0.44646,
+ "hairWidth": 92.5,
+ "hands": {
+  "run_0": [
+   985,
+   160
+  ],
+  "run_1": [
+   1047,
+   142
+  ],
+  "run_2": [
+   1177,
+   145
+  ],
+  "run_3": [
+   1317,
+   145
+  ],
+  "run_4": [
+   1445,
+   145
+  ]
+ },
+ "hands2": {
+  "run_0": [
+   985,
+   160
+  ],
+  "run_1": [
+   1125,
+   150
+  ],
+  "run_2": [
+   1272,
+   145
+  ],
+  "run_3": [
+   1385,
+   162
+  ],
+  "run_4": [
+   1500,
+   162
+  ]
+ },
+ "anims": {
+  "run": {
+   "frames": [
+    "run_0",
+    "run_1",
+    "run_2",
+    "run_3",
+    "run_4"
+   ],
+   "ms": 75
+  }
+ },
+ "auto": {
+  "rect": [
+   860,
+   0,
+   1536,
+   265
+  ],
+  "dilate": 3,
+  "row_height": 300,
+  "mask": true,
+  "band": {
+   "norm": true
+  },
+  "names": [
+   "_sliver",
+   "run_0",
+   "run_1",
+   "run_2",
+   "run_3",
+   "run_4"
+  ]
+ }
+}

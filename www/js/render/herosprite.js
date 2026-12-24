@@ -7,6 +7,7 @@
 import { ITEMS } from '../data/items.js';
 import { shape, oval, line, glow } from './draw.js';
 import { atlas, drawFrame, animFrame, tinted } from './atlas.js';
+import { armorSprite, drawFit } from './armorsprites.js';
 import { drawWeapon } from './weapons.js';
 import { head, offhand, workPose, weaponFx } from './sprites.js';
 
@@ -65,17 +66,20 @@ function pickFrame(A, pose, style, hasWeapon) {
   }
   if (pose.casting) return { name: 'melee_ready', weapon: { angle: 0.35 } };
   const carry = moving ? { melee: 1.5, ranged: 0, magic: 0.7 }[style] : { melee: 0.75, ranged: 0, magic: 0.25 }[style];
+  const R = moving && atlas('hero_run');   // the finished run cycle (both feet land) lives in its own sheet
+  if (R?.ready) return { name: animFrame(R.anims.run, t), atlas: 'hero_run', run: true, weapon: { angle: carry, near: { melee: 1.45, ranged: 0, magic: 1.5708 }[style] }, carry: true };
   return { name: animFrame(moving ? anims.run : anims.idle, t), run: moving, weapon: { angle: carry, near: { melee: 1.45, ranged: 0, magic: 1.5708 }[style] }, carry: true };   // carried blade / staff points the way the hero faces
 }
 
 export function drawHeroRaster(c, equipment, pose) {
-  const A = atlas('hero'), u = A.unit, { t, moving } = pose;
+  const A0 = atlas('hero'), u = A0.unit, { t, moving } = pose;
   const w = equipment.weapon && ITEMS[equipment.weapon];
   const eq = (slot) => equipment[slot] && ITEMS[equipment[slot]].look;
   const style = w?.style || 'melee';
   if (pose.lich && !wasLich) morphAt = t;
   wasLich = !!pose.lich;
-  const pick = pickFrame(A, pose, style, !!w);
+  const pick = pickFrame(A0, pose, style, !!w);
+  const A = pick.atlas ? atlas(pick.atlas) : A0;
   const f = A.frames[pick.name];
   if (!f) return;
 
@@ -139,8 +143,15 @@ export function drawHeroRaster(c, equipment, pose) {
   if (!pick.lich) {
     const amulet = eq('neck');
     if (amulet) dress(() => { line(c, amulet.color, 1.2, [[-4, -42], [1, -35], [6, -42]]); oval(c, amulet.trim, 1, -34, 2.5, 2.5); }, 1.1);
+    const helmId = equipment.head, paintedHelm = armorSprite(helmId, 'worn');
+    const bodyId = equipment.body, paintedBody = armorSprite(bodyId, 'worn');
+    if (paintedBody && hd) {   // painted cuirass over the torso
+      const W = hd[2] * u; drawFit(c, 'armor_melee', paintedBody, hx - 1, hy + hd[3] * u * 0.5 + 12, W * 1.05, W * 0.95);
+    }
     const helm = eq('head');
-    if (helm && hd) {
+    if (paintedHelm && hd) {   // painted helm sized to the head
+      const W = hd[2] * u, H = hd[3] * u; drawFit(c, 'armor_melee', paintedHelm, hx, hy + H * 0.1, W * 1.18, W * 1.18);
+    } else if (helm && hd) {
       const k = hd[2] * u / 26 * 0.82; c.save(); c.translate(hx, hy - 3 + 56 * k); c.scale(k, k);
       head(c, null, null, helm, null, 'worn');
       c.restore();

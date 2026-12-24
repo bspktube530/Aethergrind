@@ -5,6 +5,7 @@ import { shape, oval, line, limb, glow } from './draw.js';
 import { ABILITIES } from '../data/abilities.js';
 import { drawWeapon } from './weapons.js';
 import { drawIconPiece, PIECE_SLOTS } from './sprites.js';
+import { armorSprite, drawFit } from './armorsprites.js';
 
 const paint = {
   axe: (c, i) => { c.save(); c.translate(-5, 1); c.scale(0.78, 0.78); c.rotate(0.55); limb(c, '#8a5a2b', 3.4, [[0, 17], [0, -15]]); shape(c, '#6c7683', [[-5, -15], [1, -16], [1, -3], [-5, -5]]); shape(c, i.head, [[1, -17], [11, -21], [18, -11], [18, 0], [11, 8], [1, -1]]); line(c, '#fff8', 1.4, [[15, -13], [16, -1]]); line(c, '#0003', 1.2, [[2, -12], [10, -14]]); c.restore(); },
@@ -38,6 +39,8 @@ export function iconURL(id) {
   const item = ITEMS[id], canvas = document.createElement('canvas');
   canvas.width = canvas.height = 96;
   const c = canvas.getContext('2d');
+  const painted = armorSprite(id, 'icon');
+  if (painted && drawFit(c, 'armor_melee', painted, 48, 49, 82, 82)) { const u = canvas.toDataURL(); cache.set(id, u); return u; }   // painted sheet art when it is loaded
   c.scale(2.6, 2.6); c.translate(18.5, 18.5);
   const look = item.icon;
   if (item.type === 'weapon') {

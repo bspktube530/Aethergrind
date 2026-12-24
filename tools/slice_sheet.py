@@ -63,6 +63,9 @@ def hair_mask(arr):
     return (arr[..., 3] > 200) & (R > 85) & (R < 190) & (G > 38) & (G < 108) & (B < 72) & (R - G >= 35) & (R - B >= 60) & (G > B)
 
 
+MASKS = {}   # blob name -> boolean mask (frame boxes may overlap, a mask keeps only this frame's own pixels)
+
+
 def find_frames(sheet, cfg):
     """Yield (name, box, band) for every frame described by the config."""
     out = []
@@ -74,14 +77,19 @@ def find_frames(sheet, cfg):
     if 'auto' in cfg:   # connected blobs in reading order
         a = cfg['auto']
         m = (sheet[..., 3] > 40).astype(np.uint8)
+        if 'rect' in a:   # only look inside this region of the sheet
+            rx0, ry0, rx1, ry1 = a['rect']; keep = np.zeros_like(m); keep[ry0:ry1, rx0:rx1] = 1; m = m * keep
         k = a.get('dilate', 9)
         d = cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
         n, lab, st, _ = cv2.connectedComponentsWithStats(d)
-        blobs = [(int(st[i][1]), int(st[i][0]), int(st[i][2]), int(st[i][3])) for i in range(1, n) if st[i][4] >= a.get('min_area', 400)]
+        ids = [i for i in range(1, n) if st[i][4] >= a.get('min_area', 400)]
+        blobs = [(int(st[i][1]), int(st[i][0]), int(st[i][2]), int(st[i][3]), i) for i in ids]
         rowh = a.get('row_height', 250)
         blobs.sort(key=lambda b: (round((b[0] + b[3] / 2) / rowh), b[1]))
-        for (y, x, w, h), name in zip(blobs, a['names']):
-            out.append((name, [x, y, x + w, y + h], {}))
+        shared = {k2: v for k2, v in a.get('band', {}).items()}
+        for (y, x, w, h, i), name in zip(blobs, a['names']):
+            out.append((name, [x, y, x + w, y + h], shared))
+            if a.get('mask'): MASKS[name] = (lab[y:y + h, x:x + w] == i)
         if len(blobs) != len(a['names']):
             print('WARNING: auto found %d blobs for %d names' % (len(blobs), len(a['names'])))
     for name, box in cfg.get('boxes', {}).items():
@@ -93,11 +101,12 @@ def main(path):
     cfg = json.load(open(path))
     sheet = np.array(Image.open(os.path.join(ROOT, cfg['sheet'])).convert('RGBA'))
     erase_rules = cfg.get('erase', {})
-    frames = find_frames(sheet, cfg)
+    frames = [f for f in find_frames(sheet, cfg) if not f[0].startswith('_')]   # names starting with _ are skipped
     raw = {}
     for name, box, band in frames:
         x0, y0, x1, y1 = box
         crop = sheet[y0:y1, x0:x1].copy()
+        if name in MASKS: crop[~MASKS[name]] = 0
         erase(crop, x0, y0, erase_rules.get(name, []))
         drop_strays(crop)
         al = crop[..., 3]
@@ -131,6 +140,7 @@ def main(path):
         for n in names:
             scale_of[n] = s * cfg.get('scale', 1.0) * cfg.get('frameScale', {}).get(n, 1.0)
 
+    print('hairWidth ref:', ref_w)
     # baseline per band = lowest opaque pixel of the band (ground), unless overridden
     base = {}
     for bid, names in bands.items():
