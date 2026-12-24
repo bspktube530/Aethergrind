@@ -141,7 +141,7 @@ export function drawHeroRaster(c, equipment, pose) {
       if (!h) continue;
       const fx = h[0] * u, fy = h[1] * u, dx = fx - (hx + sx), dy = fy - (hy + 24);
       c.save(); c.translate(fx, fy); c.rotate(Math.atan2(-dx, dy)); c.translate(-fx, -fy);   // fingers point away from the shoulder
-      drawFit(c, 'armor_melee', gloveKey, fx, fy + 1, 12, 14);
+      drawFit(c, 'armor_melee', gloveKey, fx, fy + 1, 16, 19);
       c.restore();
     }
   };
@@ -162,7 +162,7 @@ export function drawHeroRaster(c, equipment, pose) {
     const helmId = equipment.head, paintedHelm = armorSprite(helmId, 'worn');
     const bodyId = equipment.body, paintedBody = armorSprite(bodyId, 'worn');
     const lean = moving ? -3 : 0;   // the chest sits a little behind the head while running
-    if (paintedBody && hd) drawFit(c, 'armor_melee', paintedBody, hx + lean, hy + 27, 26, 22);   // painted cuirass over the chest
+    if (paintedBody && hd) drawFit(c, 'armor_melee', paintedBody, hx + lean, hy + 27, 33, 28);   // painted cuirass over the chest
     const amulet = eq('neck');
     if (amulet && hd) {   // pendant on top of the cuirass
       c.save(); c.translate(hx + lean + 1, hy + 16);
@@ -172,7 +172,7 @@ export function drawHeroRaster(c, equipment, pose) {
     }
     const helm = eq('head');
     if (paintedHelm && hd) {   // painted helm sized to the head
-      const W = hd[2] * u, H = hd[3] * u; drawFit(c, 'armor_melee', paintedHelm, hx, hy + H * 0.1 + 2.5, W * 1.2, W * 1.2);
+      const W = hd[2] * u, H = hd[3] * u; drawFit(c, 'armor_melee', paintedHelm, hx, hy + H * 0.1 + 3, W * 1.27, W * 1.27);
     } else if (helm && hd) {
       const k = hd[2] * u / 26 * 0.82; c.save(); c.translate(hx, hy - 3 + 56 * k); c.scale(k, k);
       head(c, null, null, helm, null, 'worn');

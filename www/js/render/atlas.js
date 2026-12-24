@@ -109,14 +109,14 @@ export function armoured(a, name, base, spec, A2, sig) {
       const r = od[q], g = od[q + 1], b = od[q + 2];
       if (r > 190 || g > r + 18 || b > r + 18) continue;
       let hit = 0;
-      for (let dy = -2; dy <= 2 && !hit; dy++) for (let dx = -2; dx <= 2; dx++) {
+      for (let dy = -3; dy <= 3 && !hit; dy++) for (let dx = -3; dx <= 3; dx++) {
         const yy = y + dy, x2 = xx + dx;
         if (yy < 0 || yy >= H || x2 < 0 || x2 >= W) continue;
         const l = lab[yy * W + x2]; if (l && ids.has(l)) { hit = l; break; }
       }
       if (hit) grown[p] = hit;
     }
-    for (const b of best) { b.x0 -= 2; b.y0 -= 2; b.x1 += 2; b.y1 += 2; }
+    for (const b of best) { b.x0 -= 4; b.y0 -= 4; b.x1 += 4; b.y1 += 4; }
     return { lab: grown, blobs: best.sort((m, n) => m.x0 - n.x0) };
   };
   const paint = (mask, part) => {   // part(blob, index, count) -> [A2 frame key, left 0..1, right 0..1] ; draws the texture onto a layer, then keeps only mask pixels
@@ -151,7 +151,7 @@ export function bareHead(a, name, base, sig) {
   x.drawImage(base || a.img, ...(base ? [0, 0, f.w, f.h] : [f.x, f.y, f.w, f.h]), 0, 0, f.w, f.h);
   if (f.head) {
     const [hcx, hcy, hw, hh] = f.head, cx = f.ax + hcx, cy = f.ay + hcy;
-    const x0 = Math.max(0, Math.floor(cx - hw / 2 - 9)), x1 = Math.min(f.w, Math.ceil(cx + hw / 2 + 9)), y1 = Math.min(f.h, Math.ceil(cy + hh / 2 + 4));
+    const x0 = Math.max(0, Math.floor(cx - hw / 2 - 14)), x1 = Math.min(f.w, Math.ceil(cx + hw / 2 + 6)), y1 = Math.min(f.h, Math.ceil(cy + hh / 2 + 16));
     const img = x.getImageData(0, 0, f.w, f.h), d = img.data;
     for (let yy = 0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) {
       const q = (yy * f.w + xx) * 4;
