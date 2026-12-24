@@ -12,6 +12,3 @@ Painted sheets (transparent PNG) are cut into atlases by `tools/slice_sheet.py` 
 The hero: `render/herosprite.js` maps pose -> frame (`pickFrame`), draws the equipped weapon at the frame's `hand`,
 palette-swaps armour (`tinted`), and overlays helmet/cape/shield. Add new animations by adding frames and a `pickFrame` branch.
 If the atlas is missing the old vector hero is drawn. `hero_parts` (body parts) is loaded for future layered equipment.
-
-## Pixel-art run test (hero_run_px)
-`tools/key_purple.py` keys a purple-background sheet to transparency (watermark marks on the character are left alone), then `tools/sheets/hero_run_px.json` slices row 1 of the Ludo sheet (6 frames, `heads` gives explicit head boxes). `herosprite.js` plays it while running when the atlas is present; the colour-test armour recolouring is skipped for it. Delete `hero_run_px` from `main.js` to go back to the painted run.

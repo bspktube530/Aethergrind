@@ -66,8 +66,6 @@ function pickFrame(A, pose, style, hasWeapon) {
   }
   if (pose.casting) return { name: 'melee_ready', weapon: { angle: 0.35 } };
   const carry = moving ? { melee: 1.5, ranged: 0, magic: 0.7 }[style] : { melee: 0.75, ranged: 0, magic: 0.25 }[style];
-  const P = moving && atlas('hero_run_px');   // TEST: pixel-art run cycle (Ludo sheet, watermarked) - plays instead of the painted one while it is in the build
-  if (P?.ready) return { name: animFrame(P.anims.run, t), atlas: 'hero_run_px', px: true, run: true, weapon: { angle: carry, near: { melee: 1.45, ranged: 0, magic: 1.5708 }[style] }, carry: true };
   const R = moving && atlas('hero_run');   // the finished run cycle (both feet land) lives in its own sheet
   if (R?.ready) return { name: animFrame(R.anims.run, t), atlas: 'hero_run', run: true, weapon: { angle: carry, near: { melee: 1.45, ranged: 0, magic: 1.5708 }[style] }, carry: true };
   return { name: animFrame(moving ? anims.run : anims.idle, t), run: moving, weapon: { angle: carry, near: { melee: 1.45, ranged: 0, magic: 1.5708 }[style] }, carry: true };   // carried blade / staff points the way the hero faces
@@ -125,15 +123,15 @@ export function drawHeroRaster(c, equipment, pose) {
   let src = null;
   if (!pick.lich) {
     const body = eq('body'), legs = eq('legs'), boots = eq('feet');
-    if (!pick.px && (body || legs || boots)) src = tinted(A, pick.name, { shirt: body?.color, pants: legs?.color, boots: boots?.color });
+    if (body || legs || boots) src = tinted(A, pick.name, { shirt: body?.color, pants: legs?.color, boots: boots?.color });
   }
   const set = ['head', 'body', 'legs', 'feet', 'hands'].map(eq);   // a full matching set gives a soft aura, drawn behind the hero
   if (!pick.lich && set.every((l) => l?.glow && l.shape === set[0].shape)) glow(c, set[0].glow, 0, -32, 46 + Math.sin(t / 500) * 4);
   if (!pick.lich) {   // painted greaves and boots over the hero's own legs
     const lk = armorSprite(equipment.legs, 'icon'), bk = armorSprite(equipment.feet, 'icon'), A2 = atlas('armor_melee');
-    if (!pick.px && (lk || bk) && A2?.ready) src = armoured(A, pick.name, src, { legs: lk, boots: bk }, A2, `${equipment.body || ''}${equipment.legs || ''}${equipment.feet || ''}`);
+    if ((lk || bk) && A2?.ready) src = armoured(A, pick.name, src, { legs: lk, boots: bk }, A2, `${equipment.body || ''}${equipment.legs || ''}${equipment.feet || ''}`);
   }
-  if (!pick.lich && !pick.px && armorSprite(equipment.head, 'worn') && atlas('armor_melee')?.ready) src = bareHead(A, pick.name, src, `${equipment.body || ''}${equipment.legs || ''}${equipment.feet || ''}${src ? 'x' : ''}`);
+  if (!pick.lich && armorSprite(equipment.head, 'worn') && atlas('armor_melee')?.ready) src = bareHead(A, pick.name, src, `${equipment.body || ''}${equipment.legs || ''}${equipment.feet || ''}${src ? 'x' : ''}`);
   drawFrame(c, A, pick.name, src);
   // painted gauntlets over both fists, turned along the forearm
   const gloveKey = !pick.lich && armorSprite(equipment.hands, 'icon');
