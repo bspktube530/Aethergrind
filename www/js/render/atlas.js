@@ -100,7 +100,24 @@ export function armoured(a, name, base, spec, A2, sig) {
       }
       out.push(bl);
     }
-    return { lab, blobs: out.sort((m, n) => n.n - m.n).slice(0, keep).sort((m, n) => m.x0 - n.x0) };
+    const best = out.sort((m, n) => n.n - m.n).slice(0, keep), ids = new Set(best.map((b) => b.id));
+    // grow each kept part by 2px over the hero's remaining outline / shading pixels (not skin, not the teal shirt) so no model peeks out beside the armour
+    const grown = Int32Array.from(lab);
+    for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) {
+      const p = y * W + xx, q = p * 4;
+      if (lab[p] || od[q + 3] < 30) continue;
+      const r = od[q], g = od[q + 1], b = od[q + 2];
+      if (r > 190 || g > r + 18 || b > r + 18) continue;
+      let hit = 0;
+      for (let dy = -2; dy <= 2 && !hit; dy++) for (let dx = -2; dx <= 2; dx++) {
+        const yy = y + dy, x2 = xx + dx;
+        if (yy < 0 || yy >= H || x2 < 0 || x2 >= W) continue;
+        const l = lab[yy * W + x2]; if (l && ids.has(l)) { hit = l; break; }
+      }
+      if (hit) grown[p] = hit;
+    }
+    for (const b of best) { b.x0 -= 2; b.y0 -= 2; b.x1 += 2; b.y1 += 2; }
+    return { lab: grown, blobs: best.sort((m, n) => m.x0 - n.x0) };
   };
   const paint = (mask, part) => {   // part(blob, index, count) -> [A2 frame key, left 0..1, right 0..1] ; draws the texture onto a layer, then keeps only mask pixels
     const { lab, blobs } = blobsOf(mask, part.keep);
@@ -119,6 +136,32 @@ export function armoured(a, name, base, spec, A2, sig) {
   };
   if (spec.legs) paint(pants, { keep: 8, pick: () => [spec.legs, 0, 1] });
   if (spec.boots) paint(boots, { keep: 2, pick: (bl, i) => (bl.length > 1 ? [spec.boots, i ? 0.5 : 0, i ? 1 : 0.5] : [spec.boots, 0, 0.5]) });
+  a.tints.set(key, cv);
+  return cv;
+}
+
+// Hide the hero's hair (and the outline around it) when a painted helm is worn, so no strands poke out around the helmet.
+// Skin is kept: only the hair box region above the face is cleared. `base` is the canvas to start from (tinted/armoured frame or null).
+export function bareHead(a, name, base, sig) {
+  const key = `${name}|bare|${sig}`;
+  if (a.tints.has(key)) return a.tints.get(key);
+  const f = a.frames[name], cv = document.createElement('canvas');
+  cv.width = f.w; cv.height = f.h;
+  const x = cv.getContext('2d', { willReadFrequently: true });
+  x.drawImage(base || a.img, ...(base ? [0, 0, f.w, f.h] : [f.x, f.y, f.w, f.h]), 0, 0, f.w, f.h);
+  if (f.head) {
+    const [hcx, hcy, hw, hh] = f.head, cx = f.ax + hcx, cy = f.ay + hcy;
+    const x0 = Math.max(0, Math.floor(cx - hw / 2 - 9)), x1 = Math.min(f.w, Math.ceil(cx + hw / 2 + 9)), y1 = Math.min(f.h, Math.ceil(cy + hh / 2 + 4));
+    const img = x.getImageData(0, 0, f.w, f.h), d = img.data;
+    for (let yy = 0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) {
+      const q = (yy * f.w + xx) * 4;
+      if (d[q + 3] < 30) continue;
+      const r = d[q], g = d[q + 1], b = d[q + 2];
+      if (r > 205 && g > 140 && b > 100 && g > b + 15) continue;   // skin stays
+      d[q + 3] = 0;
+    }
+    x.putImageData(img, 0, 0);
+  }
   a.tints.set(key, cv);
   return cv;
 }

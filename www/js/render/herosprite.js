@@ -6,7 +6,7 @@
 // New sheets: add frames/anims to a sheet config, run the slicer, and map them in `pickFrame` below.
 import { ITEMS } from '../data/items.js';
 import { shape, oval, line, glow } from './draw.js';
-import { atlas, drawFrame, animFrame, tinted, armoured } from './atlas.js';
+import { atlas, drawFrame, animFrame, tinted, armoured, bareHead } from './atlas.js';
 import { armorSprite, drawFit } from './armorsprites.js';
 import { drawWeapon } from './weapons.js';
 import { head, offhand, workPose, weaponFx } from './sprites.js';
@@ -131,10 +131,20 @@ export function drawHeroRaster(c, equipment, pose) {
     const lk = armorSprite(equipment.legs, 'icon'), bk = armorSprite(equipment.feet, 'icon'), A2 = atlas('armor_melee');
     if ((lk || bk) && A2?.ready) src = armoured(A, pick.name, src, { legs: lk, boots: bk }, A2, `${equipment.body || ''}${equipment.legs || ''}${equipment.feet || ''}`);
   }
+  if (!pick.lich && armorSprite(equipment.head, 'worn') && atlas('armor_melee')?.ready) src = bareHead(A, pick.name, src, `${equipment.body || ''}${equipment.legs || ''}${equipment.feet || ''}${src ? 'x' : ''}`);
   drawFrame(c, A, pick.name, src);
-  // painted gauntlets over both fists
+  // painted gauntlets over both fists, turned along the forearm
   const gloveKey = !pick.lich && armorSprite(equipment.hands, 'icon');
-  const gloves = () => { if (gloveKey) for (const h of [f.hand, f.hand2]) if (h) drawFit(c, 'armor_melee', gloveKey, h[0] * u, h[1] * u, 12, 14); };
+  const gloves = () => {
+    if (!gloveKey) return;
+    for (const [h, sx] of [[f.hand, f.hand2 ? -9 : 4], [f.hand2, 7]]) {
+      if (!h) continue;
+      const fx = h[0] * u, fy = h[1] * u, dx = fx - (hx + sx), dy = fy - (hy + 24);
+      c.save(); c.translate(fx, fy); c.rotate(Math.atan2(-dx, dy)); c.translate(-fx, -fy);   // fingers point away from the shoulder
+      drawFit(c, 'armor_melee', gloveKey, fx, fy + 1, 12, 14);
+      c.restore();
+    }
+  };
   gloves();
   if (held && offHand) {
     drawOff();
@@ -149,16 +159,20 @@ export function drawHeroRaster(c, equipment, pose) {
 
 
   if (!pick.lich) {
-    const amulet = eq('neck');
-    if (amulet) dress(() => { line(c, amulet.color, 1.2, [[-4, -42], [1, -35], [6, -42]]); oval(c, amulet.trim, 1, -34, 2.5, 2.5); }, 1.1);
     const helmId = equipment.head, paintedHelm = armorSprite(helmId, 'worn');
     const bodyId = equipment.body, paintedBody = armorSprite(bodyId, 'worn');
-    if (paintedBody && hd) {   // painted cuirass over the torso
-      const W = hd[2] * u; drawFit(c, 'armor_melee', paintedBody, hx - 1, hy + hd[3] * u * 0.5 + 12, W * 1.05, W * 0.95);
+    const lean = moving ? -3 : 0;   // the chest sits a little behind the head while running
+    if (paintedBody && hd) drawFit(c, 'armor_melee', paintedBody, hx + lean, hy + 27, 26, 22);   // painted cuirass over the chest
+    const amulet = eq('neck');
+    if (amulet && hd) {   // pendant on top of the cuirass
+      c.save(); c.translate(hx + lean + 1, hy + 16);
+      line(c, amulet.color, 1.1, [[-6, 0], [-1.5, 8], [0, 9]]); line(c, amulet.color, 1.1, [[6, 0], [1.5, 8], [0, 9]]);
+      oval(c, amulet.trim, 0, 10.5, 2.1, 2.1);
+      c.restore();
     }
     const helm = eq('head');
     if (paintedHelm && hd) {   // painted helm sized to the head
-      const W = hd[2] * u, H = hd[3] * u; drawFit(c, 'armor_melee', paintedHelm, hx, hy + H * 0.1, W * 1.18, W * 1.18);
+      const W = hd[2] * u, H = hd[3] * u; drawFit(c, 'armor_melee', paintedHelm, hx, hy + H * 0.1 + 2.5, W * 1.2, W * 1.2);
     } else if (helm && hd) {
       const k = hd[2] * u / 26 * 0.82; c.save(); c.translate(hx, hy - 3 + 56 * k); c.scale(k, k);
       head(c, null, null, helm, null, 'worn');
