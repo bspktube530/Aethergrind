@@ -1,5 +1,6 @@
 // Layered backgrounds, buildings and resource nodes. World y = 0 is the walking line.
 import { shape, oval, line, limb, glow, OUTLINE } from './draw.js';
+import { pix, drawPix, swapped, isGreen, isOrange } from './pixart.js';
 
 const noise = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
 const THEMES = {
@@ -392,7 +393,18 @@ export function drawNode(c, node, t, active) {
   const look = node.def.look, empty = node.depleted > 0;
   const shake = active ? Math.sin(t / 40) * 1.5 : 0;
   c.save(); c.translate(shake, 0);
-  if (look.kind === 'tree') {
+  if (look.kind === 'tree' && pix('tree') && !empty) {
+    const sway = Math.sin(t / 1100 + node.x) * 0.035 + (active ? Math.sin(t / 40) * 0.02 : 0);
+    c.transform(1, 0, sway, 1, 0, 0);                       // wind: the crown leans more than the trunk
+    drawPix(c, swapped('tree', look.leaf, isGreen, look.leaf), 4, 2);
+  } else if (look.kind === 'rock' && pix('copper_ore')) {
+    const ore = empty ? swapped('copper_ore', 'empty', isOrange, '#6a6870') : swapped('copper_ore', look.ore, isOrange, look.ore);
+    if (empty) c.globalAlpha = 0.85;
+    drawPix(c, ore, 2, 2);
+  } else if (look.kind === 'water' && pix('fishing_spot')) {
+    if (!empty) { c.globalAlpha = 0.85 + Math.sin(t / 500) * 0.1; drawPix(c, pix('fishing_spot'), 2.4, 26 + Math.sin(t / 700) * 0.8); c.globalAlpha = 1; }
+    oval(c, '#e5484d', 0, 15, 3.5, 3.5, null); oval(c, '#fff', 0, 13.5, 3.5, 1.7, null);
+  } else if (look.kind === 'tree') {
     limb(c, look.trunk, 15, [[0, 0], [0, empty ? -18 : -70]]);
     if (empty) oval(c, '#e8cc98', 0, -19, 9, 4);
     else {

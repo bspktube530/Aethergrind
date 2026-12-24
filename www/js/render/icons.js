@@ -6,10 +6,11 @@ import { ABILITIES } from '../data/abilities.js';
 import { drawWeapon } from './weapons.js';
 import { drawIconPiece, PIECE_SLOTS } from './sprites.js';
 import { armorSprite, drawFit } from './armorsprites.js';
+import { pix } from './pixart.js';
 
 const paint = {
   axe: (c, i) => { c.save(); c.translate(-5, 1); c.scale(0.78, 0.78); c.rotate(0.55); limb(c, '#8a5a2b', 3.4, [[0, 17], [0, -15]]); shape(c, '#6c7683', [[-5, -15], [1, -16], [1, -3], [-5, -5]]); shape(c, i.head, [[1, -17], [11, -21], [18, -11], [18, 0], [11, 8], [1, -1]]); line(c, '#fff8', 1.4, [[15, -13], [16, -1]]); line(c, '#0003', 1.2, [[2, -12], [10, -14]]); c.restore(); },
-  pick: (c, i) => { limb(c, '#8a5a2b', 3, [[-10, 13], [5, -7]]); limb(c, i.head, 3.5, [[-8, -11], [4, -10], [13, 2]]); },
+  pick: (c, i) => { if (pix('pickaxe') && i.head === '#c9d2dd') { c.save(); c.imageSmoothingEnabled = false; c.drawImage(pix('pickaxe'), -19, -19, 38, 37); c.restore(); return; } limb(c, '#8a5a2b', 3, [[-10, 13], [5, -7]]); limb(c, i.head, 3.5, [[-8, -11], [4, -10], [13, 2]]); },
   rod: (c) => { limb(c, '#a9743f', 2, [[-13, 13], [9, -13]]); line(c, '#dff', 1, [[9, -13], [11, 4]]); oval(c, '#e5604d', 11, 6, 2.5, 2.5); },
   arrow: (c, i) => { for (const x of [-6, 2, 9]) { limb(c, '#c9a26a', 1.5, [[x - 5, 11], [x + 3, -8]]); shape(c, i.tip || '#cfd6dd', [[x + 5, -14], [x + 6, -6], [x, -9]]); line(c, '#e5604d', 2, [[x - 7, 9], [x - 3, 12]]); } },
   shard: (c, i) => { shape(c, i.color, [[-2, -14], [7, -2], [1, 13], [-7, 2]]); shape(c, '#dffaff', [[8, 1], [13, 7], [8, 13], [5, 7]]); line(c, '#fff', 1, [[-2, -10], [-3, 4]]); },

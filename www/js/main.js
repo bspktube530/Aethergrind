@@ -6,6 +6,7 @@ import { UI } from './ui/ui.js';
 import { playerWeapon } from './systems/combat.js';
 import * as audio from './audio.js';
 import { loadAtlas } from './render/atlas.js';
+import { loadPix } from './render/pixart.js';
 
 // Blue Puzzle Games intro: plays once while the game loads, tap to skip (add ?nosplash to skip it).
 function intro() {
@@ -27,7 +28,7 @@ function intro() {
 
 async function start() {
   intro();
-  await Promise.all([loadAtlas('hero'), loadAtlas('hero_run'), loadAtlas('armor_melee'), loadAtlas('hero_parts')]);   // painted sprites; the game falls back to vector art if they are missing
+  await Promise.all([loadAtlas('hero'), loadAtlas('hero_run'), loadAtlas('armor_melee'), loadAtlas('hero_parts'), loadPix()]);   // painted sprites; the game falls back to vector art if they are missing
   const { state, corrupted } = await load();
   const canvas = document.getElementById('world');
   // Construct with the saved state, then attach listeners and announce the area once.

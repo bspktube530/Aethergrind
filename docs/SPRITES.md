@@ -12,3 +12,6 @@ Painted sheets (transparent PNG) are cut into atlases by `tools/slice_sheet.py` 
 The hero: `render/herosprite.js` maps pose -> frame (`pickFrame`), draws the equipped weapon at the frame's `hand`,
 palette-swaps armour (`tinted`), and overlays helmet/cape/shield. Add new animations by adding frames and a `pickFrame` branch.
 If the atlas is missing the old vector hero is drawn. `hero_parts` (body parts) is loaded for future layered equipment.
+
+## Pixel-art props (render/pixart.js)
+Small SpriteCook PNGs in `www/img/pix/` (sources copied to `tools/sheets/src/pix/`): spiders (bosses keep the vector spider), tree (recoloured per tree type, swaying), copper rock (ore recoloured per rock type, grey when empty), fishing spot, pickaxe icon. They are drawn nearest-neighbour, bottom-centre anchored; missing files fall back to the vector art.

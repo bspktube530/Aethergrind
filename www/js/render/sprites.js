@@ -3,6 +3,7 @@ import { shape, oval, line, limb, glow, OUTLINE } from './draw.js';
 import { drawWeapon } from './weapons.js';
 import { ITEMS } from '../data/items.js';
 import { heroReady, drawHeroRaster } from './herosprite.js';
+import { drawPixSpider } from './pixart.js';
 
 const isRobe = (l) => l.shape === 'robe' || /_robe$/.test(l.shape || '');
 // Particles drifting off glowing boss weapons (drawn in the weapon's own space, grip at 0,0).
@@ -358,6 +359,7 @@ export function drawNpc(c, look, t, seed) {
 
 // anim: { t, attack (0..1 or null), hit (ms left), rear (0..1 telegraph), dead (0..1) }
 export function drawSpider(c, look, anim) {
+  if (look.scale < 2 && drawPixSpider(c, look, anim)) return;   // pixel-art spider; bosses keep the vector one
   const { t } = anim;
   const boss = look.scale > 2;
   c.save();
