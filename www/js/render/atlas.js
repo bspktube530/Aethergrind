@@ -62,3 +62,63 @@ export function tinted(a, name, map, anyY = false) {
   a.tints.set(key, cv);
   return cv;
 }
+
+// Paint armour textures onto the hero's legs and boots. The hero's own trouser / boot pixels are located (same colour tests as tinted),
+// each boot is its own blob, and the armour piece is stretched over that blob and kept only where the original pixels were,
+// so the silhouette (and the run pose) is unchanged while the plates, cuffs and trim of the painted piece show.
+// spec = { legs?: frameKey, boots?: frameKey } in the armour atlas A2. `base` is the canvas to paint on (tinted frame or null).
+export function armoured(a, name, base, spec, A2, sig) {
+  const key = `${name}|${spec.legs || ''}|${spec.boots || ''}|${sig}`;
+  if (a.tints.has(key)) return a.tints.get(key);
+  const f = a.frames[name], cv = document.createElement('canvas');
+  cv.width = f.w; cv.height = f.h;
+  const x = cv.getContext('2d', { willReadFrequently: true });
+  x.drawImage(base || a.img, ...(base ? [0, 0, f.w, f.h] : [f.x, f.y, f.w, f.h]), 0, 0, f.w, f.h);
+  // original pixels decide where each part is
+  const o = document.createElement('canvas'); o.width = f.w; o.height = f.h;
+  const ox = o.getContext('2d', { willReadFrequently: true });
+  ox.drawImage(a.img, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h);
+  const od = ox.getImageData(0, 0, f.w, f.h).data, W = f.w, H = f.h;
+  const pants = new Uint8Array(W * H), boots = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) {
+    const r = od[i * 4], g = od[i * 4 + 1], b = od[i * 4 + 2], al = od[i * 4 + 3], y = (i / W) | 0;
+    if (al < 30) continue;
+    const lum = 0.3 * r + 0.59 * g + 0.11 * b;
+    if (Math.max(r, g, b) - Math.min(r, g, b) < 26 && lum > 32 && lum < 110 && y > H * 0.3) pants[i] = 1;
+    else if (y > H * 0.62 && r > g && g > b && r - b > 25 && lum > 40 && lum < 150) boots[i] = 1;
+  }
+  const blobsOf = (mask, keep) => {   // connected parts of a mask, biggest `keep` of them, left to right
+    const lab = new Int32Array(W * H), out = [];
+    for (let s = 0; s < W * H; s++) {
+      if (!mask[s] || lab[s]) continue;
+      const id = out.length + 1, stack = [s]; lab[s] = id;
+      const bl = { id, x0: W, y0: H, x1: 0, y1: 0, n: 0 };
+      while (stack.length) {
+        const p = stack.pop(), px = p % W, py = (p / W) | 0;
+        bl.n++; if (px < bl.x0) bl.x0 = px; if (px > bl.x1) bl.x1 = px; if (py < bl.y0) bl.y0 = py; if (py > bl.y1) bl.y1 = py;
+        for (const q of [p - 1, p + 1, p - W, p + W]) if (q >= 0 && q < W * H && mask[q] && !lab[q] && Math.abs((q % W) - px) <= 1) { lab[q] = id; stack.push(q); }
+      }
+      out.push(bl);
+    }
+    return { lab, blobs: out.sort((m, n) => n.n - m.n).slice(0, keep).sort((m, n) => m.x0 - n.x0) };
+  };
+  const paint = (mask, part) => {   // part(blob, index, count) -> [A2 frame key, left 0..1, right 0..1] ; draws the texture onto a layer, then keeps only mask pixels
+    const { lab, blobs } = blobsOf(mask, part.keep);
+    if (!blobs.length) return;
+    const layer = document.createElement('canvas'); layer.width = W; layer.height = H;
+    const lx = layer.getContext('2d', { willReadFrequently: true });
+    blobs.forEach((bl, i) => {
+      const [fk, l, r] = part.pick(blobs, i), g = A2.frames[fk];
+      if (!g) return;
+      const sx = g.x + g.w * l, sw = g.w * (r - l);
+      lx.drawImage(A2.img, sx, g.y, sw, g.h, bl.x0, bl.y0, bl.x1 - bl.x0 + 1, bl.y1 - bl.y0 + 1);
+    });
+    const ld = lx.getImageData(0, 0, W, H).data, cur = x.getImageData(0, 0, W, H), cd = cur.data, ids = new Set(blobs.map((b) => b.id));
+    for (let i = 0; i < W * H; i++) if (ids.has(lab[i]) && ld[i * 4 + 3] > 40) { cd[i * 4] = ld[i * 4]; cd[i * 4 + 1] = ld[i * 4 + 1]; cd[i * 4 + 2] = ld[i * 4 + 2]; cd[i * 4 + 3] = 255; }
+    x.putImageData(cur, 0, 0);
+  };
+  if (spec.legs) paint(pants, { keep: 8, pick: () => [spec.legs, 0, 1] });
+  if (spec.boots) paint(boots, { keep: 2, pick: (bl, i) => (bl.length > 1 ? [spec.boots, i ? 0.5 : 0, i ? 1 : 0.5] : [spec.boots, 0, 0.5]) });
+  a.tints.set(key, cv);
+  return cv;
+}

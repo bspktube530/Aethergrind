@@ -6,7 +6,7 @@
 // New sheets: add frames/anims to a sheet config, run the slicer, and map them in `pickFrame` below.
 import { ITEMS } from '../data/items.js';
 import { shape, oval, line, glow } from './draw.js';
-import { atlas, drawFrame, animFrame, tinted } from './atlas.js';
+import { atlas, drawFrame, animFrame, tinted, armoured } from './atlas.js';
 import { armorSprite, drawFit } from './armorsprites.js';
 import { drawWeapon } from './weapons.js';
 import { head, offhand, workPose, weaponFx } from './sprites.js';
@@ -125,7 +125,17 @@ export function drawHeroRaster(c, equipment, pose) {
     const body = eq('body'), legs = eq('legs'), boots = eq('feet');
     if (body || legs || boots) src = tinted(A, pick.name, { shirt: body?.color, pants: legs?.color, boots: boots?.color });
   }
+  const set = ['head', 'body', 'legs', 'feet', 'hands'].map(eq);   // a full matching set gives a soft aura, drawn behind the hero
+  if (!pick.lich && set.every((l) => l?.glow && l.shape === set[0].shape)) glow(c, set[0].glow, 0, -32, 46 + Math.sin(t / 500) * 4);
+  if (!pick.lich) {   // painted greaves and boots over the hero's own legs
+    const lk = armorSprite(equipment.legs, 'icon'), bk = armorSprite(equipment.feet, 'icon'), A2 = atlas('armor_melee');
+    if ((lk || bk) && A2?.ready) src = armoured(A, pick.name, src, { legs: lk, boots: bk }, A2, `${equipment.body || ''}${equipment.legs || ''}${equipment.feet || ''}`);
+  }
   drawFrame(c, A, pick.name, src);
+  // painted gauntlets over both fists
+  const gloveKey = !pick.lich && armorSprite(equipment.hands, 'icon');
+  const gloves = () => { if (gloveKey) for (const h of [f.hand, f.hand2]) if (h) drawFit(c, 'armor_melee', gloveKey, h[0] * u, h[1] * u, 12, 14); };
+  gloves();
   if (held && offHand) {
     drawOff();
     const redraw = (path) => { c.save(); c.beginPath(); path(); c.clip(); drawFrame(c, A, pick.name, src); c.restore(); };
@@ -137,8 +147,6 @@ export function drawHeroRaster(c, equipment, pose) {
     }
   }
 
-  const set = ['head', 'body', 'legs', 'feet', 'hands'].map(eq);
-  if (!pick.lich && set.every((l) => l?.glow && l.shape === set[0].shape)) glow(c, set[0].glow, 0, -32, 46 + Math.sin(t / 500) * 4);
 
   if (!pick.lich) {
     const amulet = eq('neck');
@@ -167,6 +175,7 @@ export function drawHeroRaster(c, equipment, pose) {
     c.save(); c.beginPath(); c.arc(hxp, hyp, 6.5, 0, Math.PI * 2); c.clip();
     drawFrame(c, A, pick.name, src);
     c.restore();
+    gloves();
   }
   if (offHand && !offBehind && !held) drawOff();
   if (pick.cast && f.hand) glow(c, pose.casting, f.hand[0] * u + 6, f.hand[1] * u - 10, 18);
