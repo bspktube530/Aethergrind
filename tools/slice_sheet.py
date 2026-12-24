@@ -173,7 +173,9 @@ def main(path):
         if name in cfg.get('hands', {}): m['hand'] = rel(cfg['hands'][name])
         if name in cfg.get('hands2', {}): m['hand2'] = rel(cfg['hands2'][name])
         if name in cfg.get('tips', {}): m['tip'] = rel(cfg['tips'][name])
-        if r['hair']:
+        if name in cfg.get('heads', {}):   # explicit head box [cx, cy, w, h] in sheet px (for art without painted-hair detection)
+            hb = cfg['heads'][name]; m['head'] = rel(hb[:2]) + [round(hb[2] * s, 2), round(hb[3] * s, 2)]
+        elif r['hair']:
             hx0, hx1, hy0, hy1 = r['hair']
             c2 = rel([(hx0 + hx1) / 2, (hy0 + hy1) / 2])
             m['head'] = c2 + [round((hx1 - hx0) * s, 2), round((hy1 - hy0) * s, 2)]
