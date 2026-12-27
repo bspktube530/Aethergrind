@@ -31,10 +31,11 @@ export function loadParts(name) {
   }));
 }
 
-// A frame with some body parts left out. `base` is a recoloured frame to start from, or null.
-export function stripped(a, name, base, hidden) {
+// A frame with some body parts left out, or with `only` set, nothing but those parts.
+// `base` is a recoloured frame to start from, or null.
+export function stripped(a, name, base, parts, only = false) {
   if (base) { base.stripped ||= new Map(); }
-  const cache = base ? base.stripped : a.tints, key = `${name}|strip|${hidden.join('')}`;
+  const cache = base ? base.stripped : a.tints, key = `${name}|${only ? 'only' : 'strip'}|${parts.join('')}`;
   if (cache.has(key)) return cache.get(key);
   const f = a.frames[name], cv = document.createElement('canvas'), m = document.createElement('canvas');
   cv.width = m.width = f.w; cv.height = m.height = f.h;
@@ -42,7 +43,7 @@ export function stripped(a, name, base, hidden) {
   x.drawImage(base || a.img, ...(base ? [0, 0, f.w, f.h] : [f.x, f.y, f.w, f.h]), 0, 0, f.w, f.h);
   mx.drawImage(a.parts, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h);
   const img = x.getImageData(0, 0, f.w, f.h), mask = mx.getImageData(0, 0, f.w, f.h).data;
-  for (let i = 0; i < mask.length; i += 4) if (mask[i + 3] > 128 && hidden.includes(Math.round(mask[i] / 40))) img.data[i + 3] = 0;
+  for (let i = 0; i < mask.length; i += 4) if ((mask[i + 3] > 128 && parts.includes(Math.round(mask[i] / 40))) !== only) img.data[i + 3] = 0;
   x.putImageData(img, 0, 0);
   cache.set(key, cv);
   return cv;

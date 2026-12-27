@@ -156,9 +156,12 @@ export function drawHeroRaster(c, equipment, pose) {
   }
   if (!pick.lich && !bare && !art.head && armorSprite(equipment.head, 'worn') && atlas('armor_melee')?.ready) src = bareHead(A, pick.name, src, `${equipment.body || ''}${equipment.legs || ''}${equipment.feet || ''}${src ? 'x' : ''}`);
   if (hidden.length) src = stripped(A, pick.name, src, hidden);
-  if (art.legs) drawFrame(c, art.legs, pick.name);   // leg and chest art sit behind the body, so the arms stay in front
-  if (art.body) drawFrame(c, art.body, pick.name);
+  if (art.legs) drawFrame(c, art.legs, pick.name);   // leg art sits behind the body
   drawFrame(c, A, pick.name, src);
+  if (art.body) {
+    drawFrame(c, art.body, pick.name);   // the plate body covers the arms
+    if (!art.head) drawFrame(c, A, pick.name, stripped(A, pick.name, src, [PARTS.head], true));   // but not the chin
+  }
   // painted gauntlets over both fists, turned along the forearm
   const gloveKey = !pick.lich && armorSprite(equipment.hands, 'icon');
   const gloves = () => {
