@@ -1,1 +1,1 @@
-{"image":"gear_brood_melee_head.png","unit":0.44646,"frames":{"idle_0":{"x":0,"y":0,"w":96,"h":93,"ax":47,"ay":170},"idle_1":{"x":96,"y":0,"w":96,"h":93,"ax":47,"ay":171},"idle_2":{"x":192,"y":0,"w":96,"h":93,"ax":47,"ay":170}},"anims":{"idle":{"frames":["idle_0","idle_1","idle_2","idle_1"],"ms":300,"durations":[300,300,300,300]}}}
+{"image":"gear_brood_melee_head.png","unit":0.44646,"frames":{"idle_0":{"x":0,"y":0,"w":91,"h":91,"ax":49,"ay":177},"idle_1":{"x":93,"y":0,"w":95,"h":95,"ax":51,"ay":179},"idle_2":{"x":190,"y":0,"w":91,"h":91,"ax":49,"ay":177}},"anims":{}}

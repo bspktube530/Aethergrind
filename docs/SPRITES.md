@@ -20,6 +20,7 @@ Small SpriteCook PNGs in `www/img/pix/` (sources copied to `tools/sheets/src/pix
 `tools/cut_parts.py` turns the traced outlines in `tools/parts/outlines.py` into `<atlas>_parts_mask.png` for `hero`
 and `hero_run`. Head, chest, legs, boots and hands can each be left out, giving 32 variants of every frame
 (the lich frames are not cut: gear is not drawn on the lich).
-Gear drawn in the animation editor is added with `tools/import_export.py` and listed in `CUSTOM_GEAR`
-(`render/herosprite.js`). While it is worn, its body part is left out. Chest and leg frames are drawn behind the body.
-So far: Brood melee helm, idle only.
+Gear placed in the animation editor is built by `tools/place_gear.py`: the user places the Brood set, and the other
+painted sets get the same position, size and rotation. `CUSTOM_GEAR` (`render/herosprite.js`) lists the items.
+While one is worn, its body part is left out. Leg and chest frames are drawn behind the body, helm and boots on top.
+So far: idle only, without gloves.

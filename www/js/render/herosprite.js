@@ -7,7 +7,7 @@
 import { ITEMS } from '../data/items.js';
 import { shape, oval, line, glow } from './draw.js';
 import { atlas, drawFrame, animFrame, tinted, armoured, bareHead, stripped } from './atlas.js';
-import { armorSprite, drawFit } from './armorsprites.js';
+import { armorSprite, drawFit, ARMOR_IDS } from './armorsprites.js';
 import { drawWeapon } from './weapons.js';
 import { head, offhand, workPose, weaponFx } from './sprites.js';
 
@@ -40,7 +40,8 @@ function heldOffhand(c, look, t) {
 // (listed here) for the frame being shown, so nothing of the body can poke through it. The Settings switch
 // "cut-outs" leaves out every worn part and hides the stand-in gear art, for checking the variants.
 export const PARTS = { head: 1, body: 2, legs: 3, feet: 4, hands: 5 };   // equipment slot -> mask value
-export const CUSTOM_GEAR = { brood_melee_head: 'gear_brood_melee_head' };   // item id -> atlas with its own frames
+// item id -> atlas with its own frames (tools/place_gear.py): every painted set except the gloves
+export const CUSTOM_GEAR = Object.fromEntries(ARMOR_IDS.filter((id) => !/_(hands|gauntlets)$/.test(id)).map((id) => [id, `gear_${id}`]));
 
 export function bodyVariant(equipment, pick, cutouts) {
   const art = {}, hidden = [];
@@ -143,18 +144,20 @@ export function drawHeroRaster(c, equipment, pose) {
   let src = null;
   if (!pick.lich && !bare) {
     const body = eq('body'), legs = eq('legs'), boots = eq('feet');
-    if (body || legs || boots) src = tinted(A, pick.name, { shirt: body?.color, pants: legs?.color, boots: boots?.color });
+    // the sleeve takes the chest art's own colour; parts with their own frames are left out, so need no recolouring
+    const map = { shirt: art.body?.tint || body?.color, pants: art.legs ? null : legs?.color, boots: art.feet ? null : boots?.color };
+    if (map.shirt || map.pants || map.boots) src = tinted(A, pick.name, map);
   }
   const set = ['head', 'body', 'legs', 'feet', 'hands'].map(eq);   // a full matching set gives a soft aura, drawn behind the hero
   if (!pick.lich && set.every((l) => l?.glow && l.shape === set[0].shape)) glow(c, set[0].glow, 0, -32, 46 + Math.sin(t / 500) * 4);
   if (!pick.lich && !bare) {   // painted greaves and boots over the hero's own legs
-    const lk = armorSprite(equipment.legs, 'icon'), bk = armorSprite(equipment.feet, 'icon'), A2 = atlas('armor_melee');
+    const lk = !art.legs && armorSprite(equipment.legs, 'icon'), bk = !art.feet && armorSprite(equipment.feet, 'icon'), A2 = atlas('armor_melee');
     if ((lk || bk) && A2?.ready) src = armoured(A, pick.name, src, { legs: lk, boots: bk }, A2, `${equipment.body || ''}${equipment.legs || ''}${equipment.feet || ''}`);
   }
   if (!pick.lich && !bare && !art.head && armorSprite(equipment.head, 'worn') && atlas('armor_melee')?.ready) src = bareHead(A, pick.name, src, `${equipment.body || ''}${equipment.legs || ''}${equipment.feet || ''}${src ? 'x' : ''}`);
   if (hidden.length) src = stripped(A, pick.name, src, hidden);
-  if (art.body) drawFrame(c, art.body, pick.name);   // chest and leg art sits behind the body, so the arms stay in front
-  if (art.legs) drawFrame(c, art.legs, pick.name);
+  if (art.legs) drawFrame(c, art.legs, pick.name);   // leg and chest art sit behind the body, so the arms stay in front
+  if (art.body) drawFrame(c, art.body, pick.name);
   drawFrame(c, A, pick.name, src);
   // painted gauntlets over both fists, turned along the forearm
   const gloveKey = !pick.lich && armorSprite(equipment.hands, 'icon');

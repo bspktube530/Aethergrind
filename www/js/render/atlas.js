@@ -13,7 +13,7 @@ export function loadAtlas(name) {
     .then((r) => r.json())
     .then((d) => new Promise((resolve) => {
       const img = new Image();
-      img.onload = () => { Object.assign(a, { img, unit: d.unit, frames: d.frames, anims: d.anims || {}, ready: true }); resolve(a); };
+      img.onload = () => { Object.assign(a, { img, unit: d.unit, frames: d.frames, anims: d.anims || {}, tint: d.tint, ready: true }); resolve(a); };
       img.onerror = () => resolve(a);    // missing art is not fatal: callers fall back to vector drawing
       img.src = `img/sprites/${d.image}`;
     }))

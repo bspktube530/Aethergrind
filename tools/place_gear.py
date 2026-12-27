@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Give every painted armour set the placement the user made for the Brood set in the animation editor.
+
+    python3 tools/place_gear.py <editor repo>/exports idle [more animations ...]
+
+Reads player_<anim>_brood{helm,body,legs,boots}/layers.json and writes www/img/sprites/gear_<item id>.{png,json}.
+The Brood pieces are the user's own pixels. The other sets use their art from armor_melee, lined up with the
+Brood art, trimmed where the boot starts, and drawn with the same position, size and rotation. Gloves are not done.
+Always pass every finished animation: the atlases are rebuilt from scratch.
+"""
+import json, math, os, sys
+import numpy as np, cv2
+from PIL import Image
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = f'{ROOT}/www/img/sprites'
+SHEET = Image.open(f'{OUT}/armor_melee.png').convert('RGBA')
+FRAMES = json.load(open(f'{OUT}/armor_melee.json'))['frames']
+UNIT = 0.44646
+
+# slot -> (export name, armour sheet piece, point of the art that is lined up between sets)
+SLOTS = {'head': ('helm', 'helm_icon', 'bottom'), 'body': ('body', 'body_worn', 'top'),
+         'legs': ('legs', 'legs_worn', 'top'), 'feet': ('boots', 'boots_worn', 'bottom')}
+SETS = {'bronze': 'bronze_{helm,body,legs,boots}', 'iron': 'iron_{helm,body,legs,boots}',
+        'steel': 'steel_{head,body,legs,feet}', 'brood': 'brood_melee_{head,body,legs,feet}',
+        'mire': 'mire_melee_{head,body,legs,feet}', 'warcamp': 'war_melee_{head,body,legs,feet}'}
+
+# Where each set's boot starts, in pixels of its own art: legs keep what is above the line, boots what is below.
+LEG_LINE = {'bronze': [(0, 80), (15, 81), (50, 86), (75, 86), (108, 80), (200, 79)],
+            'iron': [(0, 77), (20, 78), (50, 84), (75, 84), (105, 78), (200, 77)],
+            'steel': [(0, 79), (20, 80), (50, 85), (75, 85), (105, 80), (200, 79)],
+            'mire': [(0, 84), (20, 85), (50, 89), (75, 89), (108, 84), (200, 83)],
+            'warcamp': [(0, 84), (20, 85), (50, 89), (75, 89), (108, 84), (200, 83)]}
+BOOT_LINE = {'bronze': [(0, 53), (4, 54), (51, 60), (58, 63), (66, 61), (95, 51), (200, 50)],
+             'iron': [(0, 53), (4, 54), (51, 60), (58, 63), (66, 61), (95, 51), (200, 50)],
+             'steel': [(0, 52), (5, 53), (48, 58), (55, 62), (63, 60), (95, 49), (200, 48)],
+             'mire': [(0, 53), (7, 54), (50, 60), (60, 64), (69, 62), (96, 51), (200, 50)],
+             'warcamp': [(0, 61), (11, 56), (38, 65), (55, 68), (75, 66), (95, 50), (200, 49)]}
+BOOT_SPLIT = [(52, 0), (52, 80), (61, 96), (61, 200)]   # left of this line is the left boot
+
+
+def art(name):
+    f = FRAMES[name]
+    return SHEET.crop((f['x'], f['y'], f['x'] + f['w'], f['y'] + f['h']))
+
+
+def colour(img):
+    """The main colour of a chest piece, for the sleeve that stays on the player's arm."""
+    a = np.array(img)
+    px = a[(a[..., 3] > 200) & (a[..., :3].mean(axis=2) > 35)][:, :3]
+    return '#%02x%02x%02x' % tuple(int(v) for v in np.median(px, axis=0))
+
+
+def anchor(img, edge):
+    x0, y0, x1, y1 = img.getchannel('A').point(lambda v: 255 if v > 60 else 0).getbbox()
+    return (x0 + x1) / 2, (y0 if edge == 'top' else y1)
+
+
+def despeck(a):
+    n, lab, stats, _ = cv2.connectedComponentsWithStats((a[..., 3] > 20).astype(np.uint8))
+    for i in range(1, n):
+        if stats[i, cv2.CC_STAT_AREA] < 90:
+            a[lab == i, 3] = 0
+    return a
+
+
+def below(line, w, h):
+    """Pixels under a polyline."""
+    xs, ys = zip(*line)
+    return np.arange(h)[:, None] >= np.interp(np.arange(w), xs, ys)[None, :]
+
+
+def trim(img, keep):
+    """Cut away everything outside `keep` and close the cut with the cartoon outline."""
+    a = np.array(img)
+    gone = (a[..., 3] > 40) & ~keep
+    edge = cv2.dilate(gone.astype(np.uint8), np.ones((9, 9), np.uint8)).astype(bool) & keep & (a[..., 3] > 40)
+    a[edge, :3] = (10, 6, 12)
+    a[~keep, 3] = 0
+    return Image.fromarray(despeck(a))
+
+
+def left_of_split(w, h):
+    ys, xs = zip(*[(y, x) for x, y in BOOT_SPLIT])
+    return np.arange(w)[None, :] < np.interp(np.arange(h), ys, xs)[:, None]
+
+
+def find(piece, whole):
+    """Where a cut-out piece sits inside the art it was cut from."""
+    p, a = np.array(piece, np.int32), np.array(whole, np.int32)
+    h, w = p.shape[:2]
+    solid = p[..., 3] > 200
+    return min(((ox, oy) for oy in range(a.shape[0] - h + 1) for ox in range(a.shape[1] - w + 1)),
+               key=lambda o: np.abs(a[o[1]:o[1] + h, o[0]:o[0] + w][solid] - p[solid]).sum())
+
+
+def render(parts, k=4):
+    """parts: (image, layer placement, offset of the image's top left inside the layer's own pixels)."""
+    ox, oy, W, H = -110, -210, 220, 230
+    canvas = Image.new('RGBA', (W * k, H * k))
+    for img, l, (dx, dy) in parts:
+        c, s, z = math.cos(math.radians(l['rot'])), math.sin(math.radians(l['rot'])), l['scale']
+        fx = -1 if l['flip'] else 1
+        # output pixel -> world -> layer pixel -> image pixel
+        ux, uy = ox - l['x'], oy - l['y']
+        m = (c / (z * fx * k), s / (z * fx * k), (ux * c + uy * s) / (z * fx) + l['w'] / 2 - dx,
+             -s / (z * k), c / (z * k), (-ux * s + uy * c) / z + l['h'] / 2 - dy)
+        canvas.alpha_composite(img.convert('RGBa').transform(canvas.size, Image.AFFINE, m, Image.BICUBIC).convert('RGBA'))
+    out = canvas.convert('RGBa').resize((W, H), Image.LANCZOS).convert('RGBA')
+    x0, y0, x1, y1 = out.getchannel('A').point(lambda v: 255 if v > 8 else 0).getbbox()
+    return out.crop((x0, y0, x1, y1)), -ox - x0, -oy - y0
+
+
+def main(exports, anims):
+    for slot, (export, piece, edge) in SLOTS.items():
+        brood = art(f'brood_{piece}')
+        ref = anchor(brood, edge)
+        frames = {s: {} for s in SETS}
+        for anim in anims:
+            folder = f'{exports}/player_{anim}_brood{export}'
+            for key, fr in json.load(open(f'{folder}/layers.json'))['frames'].items():
+                mine = []
+                for l in fr['layers']:
+                    img = Image.open(f'{folder}/{l["file"]}').convert('RGBA') if l.get('file') else art(l['frame'])
+                    img = Image.fromarray(despeck(np.array(img)))
+                    off = (0, 0) if img.size == brood.size else find(img, brood)
+                    side = None
+                    if slot == 'feet' and len(fr['layers']) > 1:
+                        xs = np.nonzero(np.array(img)[..., 3] > 60)[1]
+                        side = 'left' if xs.mean() + off[0] < 58 else 'right'
+                    mine.append((img, l, off, side))
+                for s in SETS:
+                    if s == 'brood':
+                        frames[s][key] = render([(img, l, (0, 0)) for img, l, _, _ in mine])
+                        continue
+                    other = art(f'{s}_{piece}')
+                    at = anchor(other, edge)
+                    parts = []
+                    for img, l, off, side in mine:
+                        a, w, h = other, *other.size
+                        if slot == 'legs':
+                            a = trim(a, ~below(LEG_LINE[s], w, h))
+                        if slot == 'feet':
+                            a = trim(a, below(BOOT_LINE[s], w, h))
+                            if side:
+                                half = np.array(a)
+                                half[left_of_split(w, h) != (side == 'left'), 3] = 0
+                                a = Image.fromarray(despeck(half))
+                        # this set's anchor lands on the Brood anchor, inside the Brood layer's pixels
+                        parts.append((a, l, (ref[0] - at[0] - off[0], ref[1] - at[1] - off[1])))
+                    frames[s][key] = render(parts)
+        for s, got in frames.items():
+            prefix, names = SETS[s].split('{')
+            name = 'gear_' + prefix + names.rstrip('}').split(',')[list(SLOTS).index(slot)]
+            sheet = Image.new('RGBA', (sum(f[0].width + 2 for f in got.values()), max(f[0].height for f in got.values())))
+            meta, x = {}, 0
+            for key, (img, ax, ay) in got.items():
+                sheet.paste(img, (x, 0))
+                meta[key] = dict(x=x, y=0, w=img.width, h=img.height, ax=ax, ay=ay)
+                x += img.width + 2
+            sheet.save(f'{OUT}/{name}.png', optimize=True)
+            extra = {'tint': colour(art(f'{s}_{piece}'))} if slot == 'body' else {}
+            json.dump(dict(image=f'{name}.png', unit=UNIT, frames=meta, anims={}, **extra), open(f'{OUT}/{name}.json', 'w'), separators=(',', ':'))
+    print('built', len(SETS) * len(SLOTS), 'gear atlases for', ', '.join(anims))
+
+
+if __name__ == '__main__':
+    main(sys.argv[1], sys.argv[2:])

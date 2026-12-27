@@ -14,6 +14,7 @@ for (const [prefix, set] of Object.entries(SETS)) {
   for (const [slot, key] of Object.entries(SLOT_KEY)) IDS[`${prefix}${slot}`] = `${set}_${key}`;
 }
 
+export const ARMOR_IDS = Object.keys(IDS);
 export const armorSprite = (id, kind) => (IDS[id] ? `${IDS[id]}_${kind}` : null);   // kind: 'worn' | 'icon'
 
 // Draw an atlas frame centred on (cx, cy), scaled to fit inside maxW x maxH (never upscaled past `max`).
