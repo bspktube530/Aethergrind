@@ -16,8 +16,10 @@ If the atlas is missing the old vector hero is drawn. `hero_parts` (body parts) 
 ## Pixel-art props (render/pixart.js)
 Small SpriteCook PNGs in `www/img/pix/` (sources copied to `tools/sheets/src/pix/`): spiders (bosses keep the vector spider), tree (recoloured per tree type, swaying), copper rock (ore recoloured per rock type, grey when empty), fishing spot, pickaxe icon. They are drawn nearest-neighbour, bottom-centre anchored; missing files fall back to the vector art.
 
-## Frames from the animation editor
-`python3 tools/import_export.py <body export> <name> [<gear export> <name>]` copies an export from
-aethergrind_animation_editor into `www/img/sprites/`. A helmet with its own frames is listed in `CUSTOM_HELMS`
-(`render/herosprite.js`): while it is worn, the headless body (`hero_nohead`) is drawn under it.
+## Body variants and custom gear frames
+`tools/cut_parts.py` turns the traced outlines in `tools/parts/outlines.py` into `<atlas>_parts_mask.png` for `hero`
+and `hero_run`. Head, chest, legs, boots and hands can each be left out, giving 32 variants of every frame
+(the lich frames are not cut: gear is not drawn on the lich).
+Gear drawn in the animation editor is added with `tools/import_export.py` and listed in `CUSTOM_GEAR`
+(`render/herosprite.js`). While it is worn, its body part is left out. Chest and leg frames are drawn behind the body.
 So far: Brood melee helm, idle only.

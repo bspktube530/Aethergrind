@@ -1,60 +1,42 @@
 #!/usr/bin/env python3
-"""Bring a sprite export from aethergrind_animation_editor into www/img/sprites/.
+"""Add frames from an animation editor gear export to that item's atlas in www/img/sprites/.
 
-    python3 tools/import_export.py <editor repo>/exports/<body> <name> [<editor repo>/exports/<gear> <name>]
+    python3 tools/import_export.py <editor repo>/exports/<folder> gear_<item id>
 
-The first export is a body variant: it is lined up with the same frames of the hero atlas (feet stay on the ground)
-and takes over their hand / head points. A gear export drawn over that body gets the same correction.
+Run it once per animation: frames are merged by name (idle_0, run_2 ...), newer ones replacing older ones.
+Export the gear layers only, with the Player layer hidden or deleted and nothing on it moved off the body.
 """
 import json, os, sys
-import numpy as np
 from PIL import Image
 
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'www', 'img', 'sprites')
 
 
-def load(folder):
-    n = os.path.basename(folder.rstrip('/'))
-    return json.load(open(f'{folder}/{n}.json')), Image.open(f'{folder}/{n}.png').convert('RGBA')
+def crops(folder, name):
+    data = json.load(open(f'{folder}/{name}.json'))
+    sheet = Image.open(f'{folder}/{name}.png').convert('RGBA')
+    return data['unit'], {k: (f, sheet.crop((f['x'], f['y'], f['x'] + f['w'], f['y'] + f['h']))) for k, f in data['frames'].items()}
 
 
-def place(img, f):
-    c = Image.new('RGBA', (400, 400))
-    c.alpha_composite(img.crop((f['x'], f['y'], f['x'] + f['w'], f['y'] + f['h'])), (200 - round(f['ax']), 300 - round(f['ay'])))
-    return np.array(c).astype(int)
-
-
-def offset(a, b):   # shift of b that best matches a, judged on the lower body (the part variants keep)
-    return min((np.abs(np.roll(b, (dy, dx), (0, 1))[250:310] - a[250:310]).mean(), dx, dy) for dx in range(-8, 9) for dy in range(-8, 9))[1:]
-
-
-def save(data, img, name):
-    data['image'] = name + '.png'
-    img.save(f'{OUT}/{name}.png', optimize=True)
-    json.dump(data, open(f'{OUT}/{name}.json', 'w'), separators=(',', ':'))
-
-
-def main(args):
-    hero = json.load(open(f'{OUT}/hero.json'))
-    sheet = Image.open(f'{OUT}/hero.png').convert('RGBA')
-    body, body_img = load(args[0])
-    shifts = {}
-    for key, f in body['frames'].items():
-        h = hero['frames'][key]
-        dx, dy = shifts[key] = offset(place(sheet, h), place(body_img, f))
-        f['ax'] -= dx
-        f['ay'] -= dy
-        f.update({p: h[p] for p in ('hand', 'hand2', 'head', 'tip', 'px_h') if p in h})
-        print(key, 'shift', (dx, dy))
-    save(body, body_img, args[1])
-    if len(args) > 2:
-        gear, gear_img = load(args[2])
-        for key, f in gear['frames'].items():
-            dx, dy = shifts[key]
-            f['ax'] -= dx
-            f['ay'] -= dy
-        save(gear, gear_img, args[3])
+def main(folder, name):
+    unit, new = crops(folder, os.path.basename(folder.rstrip('/')))
+    frames = crops(OUT, name)[1] if os.path.exists(f'{OUT}/{name}.json') else {}
+    frames.update(new)
+    x = y = row = width = 0
+    for f, im in frames.values():
+        if x and x + im.width > 2048:
+            x, y, row = 0, y + row + 2, 0
+        f.update(x=x, y=y)
+        x += im.width + 2
+        row, width = max(row, im.height), max(width, x)
+    sheet = Image.new('RGBA', (width, y + row))
+    for f, im in frames.values():
+        sheet.paste(im, (f['x'], f['y']))
+    sheet.save(f'{OUT}/{name}.png', optimize=True)
+    json.dump(dict(image=f'{name}.png', unit=unit, frames={k: f for k, (f, _) in frames.items()}, anims={}),
+              open(f'{OUT}/{name}.json', 'w'), separators=(',', ':'))
+    print(name, 'now has', len(frames), 'frames')
 
 
 if __name__ == '__main__':
-    main(sys.argv[1:])
+    main(*sys.argv[1:])

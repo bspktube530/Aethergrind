@@ -6,7 +6,7 @@
 // New sheets: add frames/anims to a sheet config, run the slicer, and map them in `pickFrame` below.
 import { ITEMS } from '../data/items.js';
 import { shape, oval, line, glow } from './draw.js';
-import { atlas, drawFrame, animFrame, tinted, armoured, bareHead } from './atlas.js';
+import { atlas, drawFrame, animFrame, tinted, armoured, bareHead, stripped } from './atlas.js';
 import { armorSprite, drawFit } from './armorsprites.js';
 import { drawWeapon } from './weapons.js';
 import { head, offhand, workPose, weaponFx } from './sprites.js';
@@ -35,14 +35,23 @@ function heldOffhand(c, look, t) {
   }
 }
 
-// Helmets with their own painted animation frames. While one is worn, those frames are drawn over a headless body,
-// so no hair or face can poke through. A frame without art in both sheets keeps the normal hero and helmet overlay.
-const CUSTOM_HELMS = { brood_melee_head: 'helm_brood_melee' };
+// Body variants: every player frame has a parts mask (tools/cut_parts.py), so any mix of head, chest, legs,
+// boots and hands can be left out. A part is left out when the gear in that slot has its own painted frames
+// (listed here) for the frame being shown, so nothing of the body can poke through it. The Settings switch
+// "cut-outs" leaves out every worn part and hides the stand-in gear art, for checking the variants.
+export const PARTS = { head: 1, body: 2, legs: 3, feet: 4, hands: 5 };   // equipment slot -> mask value
+export const CUSTOM_GEAR = { brood_melee_head: 'gear_brood_melee_head' };   // item id -> atlas with its own frames
 
-export function customHelm(id, pick) {
-  if (pick.lich || pick.atlas) return null;
-  const body = atlas('hero_nohead'), helm = atlas(CUSTOM_HELMS[id]);
-  return body?.ready && helm?.ready && body.frames[pick.name] && helm.frames[pick.name] ? { body, helm } : null;
+export function bodyVariant(equipment, pick, cutouts) {
+  const art = {}, hidden = [];
+  if (!pick.lich && atlas(pick.atlas || 'hero')?.parts) for (const [slot, part] of Object.entries(PARTS)) {
+    const id = equipment[slot];
+    if (!id) continue;
+    const own = atlas(CUSTOM_GEAR[id]);
+    if (own?.ready && own.frames[pick.name]) art[slot] = own;
+    if (art[slot] || cutouts) hidden.push(part);
+  }
+  return { art, hidden, bare: !!cutouts && !pick.lich };
 }
 
 export const heroReady = () => !!atlas('hero')?.ready;
@@ -89,10 +98,10 @@ export function drawHeroRaster(c, equipment, pose) {
   if (pose.lich && !wasLich) morphAt = t;
   wasLich = !!pose.lich;
   const pick = pickFrame(A0, pose, style, !!w);
-  const custom = customHelm(equipment.head, pick);
-  const A = custom ? custom.body : pick.atlas ? atlas(pick.atlas) : A0;
+  const A = pick.atlas ? atlas(pick.atlas) : A0;
   const f = A.frames[pick.name];
   if (!f) return;
+  const { art, hidden, bare } = bodyVariant(equipment, pick, pose.cutouts);
 
   if (moving) for (let i = 0; i < 3; i++) { const q = (t / 330 + i / 3) % 1; c.globalAlpha = 0.45 * (1 - q); oval(c, '#e8dcc0', -10 - q * 20, -2 - q * 6, 2 + q * 5, 1.5 + q * 3, null); c.globalAlpha = 1; }
 
@@ -132,22 +141,26 @@ export function drawHeroRaster(c, equipment, pose) {
 
   // the hero itself, recoloured when armour is worn
   let src = null;
-  if (!pick.lich) {
+  if (!pick.lich && !bare) {
     const body = eq('body'), legs = eq('legs'), boots = eq('feet');
     if (body || legs || boots) src = tinted(A, pick.name, { shirt: body?.color, pants: legs?.color, boots: boots?.color });
   }
   const set = ['head', 'body', 'legs', 'feet', 'hands'].map(eq);   // a full matching set gives a soft aura, drawn behind the hero
   if (!pick.lich && set.every((l) => l?.glow && l.shape === set[0].shape)) glow(c, set[0].glow, 0, -32, 46 + Math.sin(t / 500) * 4);
-  if (!pick.lich) {   // painted greaves and boots over the hero's own legs
+  if (!pick.lich && !bare) {   // painted greaves and boots over the hero's own legs
     const lk = armorSprite(equipment.legs, 'icon'), bk = armorSprite(equipment.feet, 'icon'), A2 = atlas('armor_melee');
     if ((lk || bk) && A2?.ready) src = armoured(A, pick.name, src, { legs: lk, boots: bk }, A2, `${equipment.body || ''}${equipment.legs || ''}${equipment.feet || ''}`);
   }
-  if (!pick.lich && !custom && armorSprite(equipment.head, 'worn') && atlas('armor_melee')?.ready) src = bareHead(A, pick.name, src, `${equipment.body || ''}${equipment.legs || ''}${equipment.feet || ''}${src ? 'x' : ''}`);
+  if (!pick.lich && !bare && !art.head && armorSprite(equipment.head, 'worn') && atlas('armor_melee')?.ready) src = bareHead(A, pick.name, src, `${equipment.body || ''}${equipment.legs || ''}${equipment.feet || ''}${src ? 'x' : ''}`);
+  if (hidden.length) src = stripped(A, pick.name, src, hidden);
+  if (art.body) drawFrame(c, art.body, pick.name);   // chest and leg art sits behind the body, so the arms stay in front
+  if (art.legs) drawFrame(c, art.legs, pick.name);
   drawFrame(c, A, pick.name, src);
   // painted gauntlets over both fists, turned along the forearm
   const gloveKey = !pick.lich && armorSprite(equipment.hands, 'icon');
   const gloves = () => {
-    if (!gloveKey) return;
+    if (art.hands) return void drawFrame(c, art.hands, pick.name);
+    if (!gloveKey || bare) return;
     for (const [h, sx] of [[f.hand, f.hand2 ? -9 : 4], [f.hand2, 7]]) {
       if (!h) continue;
       const fx = h[0] * u, fy = h[1] * u, dx = fx - (hx + sx), dy = fy - (hy + 24);
@@ -156,6 +169,7 @@ export function drawHeroRaster(c, equipment, pose) {
       c.restore();
     }
   };
+  if (art.feet) drawFrame(c, art.feet, pick.name);
   gloves();
   if (held && offHand) {
     drawOff();
@@ -173,16 +187,17 @@ export function drawHeroRaster(c, equipment, pose) {
     const helmId = equipment.head, paintedHelm = armorSprite(helmId, 'worn');
     const bodyId = equipment.body, paintedBody = armorSprite(bodyId, 'worn');
     const lean = moving ? -3 : 0;   // the chest sits a little behind the head while running
-    if (paintedBody && hd) drawFit(c, 'armor_melee', paintedBody, hx + lean, hy + 27, 33, 28);   // painted cuirass over the chest
+    if (paintedBody && hd && !art.body && !bare) drawFit(c, 'armor_melee', paintedBody, hx + lean, hy + 27, 33, 28);   // painted cuirass over the chest
     const amulet = eq('neck');
-    if (amulet && hd) {   // pendant on top of the cuirass
+    if (amulet && hd && !bare) {   // pendant on top of the cuirass
       c.save(); c.translate(hx + lean + 1, hy + 16);
       line(c, amulet.color, 1.1, [[-6, 0], [-1.5, 8], [0, 9]]); line(c, amulet.color, 1.1, [[6, 0], [1.5, 8], [0, 9]]);
       oval(c, amulet.trim, 0, 10.5, 2.1, 2.1);
       c.restore();
     }
     const helm = eq('head');
-    if (custom) drawFrame(c, custom.helm, pick.name);   // your own helmet frames, lined up with the body's anchor
+    if (art.head) drawFrame(c, art.head, pick.name);
+    else if (bare) { /* variant check: no stand-in art */ }
     else if (paintedHelm && hd) {   // painted helm sized to the head
       const W = hd[2] * u, H = hd[3] * u; drawFit(c, 'armor_melee', paintedHelm, hx, hy + H * 0.1 + 3, W * 1.27, W * 1.27);
     } else if (helm && hd) {

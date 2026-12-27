@@ -484,6 +484,7 @@ export class UI {
       case 'accept': accept(g, arg); this.dirty = true; return this.talk(this.talking);
       case 'claim': claim(g, arg); this.dirty = true; return this.talk(this.talking);
       case 'ask': return this.talk(this.talking, SKILLS[arg].how);
+      case 'cutouts': g.state.settings.cutouts = !g.state.settings.cutouts; g.events.emit('changed', {}); this.render(true); return after();
       case 'auto': g.state.settings.autoHunt = !g.state.settings.autoHunt; return after();
       case 'autogather': g.state.settings.autoGather = !g.state.settings.autoGather; return after();
       case 'questgo': { const goal = questGoal(g, arg); if (goal) g.command(goal); return; }

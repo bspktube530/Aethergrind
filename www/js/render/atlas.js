@@ -21,6 +21,33 @@ export function loadAtlas(name) {
   return a.loading;
 }
 
+// The parts mask of a player atlas (see tools/cut_parts.py): red / 40 = which body part a pixel belongs to.
+export function loadParts(name) {
+  return loadAtlas(name).then((a) => new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => { a.parts = img; resolve(a); };
+    img.onerror = () => resolve(a);
+    img.src = `img/sprites/${name}_parts_mask.png`;
+  }));
+}
+
+// A frame with some body parts left out. `base` is a recoloured frame to start from, or null.
+export function stripped(a, name, base, hidden) {
+  if (base) { base.stripped ||= new Map(); }
+  const cache = base ? base.stripped : a.tints, key = `${name}|strip|${hidden.join('')}`;
+  if (cache.has(key)) return cache.get(key);
+  const f = a.frames[name], cv = document.createElement('canvas'), m = document.createElement('canvas');
+  cv.width = m.width = f.w; cv.height = m.height = f.h;
+  const x = cv.getContext('2d', { willReadFrequently: true }), mx = m.getContext('2d', { willReadFrequently: true });
+  x.drawImage(base || a.img, ...(base ? [0, 0, f.w, f.h] : [f.x, f.y, f.w, f.h]), 0, 0, f.w, f.h);
+  mx.drawImage(a.parts, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h);
+  const img = x.getImageData(0, 0, f.w, f.h), mask = mx.getImageData(0, 0, f.w, f.h).data;
+  for (let i = 0; i < mask.length; i += 4) if (mask[i + 3] > 128 && hidden.includes(Math.round(mask[i] / 40))) img.data[i + 3] = 0;
+  x.putImageData(img, 0, 0);
+  cache.set(key, cv);
+  return cv;
+}
+
 // Draw one frame with its anchor at (0,0). `src` is an optional recoloured canvas from tinted().
 export function drawFrame(c, a, name, src) {
   const f = a.frames[name];
