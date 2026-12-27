@@ -35,6 +35,16 @@ function heldOffhand(c, look, t) {
   }
 }
 
+// Helmets with their own painted animation frames. While one is worn, those frames are drawn over a headless body,
+// so no hair or face can poke through. A frame without art in both sheets keeps the normal hero and helmet overlay.
+const CUSTOM_HELMS = { brood_melee_head: 'helm_brood_melee' };
+
+export function customHelm(id, pick) {
+  if (pick.lich || pick.atlas) return null;
+  const body = atlas('hero_nohead'), helm = atlas(CUSTOM_HELMS[id]);
+  return body?.ready && helm?.ready && body.frames[pick.name] && helm.frames[pick.name] ? { body, helm } : null;
+}
+
 export const heroReady = () => !!atlas('hero')?.ready;
 
 let wasLich = false, morphAt = -1e9;
@@ -79,7 +89,8 @@ export function drawHeroRaster(c, equipment, pose) {
   if (pose.lich && !wasLich) morphAt = t;
   wasLich = !!pose.lich;
   const pick = pickFrame(A0, pose, style, !!w);
-  const A = pick.atlas ? atlas(pick.atlas) : A0;
+  const custom = customHelm(equipment.head, pick);
+  const A = custom ? custom.body : pick.atlas ? atlas(pick.atlas) : A0;
   const f = A.frames[pick.name];
   if (!f) return;
 
@@ -131,7 +142,7 @@ export function drawHeroRaster(c, equipment, pose) {
     const lk = armorSprite(equipment.legs, 'icon'), bk = armorSprite(equipment.feet, 'icon'), A2 = atlas('armor_melee');
     if ((lk || bk) && A2?.ready) src = armoured(A, pick.name, src, { legs: lk, boots: bk }, A2, `${equipment.body || ''}${equipment.legs || ''}${equipment.feet || ''}`);
   }
-  if (!pick.lich && armorSprite(equipment.head, 'worn') && atlas('armor_melee')?.ready) src = bareHead(A, pick.name, src, `${equipment.body || ''}${equipment.legs || ''}${equipment.feet || ''}${src ? 'x' : ''}`);
+  if (!pick.lich && !custom && armorSprite(equipment.head, 'worn') && atlas('armor_melee')?.ready) src = bareHead(A, pick.name, src, `${equipment.body || ''}${equipment.legs || ''}${equipment.feet || ''}${src ? 'x' : ''}`);
   drawFrame(c, A, pick.name, src);
   // painted gauntlets over both fists, turned along the forearm
   const gloveKey = !pick.lich && armorSprite(equipment.hands, 'icon');
@@ -171,7 +182,8 @@ export function drawHeroRaster(c, equipment, pose) {
       c.restore();
     }
     const helm = eq('head');
-    if (paintedHelm && hd) {   // painted helm sized to the head
+    if (custom) drawFrame(c, custom.helm, pick.name);   // your own helmet frames, lined up with the body's anchor
+    else if (paintedHelm && hd) {   // painted helm sized to the head
       const W = hd[2] * u, H = hd[3] * u; drawFit(c, 'armor_melee', paintedHelm, hx, hy + H * 0.1 + 3, W * 1.27, W * 1.27);
     } else if (helm && hd) {
       const k = hd[2] * u / 26 * 0.82; c.save(); c.translate(hx, hy - 3 + 56 * k); c.scale(k, k);

@@ -28,7 +28,7 @@ function intro() {
 
 async function start() {
   intro();
-  await Promise.all([loadAtlas('hero'), loadAtlas('hero_run'), loadAtlas('armor_melee'), loadAtlas('hero_parts'), loadPix()]);   // painted sprites; the game falls back to vector art if they are missing
+  await Promise.all([loadAtlas('hero'), loadAtlas('hero_run'), loadAtlas('armor_melee'), loadAtlas('hero_parts'), loadAtlas('hero_nohead'), loadAtlas('helm_brood_melee'), loadPix()]);   // painted sprites; the game falls back to vector art if they are missing
   const { state, corrupted } = await load();
   const canvas = document.getElementById('world');
   // Construct with the saved state, then attach listeners and announce the area once.

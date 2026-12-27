@@ -15,3 +15,9 @@ If the atlas is missing the old vector hero is drawn. `hero_parts` (body parts) 
 
 ## Pixel-art props (render/pixart.js)
 Small SpriteCook PNGs in `www/img/pix/` (sources copied to `tools/sheets/src/pix/`): spiders (bosses keep the vector spider), tree (recoloured per tree type, swaying), copper rock (ore recoloured per rock type, grey when empty), fishing spot, pickaxe icon. They are drawn nearest-neighbour, bottom-centre anchored; missing files fall back to the vector art.
+
+## Frames from the animation editor
+`python3 tools/import_export.py <body export> <name> [<gear export> <name>]` copies an export from
+aethergrind_animation_editor into `www/img/sprites/`. A helmet with its own frames is listed in `CUSTOM_HELMS`
+(`render/herosprite.js`): while it is worn, the headless body (`hero_nohead`) is drawn under it.
+So far: Brood melee helm, idle only.
