@@ -40,8 +40,8 @@ function heldOffhand(c, look, t) {
 // (listed here) for the frame being shown, so nothing of the body can poke through it. The Settings switch
 // "cut-outs" leaves out every worn part and hides the stand-in gear art, for checking the variants.
 export const PARTS = { head: 1, body: 2, legs: 3, feet: 4, hands: 5 };   // equipment slot -> mask value
-// item id -> atlas with its own frames (tools/place_gear.py): every painted set except the gloves
-export const CUSTOM_GEAR = Object.fromEntries(ARMOR_IDS.filter((id) => !/_(hands|gauntlets)$/.test(id)).map((id) => [id, `gear_${id}`]));
+// item id -> atlas with its own frames (tools/place_gear.py): every painted set
+export const CUSTOM_GEAR = Object.fromEntries(ARMOR_IDS.map((id) => [id, `gear_${id}`]));
 
 export function bodyVariant(equipment, pick, cutouts) {
   const art = {}, hidden = [];

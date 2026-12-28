@@ -23,4 +23,4 @@ and `hero_run`. Head, chest, legs, boots and hands can each be left out, giving 
 Gear placed in the animation editor is built by `tools/place_gear.py`: the user places the Brood set, and the other
 painted sets get the same position, size and rotation. `CUSTOM_GEAR` (`render/herosprite.js`) lists the items.
 While one is worn, its body part is left out. Leg frames are drawn behind the body; chest (over the arms), helm and boots on top.
-So far: idle only, without gloves.
+So far: idle only.

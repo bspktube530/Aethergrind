@@ -3,9 +3,10 @@
 
     python3 tools/place_gear.py <editor repo>/exports idle [more animations ...]
 
-Reads player_<anim>_brood{helm,body,legs,boots}/layers.json and writes www/img/sprites/gear_<item id>.{png,json}.
+Reads player_<anim>_brood{helm,body,legs,boots,gloves}/layers.json and writes www/img/sprites/gear_<item id>.{png,json}.
 The Brood pieces are the user's own pixels. The other sets use their art from armor_melee, lined up with the
-Brood art, trimmed where the boot starts, and drawn with the same position, size and rotation. Gloves are not done.
+Brood art, trimmed where the boot starts, and drawn with the same position, size and rotation. Gloves come from the editor's gloves sheet, where the same
+number is the same pose in every set, so only the set name is swapped.
 Always pass every finished animation: the atlases are rebuilt from scratch.
 """
 import json, math, os, sys
@@ -21,9 +22,9 @@ UNIT = 0.44646
 # slot -> (export name, armour sheet piece, point of the art that is lined up between sets)
 SLOTS = {'head': ('helm', 'helm_icon', 'bottom'), 'body': ('body', 'body_worn', 'top'),
          'legs': ('legs', 'legs_worn', 'top'), 'feet': ('boots', 'boots_worn', 'bottom')}
-SETS = {'bronze': 'bronze_{helm,body,legs,boots}', 'iron': 'iron_{helm,body,legs,boots}',
-        'steel': 'steel_{head,body,legs,feet}', 'brood': 'brood_melee_{head,body,legs,feet}',
-        'mire': 'mire_melee_{head,body,legs,feet}', 'warcamp': 'war_melee_{head,body,legs,feet}'}
+SETS = {'bronze': 'bronze_{helm,body,legs,boots,gauntlets}', 'iron': 'iron_{helm,body,legs,boots,gauntlets}',
+        'steel': 'steel_{head,body,legs,feet,hands}', 'brood': 'brood_melee_{head,body,legs,feet,hands}',
+        'mire': 'mire_melee_{head,body,legs,feet,hands}', 'warcamp': 'war_melee_{head,body,legs,feet,hands}'}
 
 # Where each set's boot starts, in pixels of its own art: legs keep what is above the line, boots what is below.
 LEG_LINE = {'bronze': [(0, 80), (15, 81), (50, 86), (75, 86), (108, 80), (200, 79)],
@@ -49,6 +50,40 @@ def colour(img):
     a = np.array(img)
     px = a[(a[..., 3] > 200) & (a[..., :3].mean(axis=2) > 35)][:, :3]
     return '#%02x%02x%02x' % tuple(int(v) for v in np.median(px, axis=0))
+
+
+def glove(exports, name):
+    """A glove from the editor's sheet, which sits next to the exports folder."""
+    base = f'{exports}/../www/game/sprites/gloves'
+    f = json.load(open(f'{base}.json'))['frames'][name]
+    return Image.open(f'{base}.png').convert('RGBA').crop((f['x'], f['y'], f['x'] + f['w'], f['y'] + f['h']))
+
+
+def save(s, slot, got, extra):
+    prefix, names = SETS[s].split('{')
+    name = 'gear_' + prefix + names.rstrip('}').split(',')[[*SLOTS, 'hands'].index(slot)]
+    sheet = Image.new('RGBA', (sum(f[0].width + 2 for f in got.values()), max(f[0].height for f in got.values())))
+    meta, x = {}, 0
+    for key, (img, ax, ay) in got.items():
+        sheet.paste(img, (x, 0))
+        meta[key] = dict(x=x, y=0, w=img.width, h=img.height, ax=ax, ay=ay)
+        x += img.width + 2
+    sheet.save(f'{OUT}/{name}.png', optimize=True)
+    json.dump(dict(image=f'{name}.png', unit=UNIT, frames=meta, anims={}, **extra), open(f'{OUT}/{name}.json', 'w'), separators=(',', ':'))
+
+
+def gloves(exports, anims):
+    for s in SETS:
+        got = {}
+        for anim in anims:
+            for key, fr in json.load(open(f'{exports}/player_{anim}_broodgloves/layers.json'))['frames'].items():
+                parts = []
+                for l in fr['layers']:
+                    mine, other = glove(exports, l['frame']), glove(exports, l['frame'].replace('brood_', f'{s}_'))
+                    # sets differ by a few pixels: line the pictures up on their centres
+                    parts.append((other, l, ((mine.width - other.width) / 2, (mine.height - other.height) / 2)))
+                got[key] = render(parts)
+        save(s, 'hands', got, {})
 
 
 def anchor(img, edge):
@@ -150,18 +185,9 @@ def main(exports, anims):
                         parts.append((a, l, (ref[0] - at[0] - off[0], ref[1] - at[1] - off[1])))
                     frames[s][key] = render(parts)
         for s, got in frames.items():
-            prefix, names = SETS[s].split('{')
-            name = 'gear_' + prefix + names.rstrip('}').split(',')[list(SLOTS).index(slot)]
-            sheet = Image.new('RGBA', (sum(f[0].width + 2 for f in got.values()), max(f[0].height for f in got.values())))
-            meta, x = {}, 0
-            for key, (img, ax, ay) in got.items():
-                sheet.paste(img, (x, 0))
-                meta[key] = dict(x=x, y=0, w=img.width, h=img.height, ax=ax, ay=ay)
-                x += img.width + 2
-            sheet.save(f'{OUT}/{name}.png', optimize=True)
-            extra = {'tint': colour(art(f'{s}_{piece}'))} if slot == 'body' else {}
-            json.dump(dict(image=f'{name}.png', unit=UNIT, frames=meta, anims={}, **extra), open(f'{OUT}/{name}.json', 'w'), separators=(',', ':'))
-    print('built', len(SETS) * len(SLOTS), 'gear atlases for', ', '.join(anims))
+            save(s, slot, got, {'tint': colour(art(f'{s}_{piece}'))} if slot == 'body' else {})
+    gloves(exports, anims)
+    print('built', len(SETS) * (len(SLOTS) + 1), 'gear atlases for', ', '.join(anims))
 
 
 if __name__ == '__main__':
