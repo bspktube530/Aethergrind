@@ -181,7 +181,8 @@ export function drawHeroRaster(c, equipment, pose) {
   if (art.hands) gloves('far');   // the far glove sits behind the torso and chest plate: only the corner that sticks out shows
   if (art.body) {
     drawFrame(c, art.body, pick.name);   // the plate body covers the arms
-    if (!art.head) drawFrame(c, A, pick.name, stripped(A, pick.name, src, [PARTS.head], true));   // but not the chin
+    const over = [!art.head && PARTS.head, !art.hands && PARTS.hands].filter(Boolean);   // but not the chin or bare hands
+    if (over.length) drawFrame(c, A, pick.name, stripped(A, pick.name, src, over, true));
   }
   if (art.feet) drawFrame(c, art.feet, pick.name);
   gloves(art.hands ? 'near' : undefined);
