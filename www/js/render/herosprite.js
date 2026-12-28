@@ -157,26 +157,34 @@ export function drawHeroRaster(c, equipment, pose) {
   if (!pick.lich && !bare && !art.head && armorSprite(equipment.head, 'worn') && atlas('armor_melee')?.ready) src = bareHead(A, pick.name, src, `${equipment.body || ''}${equipment.legs || ''}${equipment.feet || ''}${src ? 'x' : ''}`);
   if (hidden.length) src = stripped(A, pick.name, src, hidden);
   if (art.legs) drawFrame(c, art.legs, pick.name);   // leg art sits behind the body
-  drawFrame(c, A, pick.name, src);
-  if (art.body) {
-    drawFrame(c, art.body, pick.name);   // the plate body covers the arms
-    if (!art.head) drawFrame(c, A, pick.name, stripped(A, pick.name, src, [PARTS.head], true));   // but not the chin
-  }
   // painted gauntlets over both fists, turned along the forearm
   const gloveKey = !pick.lich && armorSprite(equipment.hands, 'icon');
-  const gloves = () => {
-    if (art.hands) return void drawFrame(c, art.hands, pick.name);
+  const gloves = (which) => {   // which: 'near' | 'far' | undefined (both)
+    if (art.hands) {   // one painted frame holds both gloves: split it between the two fists so each can have its own layer
+      const hh = [f.hand, f.hand2];
+      const mid = hh[0] && hh[1] ? (hh[0][0] + hh[1][0]) / 2 * u : 0;
+      c.save(); c.beginPath();
+      if (which === 'far') c.rect(mid, -400, 400, 800); else if (which === 'near') c.rect(mid - 400, -400, 400, 800); else c.rect(-400, -400, 800, 800);
+      c.clip(); drawFrame(c, art.hands, pick.name); c.restore();
+      return;
+    }
     if (!gloveKey || bare) return;
-    for (const [h, sx] of [[f.hand, f.hand2 ? -9 : 4], [f.hand2, 7]]) {
-      if (!h) continue;
+    for (const [h, sx, side] of [[f.hand, f.hand2 ? -9 : 4, 'near'], [f.hand2, 7, 'far']]) {
+      if (!h || (which && which !== side)) continue;
       const fx = h[0] * u, fy = h[1] * u, dx = fx - (hx + sx), dy = fy - (hy + 24);
       c.save(); c.translate(fx, fy); c.rotate(Math.atan2(-dx, dy)); c.translate(-fx, -fy);   // fingers point away from the shoulder
       drawFit(c, 'armor_melee', gloveKey, fx, fy + 1, 16, 19);
       c.restore();
     }
   };
+  drawFrame(c, A, pick.name, src);
+  if (art.hands) gloves('far');   // the far glove sits behind the torso and chest plate: only the corner that sticks out shows
+  if (art.body) {
+    drawFrame(c, art.body, pick.name);   // the plate body covers the arms
+    if (!art.head) drawFrame(c, A, pick.name, stripped(A, pick.name, src, [PARTS.head], true));   // but not the chin
+  }
   if (art.feet) drawFrame(c, art.feet, pick.name);
-  gloves();
+  gloves(art.hands ? 'near' : undefined);
   if (held && offHand) {
     drawOff();
     const redraw = (path) => { c.save(); c.beginPath(); path(); c.clip(); drawFrame(c, A, pick.name, src); c.restore(); };
@@ -222,7 +230,7 @@ export function drawHeroRaster(c, equipment, pose) {
     c.save(); c.beginPath(); c.arc(hxp, hyp, 6.5, 0, Math.PI * 2); c.clip();
     drawFrame(c, A, pick.name, src);
     c.restore();
-    gloves();
+    gloves(art.hands ? 'near' : undefined);
   }
   if (offHand && !offBehind && !held) drawOff();
   if (pick.cast && f.hand) glow(c, pose.casting, f.hand[0] * u + 6, f.hand[1] * u - 10, 18);
