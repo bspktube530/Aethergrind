@@ -1,1 +1,1 @@
-{"image":"gear_steel_body.png","unit":0.44646,"frames":{"idle_0":{"x":0,"y":0,"w":78,"h":69,"ax":41,"ay":104},"idle_1":{"x":80,"y":0,"w":86,"h":76,"ax":45,"ay":107},"idle_2":{"x":168,"y":0,"w":78,"h":69,"ax":41,"ay":104}},"anims":{},"tint":"#62778e"}
+{"image":"gear_steel_body.png","unit":0.44646,"frames":{"idle_0":{"x":0,"y":0,"w":80,"h":61,"ax":42,"ay":104},"idle_1":{"x":82,"y":0,"w":88,"h":68,"ax":46,"ay":107},"idle_2":{"x":172,"y":0,"w":80,"h":61,"ax":42,"ay":104}},"anims":{},"tint":"#629eb5"}

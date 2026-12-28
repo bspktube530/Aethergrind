@@ -1,1 +1,1 @@
-{"image":"gear_war_melee_body.png","unit":0.44646,"frames":{"idle_0":{"x":0,"y":0,"w":77,"h":77,"ax":41,"ay":104},"idle_1":{"x":79,"y":0,"w":84,"h":84,"ax":44,"ay":106},"idle_2":{"x":165,"y":0,"w":77,"h":77,"ax":41,"ay":104}},"anims":{},"tint":"#402f2f"}
+{"image":"gear_war_melee_body.png","unit":0.44646,"frames":{"idle_0":{"x":0,"y":0,"w":74,"h":74,"ax":39,"ay":104},"idle_1":{"x":76,"y":0,"w":81,"h":82,"ax":42,"ay":107},"idle_2":{"x":159,"y":0,"w":74,"h":74,"ax":39,"ay":104}},"anims":{},"tint":"#463130"}

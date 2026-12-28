@@ -26,6 +26,9 @@ SETS = {'bronze': 'bronze_{helm,body,legs,boots,gauntlets}', 'iron': 'iron_{helm
         'steel': 'steel_{head,body,legs,feet,hands}', 'brood': 'brood_melee_{head,body,legs,feet,hands}',
         'mire': 'mire_melee_{head,body,legs,feet,hands}', 'warcamp': 'war_melee_{head,body,legs,feet,hands}'}
 
+# Art to draw instead of the piece that was placed, at the same spot. The chest icons are the ones without sleeves.
+SWAP = {'body': 'body_icon'}
+
 # Where each set's boot starts, in pixels of its own art: legs keep what is above the line, boots what is below.
 LEG_LINE = {'bronze': [(0, 80), (15, 81), (50, 86), (75, 86), (108, 80), (200, 79)],
             'iron': [(0, 77), (20, 78), (50, 84), (75, 84), (105, 78), (200, 77)],
@@ -165,10 +168,10 @@ def main(exports, anims):
                         side = 'left' if xs.mean() + off[0] < 58 else 'right'
                     mine.append((img, l, off, side))
                 for s in SETS:
-                    if s == 'brood':
+                    if s == 'brood' and slot not in SWAP:
                         frames[s][key] = render([(img, l, (0, 0)) for img, l, _, _ in mine])
                         continue
-                    other = art(f'{s}_{piece}')
+                    other = art(f'{s}_{SWAP.get(slot, piece)}')
                     at = anchor(other, edge)
                     parts = []
                     for img, l, off, side in mine:
@@ -185,7 +188,7 @@ def main(exports, anims):
                         parts.append((a, l, (ref[0] - at[0] - off[0], ref[1] - at[1] - off[1])))
                     frames[s][key] = render(parts)
         for s, got in frames.items():
-            save(s, slot, got, {'tint': colour(art(f'{s}_{piece}'))} if slot == 'body' else {})
+            save(s, slot, got, {'tint': colour(art(f'{s}_{SWAP.get(slot, piece)}'))} if slot == 'body' else {})
     gloves(exports, anims)
     print('built', len(SETS) * (len(SLOTS) + 1), 'gear atlases for', ', '.join(anims))
 
