@@ -8,6 +8,7 @@ The Brood pieces are the user's own pixels. The other sets use their art from ar
 Brood art, trimmed where the boot starts, and drawn with the same position, size and rotation. Gloves come from the editor's gloves sheet, where the same
 number is the same pose in every set, so only the set name is swapped.
 Always pass every finished animation: the atlases are rebuilt from scratch.
+The ranger and mage boots also get their run frames here (run_boots).
 """
 import json, math, os, sys
 import numpy as np, cv2
@@ -175,6 +176,50 @@ def render(parts, k=4):
     return out.crop((x0, y0, x1, y1)), -ox - x0, -oy - y0
 
 
+# ---- Running boots of the ranger and mage sets (tools/art/batches/boots_run.jpg: ten rows of eight pairs).
+# Where each foot is on the eight run frames: centre in that frame's pixels and clockwise turn, far foot then near.
+RUN_FEET = [((12.5, 151, 52), (95.5, 164.5, -48)), ((15, 139, 82), (71.5, 165, -28)), ((17, 150, 55), (23.5, 178, -20)),
+            ((18.5, 173.5, 16), (77.5, 156.5, -18)), ((14, 153, 52), (99, 166, -48)), ((15.5, 143.5, 74), (71.5, 168, -28)),
+            ((22, 151, 32), (24.5, 175, -8)), ((17.5, 174, 16), (78, 156, -18))]
+RUN_BOOT_HEIGHT = 38
+BEHIND_LEG = {2: 20, 6: 23}   # frames where the far foot passes behind the standing leg, which starts at this column
+RUN_ROWS = ['leather', 'ranger', 'mire_range', 'war_range', 'brood_range', 'silk', 'adept', 'mire_magic', 'war_magic', 'brood_magic']
+
+
+def run_boots():
+    from chroma import cells, scaled
+    run = json.load(open(f'{OUT}/hero_run.json'))['frames']
+    sheet = cells('boots_run', 16, len(RUN_ROWS))
+    mask = Image.open(f'{OUT}/hero_run_parts_mask.png').convert('RGBA')
+    out = {}
+    for row, s in enumerate(RUN_ROWS):
+        # the drawings barely differ from frame to frame, so the upright first pair is turned to fit every pose
+        pair = [sheet[row * 16 + i][0] for i in (0, 1)]
+        pair = [scaled(b, RUN_BOOT_HEIGHT / b.height) for b in pair]
+        got = {}
+        for n, feet in enumerate(RUN_FEET):
+            f = run[f'sprint_{n}']
+            far, near = [(img, dict(x=x - f['ax'], y=y - f['ay'], w=img.width, h=img.height, scale=1, rot=turn, flip=False), (0, 0))
+                         for img, (x, y, turn) in zip(pair, feet)]
+            if n in BEHIND_LEG:
+                img, ax, ay = render([far])
+                part = np.array(mask.crop((f['x'], f['y'], f['x'] + f['w'], f['y'] + f['h'])))
+                leg = (part[..., 3] > 128) & (np.round(part[..., 0] / 40) == 3)
+                leg[:, :BEHIND_LEG[n]] = False
+                a = np.array(img)
+                ys, xs = np.nonzero(a[..., 3])
+                fx, fy = np.round(xs - ax + f['ax']).astype(int), np.round(ys - ay + f['ay']).astype(int)
+                inside = (fx >= 0) & (fx < f['w']) & (fy >= 0) & (fy < f['h'])
+                gone = np.zeros(len(xs), bool)
+                gone[inside] = leg[fy[inside], fx[inside]]
+                a[ys[gone], xs[gone], 3] = 0
+                img = Image.fromarray(a)
+                far = (img, dict(x=img.width / 2 - ax, y=img.height / 2 - ay, w=img.width, h=img.height, scale=1, rot=0, flip=False), (0, 0))
+            got[f'sprint_{n}'] = render([far, near])
+        out[s] = got
+    return out
+
+
 def main(exports, anims):
     for slot, (export, piece, edge) in SLOTS.items():
         brood = art(f'brood_{piece}')
@@ -214,6 +259,9 @@ def main(exports, anims):
                         # this set's anchor lands on the Brood anchor, inside the Brood layer's pixels
                         parts.append((a, l, (ref[0] - at[0] - off[0], ref[1] - at[1] - off[1])))
                     frames[s][key] = render(parts)
+        if slot == 'feet':
+            for s, got in run_boots().items():
+                frames[s].update(got)
         for s, got in frames.items():
             save(s, slot, got, {'tint': colour(art(f'{s}_{SWAP.get(slot, piece)}'))} if slot == 'body' else {})
     gloves(exports, anims)
