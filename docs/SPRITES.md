@@ -24,3 +24,7 @@ Gear placed in the animation editor is built by `tools/place_gear.py`: the user 
 painted sets get the same position, size and rotation. `CUSTOM_GEAR` (`render/herosprite.js`) lists the items.
 While one is worn, its body part is left out. Leg frames are drawn behind the body; chest (over the arms), helm and boots on top.
 So far: idle only.
+
+## Run cycle
+`tools/slice_run.py` builds `hero_run.{png,json}` and its parts mask from the drawn sheet `tools/art/run_cycle.png`
+(10 drawings, played in the `ORDER` listed in the script). `tools/cut_parts.py` only makes the `hero` mask.
