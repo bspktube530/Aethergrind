@@ -1,1 +1,1 @@
-{"image":"gear_iron_gauntlets.png","unit":0.44646,"frames":{"idle_0":{"x":0,"y":0,"w":72,"h":42,"ax":38,"ay":75},"idle_1":{"x":74,"y":0,"w":71,"h":51,"ax":38,"ay":77},"idle_2":{"x":147,"y":0,"w":70,"h":50,"ax":40,"ay":77}},"anims":{}}
+{"image":"gear_iron_gauntlets.png","unit":0.44646,"frames":{"idle_0":{"x":0,"y":0,"w":72,"h":47,"ax":38,"ay":75},"idle_1":{"x":74,"y":0,"w":73,"h":57,"ax":40,"ay":77},"idle_2":{"x":149,"y":0,"w":72,"h":58,"ax":42,"ay":77}},"anims":{}}

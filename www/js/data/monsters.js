@@ -145,3 +145,13 @@ const GEAR_SCORE = {
   pit_goblin: 115, pit_hobgoblin: 160, arena_warchief: 215,
 };
 for (const [id, m] of Object.entries(MONSTERS)) m.gs = GEAR_SCORE[id];
+
+// Painted sprite of each monster: [drawings, standing height, recolour]. Smaller relatives share one set.
+const SPRITES = {
+  young_spider: ['forest_spider', 25, '#8a6a45'], forest_spider: ['forest_spider', 33], webland_spider: ['webland_spider', 42],
+  broodkeeper: ['broodkeeper', 56], broodmother: ['broodmother', 100], pit_spiderling: ['forest_spider', 30, '#8a7a45'],
+  pit_stalker: ['webland_spider', 40, '#4d5a7a'], pit_broodguard: ['broodkeeper', 54], arena_champion: ['arena_champion', 92],
+  goblin: ['goblin', 52], goblin_elite: ['goblin_elite', 64], hobgoblin: ['hobgoblin', 82], goblin_king: ['goblin_king', 128],
+  pit_goblin: ['goblin', 56], pit_hobgoblin: ['hobgoblin', 85], arena_warchief: ['arena_warchief', 136],
+};
+for (const [id, [sprite, h, tint]] of Object.entries(SPRITES)) Object.assign(MONSTERS[id].look, { sprite, h, tint });

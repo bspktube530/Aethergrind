@@ -4,6 +4,7 @@ import { ITEMS } from '../data/items.js';
 import { shape, oval, line, limb, glow } from './draw.js';
 import { ABILITIES } from '../data/abilities.js';
 import { drawWeapon } from './weapons.js';
+import { paintedIcon } from './painted.js';
 import { drawIconPiece, PIECE_SLOTS } from './sprites.js';
 import { armorSprite, drawFit } from './armorsprites.js';
 import { pix } from './pixart.js';
@@ -41,11 +42,19 @@ export function iconURL(id) {
   canvas.width = canvas.height = 96;
   const c = canvas.getContext('2d');
   const painted = armorSprite(id, 'icon');
-  if (painted && drawFit(c, 'armor_melee', painted, 48, 49, 82, 82)) { const u = canvas.toDataURL(); cache.set(id, u); return u; }   // painted sheet art when it is loaded
+  if (painted && drawFit(c, 'armor', painted, 48, 49, 82, 82)) { const u = canvas.toDataURL(); cache.set(id, u); return u; }   // painted sheet art when it is loaded
+  const sprite = item.icon.sprite;
+  const bow = item.icon.kind === 'bow' || item.icon.kind === 'widowbow';
+  if (sprite && (item.type === 'weapon' || item.slot === 'shield')) {
+    c.translate(48, 48);
+    if (item.type === 'weapon') c.rotate(bow ? -0.6 : 0.75);
+    if (paintedIcon(c, 'weapons', sprite, 0, 0, item.type === 'weapon' ? 100 : 78)) { const u = canvas.toDataURL(); cache.set(id, u); return u; }
+    c.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  if (sprite && item.slot === 'cape' && paintedIcon(c, 'capes', `${sprite}_0`, 48, 48, 82)) { const u = canvas.toDataURL(); cache.set(id, u); return u; }
   c.scale(2.6, 2.6); c.translate(18.5, 18.5);
   const look = item.icon;
   if (item.type === 'weapon') {
-    const bow = look.kind === 'bow' || look.kind === 'widowbow';
     c.rotate(bow ? -0.6 : 0.75);
     if (bow) c.scale(0.48, 0.48); else { c.scale(0.6, 0.6); c.translate(0, look.kind === 'sword' || look.kind === 'fang' ? 17 : 15); }
     drawWeapon(c, look, 500);

@@ -1,1 +1,1 @@
-{"image":"gear_war_melee_hands.png","unit":0.44646,"frames":{"idle_0":{"x":0,"y":0,"w":72,"h":42,"ax":38,"ay":76},"idle_1":{"x":74,"y":0,"w":71,"h":51,"ax":39,"ay":78},"idle_2":{"x":147,"y":0,"w":71,"h":50,"ax":41,"ay":78}},"anims":{}}
+{"image":"gear_war_melee_hands.png","unit":0.44646,"frames":{"idle_0":{"x":0,"y":0,"w":72,"h":48,"ax":38,"ay":76},"idle_1":{"x":74,"y":0,"w":72,"h":58,"ax":40,"ay":78},"idle_2":{"x":148,"y":0,"w":72,"h":59,"ax":42,"ay":78}},"anims":{}}

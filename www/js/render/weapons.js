@@ -1,6 +1,7 @@
 // Every weapon is drawn once, grip at (0,0) pointing up. The inventory icon and the hero's hand
 // both use these functions, so what drops is what you see equipped.
 import { shape, oval, line, limb, glow, OUTLINE } from './draw.js';
+import { paintedItem } from './painted.js';
 
 const painters = {
   sword(ctx, w) {
@@ -58,4 +59,4 @@ const painters = {
     oval(ctx, OUTLINE, Math.sin(t / 700) * 2, -40, 1.6, 3.6 * blink, null);
   },
 };
-export function drawWeapon(ctx, look, t = 0, pull = 0) { painters[look.kind]?.(ctx, look, t, pull); }
+export function drawWeapon(ctx, look, t = 0, pull = 0) { if (!paintedItem(ctx, look, pull)) painters[look.kind]?.(ctx, look, t, pull); }

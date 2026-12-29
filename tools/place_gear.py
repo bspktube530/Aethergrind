@@ -18,6 +18,13 @@ OUT = f'{ROOT}/www/img/sprites'
 SHEET = Image.open(f'{OUT}/armor_melee.png').convert('RGBA')
 FRAMES = json.load(open(f'{OUT}/armor_melee.json'))['frames']
 UNIT = 0.44646
+# The ranged and magic sets come from their own sheet (tools/slice_batches.py): join it on below the melee one.
+STYLES = Image.open(f'{OUT}/armor_styles.png').convert('RGBA')
+both = Image.new('RGBA', (max(SHEET.width, STYLES.width), SHEET.height + STYLES.height))
+both.paste(SHEET, (0, 0))
+both.paste(STYLES, (0, SHEET.height))
+FRAMES.update({k: dict(v, y=v['y'] + SHEET.height) for k, v in json.load(open(f'{OUT}/armor_styles.json'))['frames'].items()})
+SHEET = both
 
 # slot -> (export name, armour sheet piece, point of the art that is lined up between sets)
 SLOTS = {'head': ('helm', 'helm_icon', 'bottom'), 'body': ('body', 'body_worn', 'top'),
@@ -25,6 +32,13 @@ SLOTS = {'head': ('helm', 'helm_icon', 'bottom'), 'body': ('body', 'body_worn', 
 SETS = {'bronze': 'bronze_{helm,body,legs,boots,gauntlets}', 'iron': 'iron_{helm,body,legs,boots,gauntlets}',
         'steel': 'steel_{head,body,legs,feet,hands}', 'brood': 'brood_melee_{head,body,legs,feet,hands}',
         'mire': 'mire_melee_{head,body,legs,feet,hands}', 'warcamp': 'war_melee_{head,body,legs,feet,hands}'}
+# Ranged and magic sets: their art has no boots on the legs and no legs on the boots, so nothing is trimmed.
+STYLE_SETS = {'leather': 'leather_{cap,vest,legs,boots,gloves}', 'ranger': 'ranger_{head,body,legs,feet,hands}',
+              'mire_range': 'mire_range_{head,body,legs,feet,hands}', 'war_range': 'war_range_{head,body,legs,feet,hands}',
+              'brood_range': 'brood_range_{head,body,legs,feet,hands}', 'silk': 'cloth_{hood,robe,skirt,shoes,gloves}',
+              'adept': 'adept_{head,body,legs,feet,hands}', 'mire_magic': 'mire_magic_{head,body,legs,feet,hands}',
+              'war_magic': 'war_magic_{head,body,legs,feet,hands}', 'brood_magic': 'brood_magic_{head,body,legs,feet,hands}'}
+SETS.update(STYLE_SETS)
 
 # Art to draw instead of the piece that was placed, at the same spot. The chest icons are the ones without sleeves.
 SWAP = {'body': 'body_icon'}
@@ -75,6 +89,10 @@ def save(s, slot, got, extra):
     json.dump(dict(image=f'{name}.png', unit=UNIT, frames=meta, anims={}, **extra), open(f'{OUT}/{name}.json', 'w'), separators=(',', ':'))
 
 
+# which drawn pose matches each numbered glove of the melee sheet (the rest use the front view)
+GLOVE_POSE = {'15': 'side'}
+
+
 def gloves(exports, anims):
     for s in SETS:
         got = {}
@@ -82,7 +100,13 @@ def gloves(exports, anims):
             for key, fr in json.load(open(f'{exports}/player_{anim}_broodgloves/layers.json'))['frames'].items():
                 parts = []
                 for l in fr['layers']:
-                    mine, other = glove(exports, l['frame']), glove(exports, l['frame'].replace('brood_', f'{s}_'))
+                    mine = glove(exports, l['frame'])
+                    if s in STYLE_SETS:
+                        other = art(f'{s}_glove_{GLOVE_POSE.get(l["frame"].split("_")[-1], "front")}')
+                        k = mine.height / other.height
+                        other = other.resize((round(other.width * k), mine.height), Image.LANCZOS)
+                    else:
+                        other = glove(exports, l['frame'].replace('brood_', f'{s}_'))
                     # sets differ by a few pixels: line the pictures up on their centres
                     parts.append((other, l, ((mine.width - other.width) / 2, (mine.height - other.height) / 2)))
                 got[key] = render(parts)
@@ -118,7 +142,9 @@ def trim(img, keep):
     return Image.fromarray(despeck(a))
 
 
-def left_of_split(w, h):
+def left_of_split(w, h, s):
+    if s in STYLE_SETS:   # the two boots stand side by side with a gap down the middle
+        return np.arange(w)[None, :] < np.full((h, 1), w / 2)
     ys, xs = zip(*[(y, x) for x, y in BOOT_SPLIT])
     return np.arange(w)[None, :] < np.interp(np.arange(h), ys, xs)[:, None]
 
@@ -171,18 +197,19 @@ def main(exports, anims):
                     if s == 'brood' and slot not in SWAP:
                         frames[s][key] = render([(img, l, (0, 0)) for img, l, _, _ in mine])
                         continue
-                    other = art(f'{s}_{SWAP.get(slot, piece)}')
+                    other = art(f'{s}_helm_worn' if slot == 'head' and s in STYLE_SETS else f'{s}_{SWAP.get(slot, piece)}')
                     at = anchor(other, edge)
                     parts = []
                     for img, l, off, side in mine:
                         a, w, h = other, *other.size
-                        if slot == 'legs':
+                        if slot == 'legs' and s not in STYLE_SETS:
                             a = trim(a, ~below(LEG_LINE[s], w, h))
                         if slot == 'feet':
-                            a = trim(a, below(BOOT_LINE[s], w, h))
+                            if s not in STYLE_SETS:
+                                a = trim(a, below(BOOT_LINE[s], w, h))
                             if side:
                                 half = np.array(a)
-                                half[left_of_split(w, h) != (side == 'left'), 3] = 0
+                                half[left_of_split(w, h, s) != (side == 'left'), 3] = 0
                                 a = Image.fromarray(despeck(half))
                         # this set's anchor lands on the Brood anchor, inside the Brood layer's pixels
                         parts.append((a, l, (ref[0] - at[0] - off[0], ref[1] - at[1] - off[1])))

@@ -3,6 +3,16 @@
 // ChatGPT's sheet order: one row per set (bronze, iron, steel, brood, mire, warcamp), five worn pieces then five icons.
 import { atlas } from './atlas.js';
 
+// The ranged and magic sets (tools/slice_batches.py): sheet name -> item ids (head, body, legs, feet, hands).
+const STYLES = {
+  leather: ['leather_cap', 'leather_vest', 'leather_legs', 'leather_boots', 'leather_gloves'],
+  silk: ['cloth_hood', 'cloth_robe', 'cloth_skirt', 'cloth_shoes', 'cloth_gloves'],
+  ...Object.fromEntries(['ranger', 'adept', 'mire_range', 'mire_magic', 'war_range', 'war_magic', 'brood_range', 'brood_magic']
+    .map((s) => [s, ['head', 'body', 'legs', 'feet', 'hands'].map((slot) => `${s}_${slot}`)])),
+};
+const HOODS = new Set(Object.values(STYLES).map((ids) => ids[0]));
+export const isHood = (id) => HOODS.has(id);
+
 const SLOT_KEY = { head: 'helm', body: 'body', legs: 'legs', feet: 'boots', hands: 'gloves' };
 const SETS = { bronze_: 'bronze', iron_: 'iron', steel_: 'steel', brood_melee_: 'brood', mire_melee_: 'mire', war_melee_: 'warcamp' };
 const IDS = {   // item id -> sheet name of that piece
@@ -14,8 +24,15 @@ for (const [prefix, set] of Object.entries(SETS)) {
   for (const [slot, key] of Object.entries(SLOT_KEY)) IDS[`${prefix}${slot}`] = `${set}_${key}`;
 }
 
+for (const [set, ids] of Object.entries(STYLES)) ['helm', 'body', 'legs', 'boots', 'gloves'].forEach((key, i) => { IDS[ids[i]] = `${set}_${key}`; });
+
 export const ARMOR_IDS = Object.keys(IDS);
-export const armorSprite = (id, kind) => (IDS[id] ? `${IDS[id]}_${kind}` : null);   // kind: 'worn' | 'icon'
+export const armorSprite = (id, kind) => {   // kind: 'worn' | 'icon' | 'fist' (the glove drawn on one hand)
+  if (!IDS[id]) return null;
+  if (kind !== 'fist') return `${IDS[id]}_${kind}`;
+  const set = IDS[id].replace(/_gloves$/, '');
+  return STYLES[set] ? `${set}_glove_front` : `${IDS[id]}_icon`;
+};
 
 // Draw an atlas frame centred on (cx, cy), scaled to fit inside maxW x maxH (never upscaled past `max`).
 export function drawFit(c, name, key, cx, cy, maxW, maxH) {

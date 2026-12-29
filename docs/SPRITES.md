@@ -25,6 +25,12 @@ painted sets get the same position, size and rotation. `CUSTOM_GEAR` (`render/he
 While one is worn, its body part is left out. Leg frames are drawn behind the body; chest (over the arms), helm and boots on top.
 So far: idle only.
 
+## Sprite batches (tools/art/batches)
+Generated sheets on flat magenta or green, numbered as in the sprite list. `tools/slice_batches.py` cuts them (with
+`tools/chroma.py`) into `mon_*` (monsters), `npcs`, `summons`, `weapons`, `capes` and `armor_styles` (ranged and magic sets),
+drawn by `render/painted.js`. Vector art is only the fallback when an atlas is missing.
+Batch 8 (Broodmother idle/walk) was cut from a phone screenshot; replace `batch08.jpg` with the original to sharpen it.
+
 ## Run cycle
-`tools/slice_run.py` builds `hero_run.{png,json}` and its parts mask from the drawn sheet `tools/art/run_cycle.png`
-(10 drawings, played in the `ORDER` listed in the script). `tools/cut_parts.py` only makes the `hero` mask.
+`tools/slice_run.py` builds `hero_run.{png,json}` and its parts mask from batch 1 (8 frames). `tools/cut_parts.py` only
+makes the `hero` mask.

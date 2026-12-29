@@ -58,7 +58,7 @@ export class Renderer {
         this.shots.push({ x0: g.state.x + g.facing * 18, x1: monster.x, y0: -36, y1: -18 * monster.def.look.scale, age: 0, life: delay, style, color: weapon?.look.gem || '#fff' });
       }
     });
-    e.on('monsterAttack', ({ monster }) => { monster.anim.attack = 360; });
+    e.on('monsterAttack', ({ monster }) => { monster.anim.attack = 360; monster.anim.special = null; });
     e.on('playerHit', ({ damage }) => { if (damage) this.playerAnim.hit = 250; this.float(g.state.x, -80, damage ? `-${damage}` : 'blocked', damage ? '#ff5a5a' : '#9bb0c8', !!damage); });
     e.on('kill', ({ monster, gold, drops }) => { monster.anim.dead = 700; this.float(monster.x, -70, `+${gold}g`, '#ffd23f', true); this.spawnLoot(monster.x, drops, { height: -34 * monster.def.look.scale }); });
     e.on('loot', ({ x, items, chest }) => this.spawnLoot(x, items, { chest, height: -40 }));
@@ -73,6 +73,7 @@ export class Renderer {
     e.on('rare', () => { this.rareFx = 2500; });
     e.on('special', ({ monster, kind, dodged }) => {
       monster.anim.attack = 420;
+      monster.anim.special = kind;
       if (kind === 'web' && monster.def.look.kind === 'goblin') this.quake = 250;
       else if (kind === 'web') this.shots.push({ x0: monster.x - 40, x1: dodged ? g.state.x - 90 : g.state.x, y0: -50, y1: -30, age: 0, life: 260, style: 'web' });
       if (kind === 'slam') this.quake = 350;
@@ -172,12 +173,14 @@ export class Renderer {
       const tg = m.telegraph, rear = tg ? 1 - tg.left / tg.total : 0;
       c.save();
       c.scale(state.x < m.x ? -1 : 1, 1);
-      drawMonster(c, m.def.look, { t: t + m.home * 7, attack: m.anim.attack ? 1 - m.anim.attack / 420 : null, hit: m.anim.hit, rear, dead: m.alive ? 0 : 1 - m.anim.dead / 700 });
+      const moving = m.alive && Math.abs(m.x - (m.anim.x ?? m.x)) > 0.01;
+      m.anim.x = m.x;
+      drawMonster(c, m.def.look, { moving, special: tg?.kind || (m.anim.attack ? m.anim.special : null), t: t + m.home * 7, attack: m.anim.attack ? 1 - m.anim.attack / 420 : null, hit: m.anim.hit, rear, dead: m.alive ? 0 : 1 - m.anim.dead / 700 });
       c.restore();
       if (!m.alive) return;
       if (m.stun > 0) for (let i = 0; i < 3; i++) { const a = t / 180 + i * 2.1; oval(c, '#fff38a', Math.cos(a) * 16 * s, -34 * s + Math.sin(a) * 5, 3, 3, null); }
       if (m.dots.length) for (let i = 0; i < 4; i++) { const q = (t / 700 + i / 4) % 1; c.globalAlpha = 1 - q; oval(c, m.dots[0].color, Math.sin(i * 2.6) * 14 * s, -10 - q * 30 * s, 2.5, 3.5, null); c.globalAlpha = 1; }
-      const y = -40 * s - 8;
+      const y = Math.min(-40 * s - 8, -(m.def.look.h || 0) - (m.def.look.kind === 'goblin' ? 14 : 8));
       if (tg) { label(tg.dodged ? 'Dodging!' : `⚠ ${m.def.specials[tg.kind].name}`, y - 26, tg.dodged ? '#7fdcff' : '#ff5a5a', 15); }
       if (!m.def.boss) {
         const th = threat(powerLevel(state).total, m.def.gs);

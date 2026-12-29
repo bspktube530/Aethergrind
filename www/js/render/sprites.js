@@ -1,6 +1,7 @@
 // Characters and monsters. All are drawn with feet at (0,0), facing right.
 import { shape, oval, line, limb, glow, OUTLINE } from './draw.js';
 import { drawWeapon } from './weapons.js';
+import { paintedMonster, paintedNpc, paintedSummon, paintedItem } from './painted.js';
 import { ITEMS } from '../data/items.js';
 import { heroReady, drawHeroRaster } from './herosprite.js';
 import { drawPixSpider } from './pixart.js';
@@ -52,6 +53,7 @@ export function legPose(pose, s) {
 }
 
 export function offhand(c, look, t) {
+  if (look.sprite) { c.save(); c.translate(-13, -30); const done = paintedItem(c, look); c.restore(); if (done) return; }
   if (look.shape === 'orb') {
     const y = -40 + Math.sin(t / 350) * 3;
     glow(c, look.color, -19, y, 16);
@@ -325,6 +327,7 @@ export function drawHero(c, equipment, pose) {
 
 export function drawSummon(c, s, t) {
   oval(c, '#0004', 0, 1, 14, 3, null);
+  if (paintedSummon(c, s, t)) return;
   const lunge = s.swing ? Math.sin((1 - s.swing / 300) * Math.PI) * 9 : 0;
   c.translate(lunge, 0);
   if (s.kind === 'wolf') {
@@ -346,6 +349,7 @@ export function drawSummon(c, s, t) {
 }
 
 export function drawNpc(c, look, t, seed) {
+  if (paintedNpc(c, look.sprite, t, seed)) return;
   const bob = Math.sin(t / 600 + seed) * 1.2;
   for (const s of [-1, 1]) limb(c, '#3a2a22', 6, [[s * 4, -16], [s * 5, -2]]);
   c.translate(0, bob);
@@ -449,4 +453,4 @@ export function drawGoblin(c, look, anim) {
 }
 
 // Spiders and goblins share one entry point: the monster table says which body to draw.
-export const drawMonster = (c, look, anim) => (look.kind === 'goblin' ? drawGoblin(c, look, anim) : drawSpider(c, look, anim));
+export const drawMonster = (c, look, anim) => paintedMonster(c, look, anim) || (look.kind === 'goblin' ? drawGoblin(c, look, anim) : drawSpider(c, look, anim));

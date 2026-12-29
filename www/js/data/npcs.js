@@ -8,7 +8,7 @@ export const NPCS = {
   merchant2: { name: 'Odo Fenn', title: 'General Store', shop: 'brindlewick', look: look('#b88a64', '#8a8a8a', '#4a6a4a', '#e8d9a0', '#6a5a3a'), lines: ['Garrison kit, bog-fresh fish and ammunition. Tier ten gear, honest prices.'] },
   crafter2:  { name: 'Hildra Stonehand', title: 'Crafter', craft: true, look: look('#c89a78', '#7a3a1a', '#3a3a48', '#ff9a3c'), lines: ['Goblin scrap, hide and rags: bring it to my forge. Smithing, fletching, crafting, all at the bench.'] },
 };
-for (const [id, n] of Object.entries(NPCS)) n.id = id;
+for (const [id, n] of Object.entries(NPCS)) { n.id = id; n.look.sprite = id; }
 
 // One general store. Gear here is all level 1, for every combat style; better kit is crafted or dropped.
 const T10 = ['steel', 'ranger', 'adept'].flatMap((k) => ['head', 'body', 'legs', 'feet', 'hands'].map((slot) => `${k}_${slot}`));

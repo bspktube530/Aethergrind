@@ -6,13 +6,20 @@
 // New sheets: add frames/anims to a sheet config, run the slicer, and map them in `pickFrame` below.
 import { ITEMS } from '../data/items.js';
 import { shape, oval, line, glow } from './draw.js';
-import { atlas, drawFrame, animFrame, tinted, armoured, bareHead, stripped } from './atlas.js';
-import { armorSprite, drawFit, ARMOR_IDS } from './armorsprites.js';
+import { atlas, drawFrame, animFrame, tinted, armoured, bareHead, stripped, insideHood } from './atlas.js';
+import { armorSprite, isHood, drawFit, ARMOR_IDS } from './armorsprites.js';
 import { drawWeapon } from './weapons.js';
 import { head, offhand, workPose, weaponFx } from './sprites.js';
+import { paintedCape, paintedItem } from './painted.js';
 
 // Shields, orbs and closed books are carried in the off (left) hand, centred on the fist.
 function heldOffhand(c, look, t) {
+  if (look.sprite) {
+    c.save(); c.translate(0, look.shape === 'orb' ? -10 + Math.sin(t / 350) * 1.5 : -2);
+    const done = paintedItem(c, look);
+    c.restore();
+    if (done) return;
+  }
   if (look.shape === 'orb') {
     const y = -12 + Math.sin(t / 350) * 1.5;
     glow(c, look.color, 0, y, 18);
@@ -50,7 +57,8 @@ export function bodyVariant(equipment, pick, cutouts) {
     if (!id) continue;
     const own = atlas(CUSTOM_GEAR[id]);
     if (own?.ready && own.frames[pick.name]) art[slot] = own;
-    if (art[slot] || cutouts) hidden.push(part);
+    // a hood does not replace the head: the face shows through it (drawHero keeps the hair inside)
+    if ((art[slot] || cutouts) && !(slot === 'head' && isHood(id) && !cutouts)) hidden.push(part);
   }
   return { art, hidden, bare: !!cutouts && !pick.lich };
 }
@@ -111,7 +119,8 @@ export function drawHeroRaster(c, equipment, pose) {
   const dress = (fn, k = 1.25) => { c.save(); c.translate(hx - 1, hy + 52 * k); c.scale(k, k); fn(); c.restore(); };
 
   const cape = !pick.lich && eq('cape');
-  if (cape) dress(() => {
+  const painted = () => { c.save(); c.translate(hx - 5, hy + 14); const done = paintedCape(c, cape, t, moving); c.restore(); return done; };
+  if (cape && !painted()) dress(() => {
     const flow = moving ? 9 + Math.sin(t / 75) * 3 : 2 + Math.sin(t / 500) * 1;
     shape(c, cape.color, [[-8, -41], [3, -41], [-9 - flow, -14], [-15 - flow, -8], [-20 - flow * 0.5, -12]]);
     line(c, cape.trim, 2, [[-9, -40], [-17 - flow, -10]]);
@@ -151,14 +160,14 @@ export function drawHeroRaster(c, equipment, pose) {
   const set = ['head', 'body', 'legs', 'feet', 'hands'].map(eq);   // a full matching set gives a soft aura, drawn behind the hero
   if (!pick.lich && set.every((l) => l?.glow && l.shape === set[0].shape)) glow(c, set[0].glow, 0, -32, 46 + Math.sin(t / 500) * 4);
   if (!pick.lich && !bare) {   // painted greaves and boots over the hero's own legs
-    const lk = !art.legs && armorSprite(equipment.legs, 'icon'), bk = !art.feet && armorSprite(equipment.feet, 'icon'), A2 = atlas('armor_melee');
+    const lk = !art.legs && armorSprite(equipment.legs, 'icon'), bk = !art.feet && armorSprite(equipment.feet, 'icon'), A2 = atlas('armor');
     if ((lk || bk) && A2?.ready) src = armoured(A, pick.name, src, { legs: lk, boots: bk }, A2, `${equipment.body || ''}${equipment.legs || ''}${equipment.feet || ''}`);
   }
-  if (!pick.lich && !bare && !art.head && armorSprite(equipment.head, 'worn') && atlas('armor_melee')?.ready) src = bareHead(A, pick.name, src, `${equipment.body || ''}${equipment.legs || ''}${equipment.feet || ''}${src ? 'x' : ''}`);
+  if (!pick.lich && !bare && !art.head && !isHood(equipment.head) && armorSprite(equipment.head, 'worn') && atlas('armor')?.ready) src = bareHead(A, pick.name, src, `${equipment.body || ''}${equipment.legs || ''}${equipment.feet || ''}${src ? 'x' : ''}`);
   if (hidden.length) src = stripped(A, pick.name, src, hidden);
   if (art.legs) drawFrame(c, art.legs, pick.name);   // leg art sits behind the body
   // painted gauntlets over both fists, turned along the forearm
-  const gloveKey = !pick.lich && armorSprite(equipment.hands, 'icon');
+  const gloveKey = !pick.lich && armorSprite(equipment.hands, 'fist');
   const gloves = (which) => {   // which: 'near' | 'far' | undefined (both)
     if (art.hands) {   // one painted frame holds both gloves: split it between the two fists so each can have its own layer
       const hh = [f.hand, f.hand2];
@@ -173,18 +182,27 @@ export function drawHeroRaster(c, equipment, pose) {
       if (!h || (which && which !== side)) continue;
       const fx = h[0] * u, fy = h[1] * u, dx = fx - (hx + sx), dy = fy - (hy + 24);
       c.save(); c.translate(fx, fy); c.rotate(Math.atan2(-dx, dy)); c.translate(-fx, -fy);   // fingers point away from the shoulder
-      drawFit(c, 'armor_melee', gloveKey, fx, fy + 1, 16, 19);
+      drawFit(c, 'armor', gloveKey, fx, fy + 1, 16, 19);
       c.restore();
     }
   };
+  // under a hood the head is drawn on its own, trimmed to the hood's outline
+  const hood = !bare && !pick.lich && isHood(equipment.head) && atlas('armor')?.ready;
+  const paintHood = (x) => {
+    if (art.head) drawFrame(x, art.head, pick.name);
+    else if (hd) drawFit(x, 'armor', armorSprite(equipment.head, 'worn'), hx, hy + hd[3] * u * 0.1 + 3, hd[2] * u * 1.27, hd[2] * u * 1.27);
+  };
+  const face = hood && insideHood(f, u, stripped(A, pick.name, src, [PARTS.head], true), paintHood);
+  if (hood) src = stripped(A, pick.name, src, [PARTS.head]);
   drawFrame(c, A, pick.name, src);
   if (art.hands) gloves('far');   // the far glove sits behind the torso and chest plate: only the corner that sticks out shows
   if (art.body) {
     drawFrame(c, art.body, pick.name);   // the plate body covers the arms
-    const over = [!art.head && PARTS.head, !art.hands && PARTS.hands].filter(Boolean);   // but not the chin or bare hands
+    const over = [!art.head && !hood && PARTS.head, !art.hands && PARTS.hands].filter(Boolean);   // but not the chin or bare hands
     if (over.length) drawFrame(c, A, pick.name, stripped(A, pick.name, src, over, true));
   }
   if (art.feet) drawFrame(c, art.feet, pick.name);
+  if (face) drawFrame(c, A, pick.name, face);
   gloves(art.hands ? 'near' : undefined);
   if (held && offHand) {
     drawOff();
@@ -202,7 +220,7 @@ export function drawHeroRaster(c, equipment, pose) {
     const helmId = equipment.head, paintedHelm = armorSprite(helmId, 'worn');
     const bodyId = equipment.body, paintedBody = armorSprite(bodyId, 'worn');
     const lean = moving ? -3 : 0;   // the chest sits a little behind the head while running
-    if (paintedBody && hd && !art.body && !bare) drawFit(c, 'armor_melee', paintedBody, hx + lean, hy + 27, 33, 28);   // painted cuirass over the chest
+    if (paintedBody && hd && !art.body && !bare) drawFit(c, 'armor', paintedBody, hx + lean, hy + 27, 33, 28);   // painted cuirass over the chest
     const amulet = eq('neck');
     if (amulet && hd && !bare) {   // pendant on top of the cuirass
       c.save(); c.translate(hx + lean + 1, hy + 16);
@@ -211,10 +229,11 @@ export function drawHeroRaster(c, equipment, pose) {
       c.restore();
     }
     const helm = eq('head');
-    if (art.head) drawFrame(c, art.head, pick.name);
+    if (hood) paintHood(c);
+    else if (art.head) drawFrame(c, art.head, pick.name);
     else if (bare) { /* variant check: no stand-in art */ }
     else if (paintedHelm && hd) {   // painted helm sized to the head
-      const W = hd[2] * u, H = hd[3] * u; drawFit(c, 'armor_melee', paintedHelm, hx, hy + H * 0.1 + 3, W * 1.27, W * 1.27);
+      const W = hd[2] * u, H = hd[3] * u; drawFit(c, 'armor', paintedHelm, hx, hy + H * 0.1 + 3, W * 1.27, W * 1.27);
     } else if (helm && hd) {
       const k = hd[2] * u / 26 * 0.82; c.save(); c.translate(hx, hy - 3 + 56 * k); c.scale(k, k);
       head(c, null, null, helm, null, 'worn');

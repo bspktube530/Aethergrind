@@ -27,6 +27,7 @@ import { status, progressOf, rewardText } from '../systems/quests.js';
 import { chanceText, rarityName } from '../systems/loot.js';
 import { iconURL, skillIcon, abilityIcon, paperArt } from '../render/icons.js';
 import { drawMonster, drawNpc } from '../render/sprites.js';
+import { monsterSize } from '../render/painted.js';
 import { esc, btn, bar } from './dom.js';
 export { map } from './worldmap.js';
 
@@ -301,12 +302,14 @@ function monsterDetail(ui, id) {
 export function paintPortraits(root) {
   for (const cv of root.querySelectorAll('canvas[data-portrait]')) {
     const c = cv.getContext('2d'), look = MONSTERS[cv.dataset.portrait].look, fit = 1 / Math.max(1, look.scale);
-    c.translate(46, 62); c.scale(fit, fit);
+    const size = monsterSize(look);
+    if (size) { const k = Math.min(90 / size.w, 62 / size.h); c.translate(48 - size.cx * k, 68); c.scale(k, k); }
+    else { c.translate(46, 62); c.scale(fit, fit); }
     drawMonster(c, look, { t: 0 });
   }
   for (const cv of root.querySelectorAll('canvas[data-npc]')) {
     const c = cv.getContext('2d');
-    c.translate(48, 92); c.scale(1.15, 1.15);
+    c.translate(48, 94); c.scale(1.2, 1.2);
     drawNpc(c, NPCS[cv.dataset.npc].look, 0, 0);
   }
 }

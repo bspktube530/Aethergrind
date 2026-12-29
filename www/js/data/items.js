@@ -186,6 +186,9 @@ for (const [id, mana, regen] of [['mire_magic_head', 14, 0.5], ['mire_magic_body
   ['war_magic_head', 19, 0.8], ['war_magic_body', 38, 1.5], ['war_magic_legs', 27, 1.1], ['war_magic_feet', 11, 0.6], ['war_magic_hands', 11, 0.6],
   ['adept_head', 7, 0.3], ['adept_body', 14, 0.6], ['adept_legs', 10, 0.4], ['adept_feet', 4, 0.2], ['adept_hands', 4, 0.2]].filter(([id]) => ITEMS[id])) Object.assign(ITEMS[id], { mana, regen });
 
+// Weapons, off-hands and capes have painted sprites under their item id.
+for (const [id, it] of Object.entries(ITEMS)) if (['weapon', 'shield', 'cape'].includes(it.slot)) { it.look.sprite = id; it.icon.sprite = id; }
+
 // Rarity: everything not listed is common.
 const RARITIES = {
   uncommon: ['iron_sword', 'hunter_bow', 'ember_staff', 'iron_helm', 'iron_body', 'iron_legs', 'iron_boots', 'iron_gauntlets', 'iron_shield', 

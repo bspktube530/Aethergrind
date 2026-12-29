@@ -13,12 +13,28 @@ export function loadAtlas(name) {
     .then((r) => r.json())
     .then((d) => new Promise((resolve) => {
       const img = new Image();
-      img.onload = () => { Object.assign(a, { img, unit: d.unit, frames: d.frames, anims: d.anims || {}, tint: d.tint, ready: true }); resolve(a); };
+      img.onload = () => { Object.assign(a, { img, unit: d.unit, frames: d.frames, anims: d.anims || {}, tint: d.tint, height: d.height, ready: true }); resolve(a); };
       img.onerror = () => resolve(a);    // missing art is not fatal: callers fall back to vector drawing
       img.src = `img/sprites/${d.image}`;
     }))
     .catch(() => a);
   return a.loading;
+}
+
+// Several atlases as one (same unit), so a single drawing call can reach any of their frames.
+export async function mergeAtlases(name, sources) {
+  const list = (await Promise.all(sources.map(loadAtlas))).filter((a) => a?.ready);
+  if (!list.length) return;
+  const cv = document.createElement('canvas'), x = cv.getContext('2d'), frames = {};
+  cv.width = Math.max(...list.map((a) => a.img.width));
+  cv.height = list.reduce((t, a) => t + a.img.height, 0);
+  let y = 0;
+  for (const a of list) {
+    x.drawImage(a.img, 0, y);
+    for (const [k, f] of Object.entries(a.frames)) frames[k] = { ...f, y: f.y + y };
+    y += a.img.height;
+  }
+  atlases[name] = { name, ready: true, img: cv, unit: list[0].unit, frames, anims: {}, tints: new Map() };
 }
 
 // The parts mask of a player atlas (see tools/cut_parts.py): red / 40 = which body part a pixel belongs to.
@@ -57,6 +73,31 @@ export function drawFrame(c, a, name, src) {
   if (src) c.drawImage(src, 0, 0, f.w, f.h, -f.ax * u, -f.ay * u, f.w * u, f.h * u);
   else c.drawImage(a.img, f.x, f.y, f.w, f.h, -f.ax * u, -f.ay * u, f.w * u, f.h * u);
   return f;
+}
+
+// Only the pixels of `src` (a frame-sized canvas, anchored like frame `f`) that lie inside a hood's outline:
+// the hair stays under the hood. `paint(ctx)` draws the hood in game units with (0,0) at the frame's anchor.
+export function insideHood(f, unit, src, paint) {
+  const m = document.createElement('canvas'); m.width = f.w; m.height = f.h;
+  const x = m.getContext('2d', { willReadFrequently: true });
+  x.translate(f.ax, f.ay); x.scale(1 / unit, 1 / unit); paint(x);
+  const d = x.getImageData(0, 0, f.w, f.h).data, pts = [];
+  for (let y = 0; y < f.h; y++) {   // the hood's outer edges, row by row
+    let first = -1, last = -1;
+    for (let i = 0; i < f.w; i++) if (d[(y * f.w + i) * 4 + 3] > 60) { if (first < 0) first = i; last = i; }
+    if (first >= 0) pts.push([first, y], [last + 1, y + 1]);
+  }
+  // keep everything inside the convex outline of those edges, which covers the face opening
+  pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const turn = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
+  const half = (list) => { const h = []; for (const p of list) { while (h.length > 1 && turn(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop(); h.push(p); } h.pop(); return h; };
+  const hull = [...half(pts), ...half([...pts].reverse())];
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  x.clearRect(0, 0, f.w, f.h);
+  x.beginPath(); for (const [px, py] of hull) x.lineTo(px, py); x.closePath(); x.fill();
+  x.globalCompositeOperation = 'source-in';
+  x.drawImage(src, 0, 0);
+  return m;
 }
 
 // Pick the frame of an animation { frames, ms } for time t.
