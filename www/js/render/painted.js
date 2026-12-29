@@ -85,7 +85,7 @@ export function paintedItem(c, look, pull = 0) {
 
 export function paintedCape(c, look, t, moving) {
   const a = atlas('capes');
-  return !!(a?.ready && drawFrame(c, a, `${look.sprite}_${Math.floor(t / (moving ? 90 : 240)) % 4}`));
+  return !!(a?.ready && drawFrame(c, a, moving ? `${look.sprite}_${Math.floor(t / 90) % 4}` : `${look.sprite}_idle_${Math.floor(t / 450) % 2}`));
 }
 
 // Draw any one frame fitted into a box centred on (cx, cy): bag icons.

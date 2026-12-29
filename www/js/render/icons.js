@@ -51,7 +51,7 @@ export function iconURL(id) {
     if (paintedIcon(c, 'weapons', sprite, 0, 0, item.type === 'weapon' ? 100 : 78)) { const u = canvas.toDataURL(); cache.set(id, u); return u; }
     c.setTransform(1, 0, 0, 1, 0, 0);
   }
-  if (sprite && item.slot === 'cape' && paintedIcon(c, 'capes', `${sprite}_0`, 48, 48, 82)) { const u = canvas.toDataURL(); cache.set(id, u); return u; }
+  if (sprite && item.slot === 'cape' && paintedIcon(c, 'capes', `${sprite}_idle_0`, 48, 48, 82)) { const u = canvas.toDataURL(); cache.set(id, u); return u; }
   c.scale(2.6, 2.6); c.translate(18.5, 18.5);
   const look = item.icon;
   if (item.type === 'weapon') {

@@ -7,7 +7,7 @@ ART = __file__.rsplit('/', 1)[0] + '/art/batches'
 
 def key(batch):
     """The sheet as RGBA with the background (and its coloured fringe) removed."""
-    a = np.array(Image.open(f'{ART}/batch{batch:02d}.jpg').convert('RGB')).astype(int)
+    a = np.array(Image.open(f'{ART}/batch{batch:02d}.jpg' if isinstance(batch, int) else f'{ART}/{batch}.jpg').convert('RGB')).astype(int)
     bg = np.median(np.concatenate([a[:6].reshape(-1, 3), a[-6:].reshape(-1, 3)]), axis=0)
     green = bg[1] > 180
     dist = np.sqrt(((a - bg) ** 2).sum(axis=2))

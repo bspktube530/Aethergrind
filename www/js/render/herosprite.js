@@ -119,7 +119,7 @@ export function drawHeroRaster(c, equipment, pose) {
   const dress = (fn, k = 1.25) => { c.save(); c.translate(hx - 1, hy + 52 * k); c.scale(k, k); fn(); c.restore(); };
 
   const cape = !pick.lich && eq('cape');
-  const painted = () => { c.save(); c.translate(hx - 5, hy + 14); const done = paintedCape(c, cape, t, moving); c.restore(); return done; };
+  const painted = () => { c.save(); c.translate(hx + 2, hy + 18); const done = paintedCape(c, cape, t, moving); c.restore(); return done; };
   if (cape && !painted()) dress(() => {
     const flow = moving ? 9 + Math.sin(t / 75) * 3 : 2 + Math.sin(t / 500) * 1;
     shape(c, cape.color, [[-8, -41], [3, -41], [-9 - flow, -14], [-15 - flow, -8], [-20 - flow * 0.5, -12]]);

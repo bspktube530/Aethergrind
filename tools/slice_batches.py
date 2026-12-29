@@ -155,15 +155,20 @@ def held():
 
 
 def capes():
-    c, out = cells(35), {}
+    """Side-view capes: batch 35 = four running drawings per cape, batch35_idle = two standing ones (middle columns).
+    The anchor is the clasp at the front of the collar, the right-most point of every drawing."""
+    out = {}
+    run, idle = cells(35), cells('batch35_idle')
     for r, name in enumerate(['brood_cape', 'goblin_king_cape']):
-        height = float(np.median([c[r * 4 + n][0].height for n in range(4)]))
-        for n in range(4):
-            cell = c[r * 4 + n]
-            im = scaled(cell[0], 38 * RES / height)
-            a = np.array(im)[..., 3] > 128
-            xs = np.nonzero(a[:max(3, im.height // 10)])[1]   # the collar is the top of the drawing
-            out[f'{name}_{n}'] = (im, float(xs.mean()), 2.0)
+        standing = [c for c in idle[r * 4:r * 4 + 4] if c]
+        k = 38 * RES / float(np.median([c[0].height for c in standing]))
+        for prefix, got in ((name, run[r * 4:r * 4 + 4]), (f'{name}_idle', standing)):
+            for n, cell in enumerate(got):
+                im = scaled(cell[0], k)
+                a = np.array(im)[..., 3] > 128
+                right = int(np.nonzero(a.any(axis=0))[0].max())
+                y = float(np.nonzero(a[:, right - 7:right + 1])[0].mean())
+                out[f'{prefix}_{n}'] = (im, right - 4.0, y - 4.0)
     pack(f'{OUT}/capes', out, 1 / RES)
 
 
