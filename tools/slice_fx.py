@@ -5,11 +5,35 @@ import os
 import numpy as np
 from PIL import Image
 from chroma import ART, key, scaled, pack
+from slice_scenery import soft, unpink
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'www', 'img', 'sprites', 'fx')
 SHRINK = 0.75        # the glows are soft, so a smaller atlas looks the same
 UNIT = 0.25 / SHRINK  # game units per atlas pixel
 SCALE = {'venom': 0.9, 'arcane': 0.9, 'lightning': 0.9, 'ice': 0.9, 'fire': 0.9, 'shadow': 0.9, 'holy': 0.9, 'arrow': 0.75}
+
+
+# Whole-animation effects (8 frames in order). The white ones are tinted per ability in the game.
+MOVES = {'slash': 1.0, 'spin': 1.2, 'crack': 1.2, 'aura': 1.0, 'pillar': 1.0}
+ON_GROUND = ('crack', 'aura', 'pillar')
+
+
+def moves(frames):
+    for name, size in MOVES.items():
+        sheet = soft('fx_crack') if name == 'crack' else glow_key(name)
+        H, W = sheet.shape[:2]
+        cw, ch = W // 4, H // 2
+        cell = [sheet[(i // 4) * ch:(i // 4 + 1) * ch, (i % 4) * cw:(i % 4 + 1) * cw] for i in range(8)]
+        k = size * SHRINK
+        for i, c in enumerate(cell):
+            peak = cell[3 if i < 4 else 4]          # one anchor per row, taken from its biggest frame
+            x0, y0, x1, y1 = bbox(peak, 60)
+            ax, ay = cw / 2, (y0 + y1) / 2
+            if name in ON_GROUND:                    # the widest line of the lower half is the ground
+                wide = [np.count_nonzero(peak[y, :, 3] > 60) if y > ch * 0.5 else 0 for y in range(ch)]
+                ay = float(np.argmax(wide))
+            bx0, by0, bx1, by1 = bbox(c, 14)
+            frames[f'{name}_{i}'] = (scaled(unpink(Image.fromarray(c[by0:by1, bx0:bx1])) if name == 'crack' else Image.fromarray(c[by0:by1, bx0:bx1]), k), (ax - bx0) * k, (ay - by0) * k)
 
 
 def glow_key(name):
@@ -63,7 +87,8 @@ def main():
             im = Image.fromarray(c[y0:y1, x0:x1])
             small = scaled(im, k)
             frames[f'{name}_{i}'] = (small, (ax - x0) * k, (ay - y0) * k)
-    pack(OUT, frames, UNIT, anims={n: {'frames': [f'{n}_{i}' for i in range(8)], 'ms': 90} for n in SCALE})
+    moves(frames)
+    pack(OUT, frames, UNIT, max_w=3000, anims={n: {'frames': [f'{n}_{i}' for i in range(8)], 'ms': 90} for n in (*SCALE, *MOVES)})
     print(len(frames), 'frames')
 
 

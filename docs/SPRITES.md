@@ -51,4 +51,5 @@ reeds and goblin tent. `scenery01..10.jpg` sheets are 4x2; the later ones vary (
 
 `tools/slice_fx.py` cuts `tools/art/batches/fx_*.jpg` (venom, arcane, lightning, ice, fire, shadow, holy, arrow;
 8 frames each, 0-2 in flight, 3-7 impact). `render/fxart.js` plays them for basic bow and staff attacks and maps
-abilities to elements. Slashes, spins, ground cracks, auras, the flame wave, snow and summon circles are still vector.
+abilities to elements. `fx_slash/spin/crack/aura/pillar` are whole 8-frame moves (slash, spin, aura and pillar are
+drawn white and tinted per ability). The flame wave, snow, blood orbs and summon circles are still vector.

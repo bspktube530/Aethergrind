@@ -54,6 +54,7 @@ export class Renderer {
     e.on('playerAttack', ({ monster, style }) => {
       const delay = style === 'melee' ? 150 : 260;
       this.playerAnim.attack = 360;
+      if (style === 'melee' && hasFx()) this.effects.push({ kind: 'impact', name: 'slash', x: monster.x, y: -26, k: 0.75, dir: Math.sign(monster.x - g.state.x) || 1, age: -delay, life: 300 });
       if (style !== 'melee') {
         const weapon = ITEMS[g.state.equipment.weapon];
         this.shots.push({ x0: g.state.x + g.facing * 18, x1: monster.x, y0: -36, y1: -18 * monster.def.look.scale, age: 0, life: delay, style, color: weapon?.look.gem || '#fff' });
@@ -79,6 +80,7 @@ export class Renderer {
       if (kind === 'web' && monster.def.look.kind === 'goblin') this.quake = 250;
       else if (kind === 'web') this.shots.push({ x0: monster.x - 40, x1: dodged ? g.state.x - 90 : g.state.x, y0: -50, y1: -30, age: 0, life: 260, style: 'web' });
       if (kind === 'slam') this.quake = 350;
+      if (kind === 'slam' && hasFx()) this.effects.push({ kind: 'impact', name: 'crack', x: (monster.x + g.state.x) / 2, y: 4, k: 1.2, age: 0, life: 700 });
     });
   }
 

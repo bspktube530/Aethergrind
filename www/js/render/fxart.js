@@ -15,6 +15,36 @@ export function fxFrame(c, name, i, x, y, { k = 1, dir = 1, alpha = 1, rot = 0 }
   return true;
 }
 
+// A white frame coloured for one ability (cached).
+const tints = new Map();
+function tinted(a, key, f, colour) {
+  const id = key + colour;
+  if (!tints.has(id)) {
+    const cv = document.createElement('canvas'); cv.width = f.w; cv.height = f.h;
+    const x = cv.getContext('2d'), own = () => x.drawImage(a.img, f.x, f.y, f.w, f.h, 0, 0, f.w, f.h);
+    own();
+    x.globalCompositeOperation = 'multiply'; x.fillStyle = colour; x.fillRect(0, 0, f.w, f.h);
+    x.globalCompositeOperation = 'destination-in'; own();
+    x.globalCompositeOperation = 'source-atop'; x.globalAlpha = 0.25; own();      // keeps a hot centre
+    tints.set(id, cv);
+  }
+  return tints.get(id);
+}
+
+// One of the 8-frame moves at progress q = 0..1. `sky` carries the top of a light pillar on upwards.
+export function fxMove(c, name, q, x, y, { k = 1, dir = 1, colour = '#ffffff', sky = false } = {}) {
+  const a = atlas('fx');
+  if (q < 0 || q >= 1 || !a?.ready) return;
+  const key = `${name}_${Math.floor(q * 8)}`, f = a.frames[key], u = a.unit * k;
+  const img = colour === '#ffffff' ? null : tinted(a, key, f, colour);
+  c.save(); c.translate(x, y); if (dir < 0) c.scale(-1, 1);
+  if (q > 0.85) c.globalAlpha *= (1 - q) / 0.15;
+  const blit = (sy, sh, dy, dh) => c.drawImage(img || a.img, img ? 0 : f.x, (img ? 0 : f.y) + sy, f.w, sh, -f.ax * u, dy, f.w * u, dh);
+  blit(0, f.h, -f.ay * u, f.h * u);
+  if (sky) blit(1, 2, -f.ay * u - 420, 421);
+  c.restore();
+}
+
 // The impact frames played over q = 0..1; the last one fades away.
 function burst(c, name, x, y, q, k = 1, dir = 1) {
   if (q < 0 || q >= 1) return;
@@ -22,7 +52,10 @@ function burst(c, name, x, y, q, k = 1, dir = 1) {
 }
 
 // A basic attack landing.
-export function paintedImpact(c, e, camX) { burst(c, e.name, e.x - camX, e.y, e.age / e.life, e.k, e.dir); }
+export function paintedImpact(c, e, camX) {
+  if (e.name === 'slash' || e.name === 'crack') fxMove(c, e.name, e.age / e.life, e.x - camX, e.y, e);
+  else burst(c, e.name, e.x - camX, e.y, e.age / e.life, e.k, e.dir);
+}
 
 // Abilities that are a projectile followed by a blast: ability id -> [element, size].
 const SHOTS = {
@@ -31,13 +64,13 @@ const SHOTS = {
 };
 export function paintedLife(ability) {
   if (SHOTS[ability.id]) return 720;
-  return { lightning: 560, meteor: 950, burst: ability.id === 'plague_arrow' ? 600 : 0 }[ability.fx] || 0;
+  return { slash: 560, spin: 750, crack: 850, aura: 950, smite: 750, lightning: 560, meteor: 950, burst: ability.id === 'plague_arrow' ? 600 : 0 }[ability.fx] || 0;
 }
 
 const FLY = 0.3;      // share of a shot's life spent in the air
 
 // Draw a whole ability from the sheets. Returns false to leave it to the vector effect.
-export function paintedCast(c, e, p, from, to, sx) {
+export function paintedCast(c, e, p, from, to, sx, me) {
   if (!hasFx()) return false;
   const dir = e.x1 >= e.x0 ? 1 : -1;
   const shot = SHOTS[e.id];
@@ -73,6 +106,17 @@ export function paintedCast(c, e, p, from, to, sx) {
     } });
     return true;
   }
+  if (e.kind === 'slash') {
+    for (const x of e.xs) for (let k = 0; k < e.hits; k++) fxMove(c, 'slash', p * 1.3 - k * 0.3, sx(x), -28, { dir: k % 2 ? -dir : dir, colour: e.color });
+    return true;
+  }
+  if (e.kind === 'spin') {
+    for (let k = 0; k < e.hits; k++) fxMove(c, 'spin', p * (1 + (e.hits - 1) * 0.3) - k * 0.3, me, -28, { k: Math.max(1, e.spread / 80), dir: k % 2 ? -1 : 1, colour: e.color });
+    return true;
+  }
+  if (e.kind === 'crack') { fxMove(c, 'crack', p, to, 4, { k: Math.max(1, e.spread / 90) }); return true; }
+  if (e.kind === 'aura') { fxMove(c, 'aura', p, me, 3, { k: 1.35, colour: e.color }); return true; }
+  if (e.kind === 'smite') { for (const x of e.xs) fxMove(c, 'pillar', p, sx(x), 2, { colour: e.color, sky: true }); return true; }
   if (e.kind === 'meteor') {
     if (p < 0.5) {
       const q = p / 0.5, mx = to - (1 - q) * 130, my = -260 + q * 240;
@@ -86,7 +130,6 @@ export function paintedCast(c, e, p, from, to, sx) {
 // Painted hits added on top of a vector effect.
 export function paintedOver(c, e, p, sx) {
   if (!hasFx()) return;
-  if (e.kind === 'smite') for (const x of e.xs) burst(c, 'holy', sx(x), -24, p, 1.2);
   if (e.kind === 'drain') for (const x of e.xs) burst(c, 'shadow', sx(x), -28, p * 1.3, 1);
   if (e.kind === 'blizzard') e.xs.forEach((x, j) => burst(c, 'ice', sx(x), -22, (p * 2 + j * 0.23) % 1, 1));
   if (e.id === 'toxic_rain') e.xs.forEach((x, j) => burst(c, 'venom', sx(x), -18, (p * 2 + j * 0.31) % 1, 0.8));

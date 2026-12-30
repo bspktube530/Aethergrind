@@ -18,7 +18,7 @@ export function drawEffect(c, e, camX, playerX, t) {
   const p = e.age / e.life, fade = Math.min(1, (1 - p) * 2.5);
   const sx = (x) => x - camX, from = sx(e.x0), to = sx(e.x1), me = sx(playerX);
   c.save();
-  if (paintedCast(c, e, p, from, to, sx)) { c.restore(); return; }     // drawn entirely from the sheets
+  if (paintedCast(c, e, p, from, to, sx, me)) { c.restore(); return; }     // drawn entirely from the sheets
   switch (e.kind) {
     case 'slash':
       for (const x of e.xs) for (let k = 0; k < e.hits + 1; k++) {
