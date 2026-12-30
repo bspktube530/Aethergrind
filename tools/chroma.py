@@ -33,7 +33,7 @@ def key(batch):
 def cells(batch, cols=4, rows=2, min_area=60):
     """One (image, box) per grid cell, row by row. A drawing belongs to the cell its middle is in,
     so a piece that pokes over a cell edge stays whole. box = (x0, y0, x1, y1) in sheet pixels."""
-    a = key(batch)
+    a = batch if isinstance(batch, np.ndarray) else key(batch)
     H, W = a.shape[:2]
     n, lab, stats, cen = cv2.connectedComponentsWithStats((a[..., 3] > 40).astype(np.uint8))
     own = [[] for _ in range(cols * rows)]

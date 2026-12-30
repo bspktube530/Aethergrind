@@ -39,14 +39,13 @@ makes the `hero` mask.
 
 ## World art (`world` atlas)
 
-`tools/slice_scenery.py` cuts `tools/art/batches/scenery01..10.jpg` (4x2 sheets) into `www/img/sprites/world.*`.
+`tools/slice_scenery.py` cuts `tools/art/batches/scenery01..16.jpg` into `www/img/sprites/world.*`.
 Each sprite has a name and a height in game units; `render/world.js` places set pieces and clutter per area, and
 `render/scenery.js` uses the same atlas for rocks, herbs, stumps, the cookfire, waystones, chests and the arena portal.
 
-Stand-ins made by recolouring until the real drawings exist: Bogiron and Blackiron rocks (from iron), the
-Meadowleaf, Nightbloom and Hexbloom patches (from the blue flowers), picked patches and the unlit waystone.
-Still vector or older art: standing trees, fishing spots, quest board, signposts, the Goblin King's hall,
-puddles, reeds, webs.
+Sheets 11-16 added the trees and stumps, Bogiron and Blackiron, the herbs full and picked, the fishing and
+cookfire frames, the quest board, arena chest, unlit waystone, signpost, Goblin King's hall, grass, webs, puddle,
+reeds and goblin tent. `scenery01..10.jpg` sheets are 4x2; the later ones vary (see the slicer).
 
 ## Effects (`fx` atlas)
 

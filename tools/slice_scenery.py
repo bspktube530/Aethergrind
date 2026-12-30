@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""World art (scenery01..10.jpg, 4x2 sheets) -> the `world` atlas: rocks, buildings, clutter and landmarks.
+"""World art (scenery01..16.jpg) -> the `world` atlas: rocks, buildings, clutter and landmarks.
 Every sprite is resized to its height in game units, anchored at the middle of its foot."""
 import os
-import numpy as np, cv2
+import numpy as np
 from PIL import Image
-from chroma import cells, scaled, pack
+from chroma import ART, cells, scaled, pack
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'www', 'img', 'sprites', 'world')
 UNIT = 0.5      # game units per atlas pixel
 
 # name: height in game units (the hero is about 75), sheet by sheet, left to right, top to bottom
 SHEETS = [
-    [('copper_rock', 44), ('iron_rock', 44), ('web_eggs', 46), ('gloomcap', 46), ('stump', 40), ('waystone', 76), ('amber_crystals', 56), ('roots', 36)],
+    [('copper_rock', 44), ('iron_rock', 44), ('web_eggs', 46), ('glow_mushrooms', 46), ('stump', 40), ('waystone', 76), ('amber_crystals', 56), ('roots', 36)],
     [('forge_shed', 150), ('storage_hut', 130), ('watchtower', 220), ('alchemy_tent', 140), ('barn', 150), ('gatehouse', 200), ('market_stall', 112), ('cook_shelter', 128)],
     [('obelisk', 130), ('spider_arch', 190), ('skull_totem', 130), ('brazier', 92), ('stone_bridge', 76), ('ruined_altar', 62), ('big_crystal', 130), ('spiked_pillar', 130)],
     [('crates', 58), ('barrels', 52), ('weapon_rack', 70), ('potion_shelf', 76), ('sacks', 44), ('barricade', 52), ('bone_pile', 34), ('lantern_post', 92)],
@@ -24,19 +24,6 @@ SHEETS = [
 ]
 
 
-def recolour(img, pick, hue=None, sat=1.0, val=1.0):
-    """Shift the pixels chosen by pick(h, s, v) to another hue (OpenCV hue, 0-179)."""
-    a = np.array(img)
-    hsv = cv2.cvtColor(a[..., :3], cv2.COLOR_RGB2HSV).astype(float)
-    m = pick(hsv[..., 0], hsv[..., 1], hsv[..., 2]) & (a[..., 3] > 0)
-    if hue is not None:
-        hsv[..., 0][m] = hue
-    hsv[..., 1][m] = np.clip(hsv[..., 1][m] * sat, 0, 255)
-    hsv[..., 2][m] = np.clip(hsv[..., 2][m] * val, 0, 255)
-    a[..., :3] = cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2RGB)
-    return Image.fromarray(a)
-
-
 def unpink(img):
     """Take the magenta cast out of see-through parts (only for drawings with nothing purple in them)."""
     a = np.array(img).astype(int)
@@ -44,6 +31,66 @@ def unpink(img):
     a[..., 0] -= spill
     a[..., 2] -= spill
     return Image.fromarray(a.astype(np.uint8))
+
+
+def soft(name):
+    """Magenta un-mixed pixel by pixel, for thin or see-through drawings (webs, ripples, steam)."""
+    a = np.array(Image.open(f'{ART}/{name}.jpg').convert('RGB')).astype(float)
+    bg = np.median(a[:6].reshape(-1, 3), axis=0)
+    spill = np.clip(np.minimum(a[..., 0], a[..., 2]) - a[..., 1], 0, None)
+    alpha = np.clip(1 - spill / (min(bg[0], bg[2]) - bg[1]), 0, 1)
+    alpha[alpha < 0.12] = 0
+    alpha[alpha > 0.93] = 1
+    fg = np.clip((a - (1 - alpha[..., None]) * bg) / np.maximum(alpha[..., None], 0.12), 0, 255)
+    return np.dstack([fg, alpha * 255]).astype(np.uint8)
+
+
+def add_later_sheets(art):
+    """Sheets 11-16: the drawings that were missing from the first ten."""
+    def take(sheet, cols, rows, names, min_area=40):
+        return {n: c[0] for n, c in zip(names, cells(sheet, cols, rows, min_area)) if c}
+
+    def fit(imgs, sizes):        # name: (height in units, or the name whose scale it shares)
+        k = {}
+        for name, h in sizes.items():
+            k[name] = k[h] if isinstance(h, str) else h / UNIT / imgs[name].height
+            art[name] = scaled(imgs[name], k[name])
+
+    trees = take('scenery11', 4, 2, ['ash_tree', 'dusk_tree', 'mire_tree', 'iron_bark', 'stump_ash', 'stump_dusk', 'stump_mire', 'stump_iron'])
+    fit(trees, {'ash_tree': 140, 'dusk_tree': 'ash_tree', 'mire_tree': 'ash_tree', 'iron_bark': 'ash_tree',
+                'stump_ash': 34, 'stump_dusk': 'stump_ash', 'stump_mire': 'stump_ash', 'stump_iron': 'stump_ash'})
+    fit(take('scenery12', 2, 1, ['bog_rock', 'black_rock']), {'bog_rock': 46, 'black_rock': 'bog_rock'})
+    herbs = take('scenery13', 4, 2, ['meadow_flowers', 'night_flowers', 'gloomcap', 'hex_flowers',
+                                     'picked_meadow', 'picked_night', 'picked_gloomcap', 'picked_hex'])
+    fit(herbs, {'meadow_flowers': 44, 'night_flowers': 'meadow_flowers', 'gloomcap': 'meadow_flowers', 'hex_flowers': 'meadow_flowers',
+                'picked_meadow': 'meadow_flowers', 'picked_night': 'meadow_flowers', 'picked_gloomcap': 'meadow_flowers', 'picked_hex': 'meadow_flowers'})
+    board = take('scenery15', 3, 2, ['quest_board', 'chest_closed', 'chest_open', 'waystone_dark', 'signpost', 'king_hall'])
+    fit(board, {'quest_board': 96, 'chest_closed': 50, 'chest_open': 'chest_closed', 'waystone_dark': 76, 'signpost': 96, 'king_hall': 220})
+    ground = take('scenery16', 3, 2, ['grass_tuft', 'corner_web', 'small_web', 'puddle', 'reeds', 'goblin_tent'])
+    webs = take(soft('scenery16'), 3, 2, ['_', 'corner_web', 'small_web'], min_area=6)
+    ground.update(corner_web=webs['corner_web'], small_web=webs['small_web'])
+    ground['goblin_tent'] = unpink(ground['goblin_tent'])
+    fit(ground, {'grass_tuft': 26, 'corner_web': 96, 'small_web': 56, 'puddle': 20, 'reeds': 56, 'goblin_tent': 100})
+
+
+def animations():
+    """Fishing spot and cookfire, four frames each. Every frame keeps the same anchor so nothing jitters."""
+    sheet = soft('scenery14')
+    H, W = sheet.shape[:2]
+    frames = {}
+    for i in range(4):
+        fish = sheet[:H // 2, i * W // 4:(i + 1) * W // 4]
+        red = (fish[..., 0] > 160) & (fish[..., 1] < 90) & (fish[..., 2] < 110) & (fish[..., 3] > 200)
+        ys, xs = np.nonzero(red)
+        bx, by = (xs.min() + xs.max()) / 2, ys.max() + 14       # the bobber sits at the same spot in every frame
+        fire = sheet[H // 2:, i * W // 4:(i + 1) * W // 4]
+        for name, cell, k in (('fishing', fish, 0.2), ('cookfire', fire, 0.27)):
+            ys, xs = np.nonzero(cell[..., 3] > 60)
+            box = (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)
+            ax, ay = (bx, by) if name == 'fishing' else ((box[0] + box[2]) / 2, box[3] - 2)
+            small = scaled(Image.fromarray(cell[box[1]:box[3], box[0]:box[2]]), k / UNIT)
+            frames[f'{name}_{i}'] = (small, (ax - box[0]) * k / UNIT, (ay - box[1]) * k / UNIT)
+    return frames
 
 
 def main():
@@ -57,20 +104,11 @@ def main():
     for name in ('web_eggs', 'forge_shed', 'tavern'):      # pink left in thin webs and chimney smoke
         art[name] = unpink(art[name])
 
-    # Stand-ins until the matching drawings arrive: recolours of what was delivered.
-    veins = lambda h, s, v: (s > 60) & ((h < 30) | (h > 165))                 # the warm ore in the iron rock
-    art['bog_rock'] = recolour(art['iron_rock'], veins, hue=78, sat=1.2, val=1.45)
-    art['black_rock'] = recolour(art['iron_rock'], veins, hue=115, sat=0.8, val=1.35)
-    petals = lambda h, s, v: (h > 90) & (h < 165) & (v > 140)                 # the blue flower heads
-    art['meadow_flowers'] = recolour(art['blue_flowers'], petals, hue=25, sat=2.6)
-    art['night_flowers'] = recolour(art['blue_flowers'], petals, hue=135, sat=2.0, val=0.95)
-    art['hex_flowers'] = recolour(art['blue_flowers'], petals, hue=167, sat=2.4)
-    art['picked_flowers'] = recolour(art['blue_flowers'], petals, hue=45, sat=2.2, val=0.55)
-    art['picked_gloomcap'] = recolour(art['gloomcap'], lambda h, s, v: (h > 70) & (h < 165), sat=0.25, val=0.6)
-    art['waystone_dark'] = recolour(art['waystone'], lambda h, s, v: (h > 75) & (h < 125) & (s > 60), sat=0.12, val=0.45)
+    add_later_sheets(art)
 
     frames = {n: (im, im.width / 2, im.height - 2) for n, im in art.items()}
-    pack(OUT, frames, UNIT)
+    frames.update(animations())
+    pack(OUT, frames, UNIT, max_w=3000)
     print(len(frames), 'sprites')
 
 

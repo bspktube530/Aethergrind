@@ -137,7 +137,7 @@ export class Renderer {
     for (const node of g.nodes) at(node.x, () => {
       const busy = g.gather?.node === node;
       drawNode(c, node, t, busy);
-      const tall = node.def.look.kind === 'tree' ? -134 : node.def.look.kind === 'water' ? -30 : -50;
+      const tall = node.def.look.kind === 'tree' ? -150 : node.def.look.kind === 'water' ? -30 : -50;
       label(node.def.name, tall, node.depleted ? '#aaa' : '#eaffd0', 10);
       if (busy) {
         c.fillStyle = '#1c1420'; c.fillRect(-26, tall + 6, 52, 7);
@@ -150,6 +150,7 @@ export class Renderer {
       else if (o.id === 'arenachest') { drawArenaChest(c, t); label('Arena Chest', -66, '#ffe27a'); }
       else { drawStash(c, t); label('Your Stash', -52, '#ffe9a8'); }
     });
+    if (g.run?.step === 'won' && state.arena?.opened) at(area.width / 2 - (state.arena.dir || 1) * 20, () => drawArenaChest(c, t, true));      // looted, left standing open
     // Waystones and their names sit in front of trees, rocks and objects; only people are drawn over them.
     for (const w of area.waypoints) at(w.x, () => {
       const lit = state.waypoints.includes(w.id), fx = this.unlockFx?.id === w.id ? this.unlockFx : null;
@@ -363,13 +364,13 @@ export class Renderer {
   symbols() {
     const g = this.game, out = [];
     const add = (x, y, kind, goal, extra) => out.push({ x, y, kind, goal, ...extra });
-    for (const e of g.area.exits) { const left = (e.dir || (e.x < 100 ? 'left' : 'right')) === 'left'; add(e.x + (left ? 26 : -26), -100, left ? 'left' : 'right', { type: 'exit', ref: e, x: e.x }); }
+    for (const e of g.area.exits) { const left = (e.dir || (e.x < 100 ? 'left' : 'right')) === 'left'; add(e.x + (left ? 26 : -26), -122, left ? 'left' : 'right', { type: 'exit', ref: e, x: e.x }); }
     // Quest arrows live on the area signs once those are on screen (the side arrow handles them until then).
     const shown = {}, viewW = this.w / this.scale;
     if (!g.area.arena && !g.dead) for (const r of questRoutes(g.state, g.area.id)) {
       if (r.exit.x < this.camX - 40 || r.exit.x > this.camX + viewW + 40) continue;
       shown[r.dir] = true;
-      add(r.exit.x + (r.dir === 'left' ? 26 : -26), -136, '!', { type: 'exit', ref: r.exit, x: r.exit.x });
+      add(r.exit.x + (r.dir === 'left' ? 26 : -26), -158, '!', { type: 'exit', ref: r.exit, x: r.exit.x });
     }
     this.signShown = shown;
     const need = g.area.arena ? { items: new Set(), kills: new Set() } : questNeeds(g.state);   // no quest marks inside an arena

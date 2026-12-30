@@ -1,7 +1,7 @@
 // Layered backgrounds, buildings and resource nodes. World y = 0 is the walking line.
 import { shape, oval, line, limb, glow, web, OUTLINE } from './draw.js';
 import { pix, drawPix, swapped, isGreen, isOrange } from './pixart.js';
-import { place, hasWorld, worldProps } from './world.js';
+import { place, hasWorld, worldProps, signpost } from './world.js';
 
 const noise = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
 const THEMES = {
@@ -334,7 +334,6 @@ export function drawProps(c, area, camX, w, t) {
   if (hasWorld()) {      // painted buildings and clutter; the vector versions below are the fallback
     if (area.theme === 'frontier') palisade(c, camX, w);
     worldProps(c, area, camX, w, t);
-    if (area.id === 'warcamp') kingsHall(c, camX, t);
     return;
   }
   if (area.theme === 'town') {
@@ -376,6 +375,7 @@ export function drawProps(c, area, camX, w, t) {
 }
 
 export function drawExit(c, x, label, t, left = x < 100, warn = false) {
+  if (signpost(c, x, label, left, warn)) return;
   limb(c, '#7a5230', 5, [[x, 0], [x, -54]]);
   c.font = 'bold 11px Georgia, serif'; c.textAlign = 'center';
   const half = c.measureText(label).width / 2 + 10;
@@ -403,22 +403,31 @@ export function drawWaypoint(c, lit, t) {
 
 const ROCK = { copper_rock: 'copper_rock', tin_rock: 'silver_rock', iron_rock: 'iron_rock', bog_rock: 'bog_rock', black_rock: 'black_rock' };
 const HERB = { meadow_herb: 'meadow_flowers', night_herb: 'night_flowers', gloom_herb: 'gloomcap', hex_herb: 'hex_flowers' };
-// Nodes that have a painted drawing: ore rocks, herbs, the cookfire and tree stumps (standing trees and water are not painted yet).
-function paintedNode(c, node, t, empty) {
-  const kind = node.def.look.kind;
-  if (!hasWorld() || kind === 'water' || (kind === 'tree' && !empty)) return false;
-  if (kind === 'tree') return place(c, 'stump', 0, { y: 3 });
-  if (kind === 'rock') return place(c, empty ? 'rock_pile' : ROCK[node.def.id], 0, { y: 4 });
+const STUMP = { ash_tree: 'stump_ash', dusk_tree: 'stump_dusk', mire_tree: 'stump_mire', iron_bark: 'stump_iron' };
+const PICKED = { meadow_herb: 'picked_meadow', night_herb: 'picked_night', gloom_herb: 'picked_gloomcap', hex_herb: 'picked_hex' };
+// Painted resource nodes. Returns false (vector art) when the atlas is missing.
+function paintedNode(c, node, t, empty, active) {
+  const kind = node.def.look.kind, id = node.def.id;
+  if (!hasWorld()) return false;
+  if (kind === 'water') {      // fish rising round the bobber; each spot runs out of step with its neighbours
+    if (!empty) place(c, `fishing_${Math.floor(t / 240 + node.x / 37) % 4}`, 0, { y: 15 });
+    return true;
+  }
+  if (kind === 'tree') {
+    if (empty) return place(c, STUMP[id], 0, { y: 4 });
+    c.transform(1, 0, Math.sin(t / 1100 + node.x) * 0.018 + (active ? Math.sin(t / 40) * 0.012 : 0), 1, 0, 0);     // wind
+    return place(c, id, 0, { y: 5 });
+  }
+  if (kind === 'rock') return place(c, empty ? 'rock_pile' : ROCK[id], 0, { y: 4 });
   if (kind === 'herb') {
-    const name = HERB[node.def.id];
-    if (empty) return place(c, name === 'gloomcap' ? 'picked_gloomcap' : 'picked_flowers', 0, { y: 4, k: 0.75 });
+    if (empty) return place(c, PICKED[id], 0, { y: 4 });
     glow(c, node.def.look.bloom, 0, -18, 24);
     c.transform(1, 0, Math.sin(t / 900 + node.x) * 0.04, 1, 0, 0);
-    return place(c, name, 0, { y: 4 });
+    return place(c, HERB[id], 0, { y: 4 });
   }
-  glow(c, '#ffb347', 0, -22, 46 + Math.sin(t / 110) * 4);
-  place(c, 'campfire_spit', 0, { y: 5 });
-  motes(c, t * 2.2, 4, 9, 50, '#ffd36a');
+  glow(c, '#ffb347', 0, -18, 46 + Math.sin(t / 110) * 4);
+  place(c, `cookfire_${Math.floor(t / 140) % 4}`, 0, { y: 6 });
+  motes(c, t * 2.2, 3, 9, 50, '#ffd36a');
   return true;
 }
 
@@ -426,7 +435,7 @@ export function drawNode(c, node, t, active) {
   const look = node.def.look, empty = node.depleted > 0;
   const shake = active ? Math.sin(t / 40) * 1.5 : 0;
   c.save(); c.translate(shake, 0);
-  if (paintedNode(c, node, t, empty)) { c.restore(); return; }
+  if (paintedNode(c, node, t, empty, active)) { c.restore(); return; }
   if (look.kind === 'tree' && pix('tree') && !empty) {
     const sway = Math.sin(t / 1100 + node.x) * 0.035 + (active ? Math.sin(t / 40) * 0.02 : 0);
     c.transform(1, 0, sway, 1, 0, 0);                       // wind: the crown leans more than the trunk
@@ -474,6 +483,7 @@ export function drawNode(c, node, t, active) {
 
 // The quest board: a timber frame with a little roof and one paper per open quest.
 export function drawBoard(c, slots, t) {
+  if (place(c, 'quest_board', 0, { y: 3 })) return;
   for (const x of [-34, 34]) limb(c, '#5a4030', 6, [[x, 0], [x, -84]]);
   shape(c, '#8a5f38', [[-40, -76], [40, -76], [40, -24], [-40, -24]], '#3a2616', 3);
   for (const y of [-59, -42]) line(c, '#00000033', 1, [[-38, y], [38, y]]);
@@ -512,11 +522,12 @@ export function drawArenaPortal(c, t) {
   block(c, '#7d6e76', -37, -108, 74, 9);
 }
 // The reward chest: gold-bound, glowing, bobbing a little.
-export function drawArenaChest(c, t) {
+export function drawArenaChest(c, t, open = false) {
   const lift = Math.sin(t / 380) * 2;
+  if (open && place(c, 'chest_open', 0, { y: 3 })) return;
   glow(c, '#ffd23f', 0, -26 + lift, 44 + Math.sin(t / 200) * 5);
   oval(c, '#0005', 0, 1, 30, 5, null);
-  if (place(c, 'chest_pile', 0, { y: 3 })) { motes(c, t * 1.8, 5, 22, 70, '#fff3b0'); return; }
+  if (place(c, 'chest_closed', 0, { y: 3 })) { motes(c, t * 1.8, 5, 22, 70, '#fff3b0'); return; }
   c.save(); c.translate(0, lift);
   shape(c, '#7a4a22', [[-26, 0], [-26, -26], [26, -26], [26, 0]], '#2e1c0e', 2);
   shape(c, '#9a5e2c', [[-28, -25], [-26, -40], [-16, -48], [16, -48], [26, -40], [28, -25]], '#2e1c0e', 2);
