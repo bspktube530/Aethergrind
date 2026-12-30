@@ -47,3 +47,9 @@ Stand-ins made by recolouring until the real drawings exist: Bogiron and Blackir
 Meadowleaf, Nightbloom and Hexbloom patches (from the blue flowers), picked patches and the unlit waystone.
 Still vector or older art: standing trees, fishing spots, quest board, signposts, the Goblin King's hall,
 puddles, reeds, webs.
+
+## Effects (`fx` atlas)
+
+`tools/slice_fx.py` cuts `tools/art/batches/fx_*.jpg` (venom, arcane, lightning, ice, fire, shadow, holy, arrow;
+8 frames each, 0-2 in flight, 3-7 impact). `render/fxart.js` plays them for basic bow and staff attacks and maps
+abilities to elements. Slashes, spins, ground cracks, auras, the flame wave, snow and summon circles are still vector.

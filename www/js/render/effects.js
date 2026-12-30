@@ -1,20 +1,24 @@
 // What each ability looks like. An effect lives in world space: x positions are world x, y is up from the ground.
 import { oval, line, shape, glow } from './draw.js';
+import { hasFx, paintedCast, paintedOver, paintedImpact, paintedLife } from './fxart.js';
 
 const LIFE = { slash: 420, spin: 600, crack: 800, aura: 900, smite: 650, burst: 550, arrows: 420, beam: 380, rain: 900, summon: 800, bolt: 340, fireball: 700, wave: 800, meteor: 850, lightning: 450, blizzard: 1200, drain: 700 };
 
 export function castEffect({ ability, target, foes }, x0) {
   const xs = foes.length ? foes : [x0];
-  return { kind: ability.fx, color: ability.color, x0, x1: target ? target.x : x0, xs, hits: ability.hits || 1, spread: ability.aoe || 60, age: 0, life: LIFE[ability.fx] };
+  return { id: ability.id, kind: ability.fx, color: ability.color, x0, x1: target ? target.x : x0, xs, hits: ability.hits || 1, spread: ability.aoe || 60, age: 0, life: (hasFx() && paintedLife(ability)) || LIFE[ability.fx] };
 }
 
 const lerp = (a, b, p) => a + (b - a) * p;
 const ring = (c, color, x, r, a) => { c.globalAlpha = a; oval(c, '#0000', x, 0, r, r * 0.24, color); c.globalAlpha = 1; };
 
 export function drawEffect(c, e, camX, playerX, t) {
+  if (e.age < 0) return;       // a hit that has not landed yet
+  if (e.kind === 'impact') { paintedImpact(c, e, camX); return; }
   const p = e.age / e.life, fade = Math.min(1, (1 - p) * 2.5);
   const sx = (x) => x - camX, from = sx(e.x0), to = sx(e.x1), me = sx(playerX);
   c.save();
+  if (paintedCast(c, e, p, from, to, sx)) { c.restore(); return; }     // drawn entirely from the sheets
   switch (e.kind) {
     case 'slash':
       for (const x of e.xs) for (let k = 0; k < e.hits + 1; k++) {
@@ -109,7 +113,7 @@ export function drawEffect(c, e, camX, playerX, t) {
     case 'blizzard':
       c.globalAlpha = fade * 0.35; c.fillStyle = '#bfeaff'; c.fillRect(to - e.spread, -160, e.spread * 2, 166);
       for (let i = 0; i < 44; i++) { const q = (p * 2 + i * 0.173) % 1; c.globalAlpha = fade; oval(c, '#fff', to - e.spread + ((i * 53 + q * 90) % (e.spread * 2)), -160 + q * 164, 1.5 + (i % 3), 1.5 + (i % 3), null); }
-      for (const x of e.xs) { c.globalAlpha = fade * 0.8; for (const d of [-14, 0, 14]) shape(c, e.color, [[sx(x) + d - 7, 4], [sx(x) + d, -30 + Math.abs(d)], [sx(x) + d + 7, 4]], '#fff', 1); }
+      if (!hasFx()) for (const x of e.xs) { c.globalAlpha = fade * 0.8; for (const d of [-14, 0, 14]) shape(c, e.color, [[sx(x) + d - 7, 4], [sx(x) + d, -30 + Math.abs(d)], [sx(x) + d + 7, 4]], '#fff', 1); }
       break;
     case 'drain':
       for (const x of e.xs) for (let k = 0; k < 9; k++) {
@@ -121,5 +125,6 @@ export function drawEffect(c, e, camX, playerX, t) {
       }
       break;
   }
+  paintedOver(c, e, p, sx);
   c.restore();
 }

@@ -2,6 +2,7 @@ import { NPCS } from '../data/npcs.js';
 import { ITEMS } from '../data/items.js';
 import { drawHero, drawNpc, drawMonster, drawSummon } from './sprites.js';
 import { castEffect, drawEffect } from './effects.js';
+import { hasFx, fxFrame } from './fxart.js';
 import { bestTool } from '../systems/gathering.js';
 import { skillIcon, iconURL } from './icons.js';
 import { RARITY } from '../data/rarity.js';
@@ -56,6 +57,7 @@ export class Renderer {
       if (style !== 'melee') {
         const weapon = ITEMS[g.state.equipment.weapon];
         this.shots.push({ x0: g.state.x + g.facing * 18, x1: monster.x, y0: -36, y1: -18 * monster.def.look.scale, age: 0, life: delay, style, color: weapon?.look.gem || '#fff' });
+        if (hasFx()) this.effects.push({ kind: 'impact', ...(style === 'ranged' ? { name: 'arrow', k: 1 } : { name: 'arcane', k: 0.6 }), x: monster.x, y: -18 * monster.def.look.scale, dir: Math.sign(monster.x - g.state.x) || 1, age: -delay, life: 300 });
       }
     });
     e.on('monsterAttack', ({ monster }) => { monster.anim.attack = 360; monster.anim.special = null; });
@@ -229,6 +231,8 @@ export class Renderer {
     this.drawLoot(c, cam, viewW);
     for (const s of this.shots) at(s.x0 + (s.x1 - s.x0) * (s.age / s.life), () => {
       const p = s.age / s.life, y = s.y0 + (s.y1 - s.y0) * p, dir = Math.sign(s.x1 - s.x0);
+      if (s.style === 'ranged' && fxFrame(c, 'arrow', 1, 0, y, { dir })) return;
+      if (s.style === 'magic' && fxFrame(c, 'arcane', 2, 0, y, { dir, k: 0.6 })) return;
       if (s.style === 'ranged') { line(c, '#e8d6a8', 2, [[-14 * dir, y], [6 * dir, y]]); shape(c, '#dfe6ee', [[12 * dir, y], [4 * dir, y - 4], [4 * dir, y + 4]]); }
       else if (s.style === 'magic') { glow(c, s.color, 0, y, 18); oval(c, s.color, 0, y, 6, 6, null); oval(c, '#fff', 0, y, 2.5, 2.5, null); line(c, s.color, 3, [[-22 * dir, y + Math.sin(t / 30) * 4], [-8 * dir, y]]); }
       else { for (let a = 0; a < 6; a++) line(c, '#f4f0ff', 1.5, [[0, y], [Math.cos(a) * 16, y + Math.sin(a) * 16]]); }
