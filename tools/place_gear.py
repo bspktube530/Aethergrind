@@ -8,7 +8,7 @@ The Brood pieces are the user's own pixels. The other sets use their art from ar
 Brood art, trimmed where the boot starts, and drawn with the same position, size and rotation. Gloves come from the editor's gloves sheet, where the same
 number is the same pose in every set, so only the set name is swapped.
 Always pass every finished animation: the atlases are rebuilt from scratch.
-The ranger and mage boots, gloves and trousers also get their run frames here (run_boots, run_gloves, run_pants).
+The ranger and mage chests, gloves, trousers and boots also get their run frames here (run_chests, run_gloves, run_pants, run_boots).
 """
 import json, math, os, sys
 import numpy as np, cv2
@@ -302,23 +302,89 @@ def run_pants():
     return out
 
 
+# ---- Running chest pieces of the ranger and mage sets (tools/art/batches/chest_run.jpg: a drawing for every run frame).
+def run_chests():
+    """Hung on the shirt of each run frame, leaning with it. The swinging near arm is cut out of the drawing so that
+    it passes in front, as does its glove."""
+    from chroma import cells
+    run = json.load(open(f'{OUT}/hero_run.json'))['frames']
+    mask = Image.open(f'{OUT}/hero_run_parts_mask.png').convert('RGBA')
+    hero = Image.open(f'{OUT}/hero_run.png').convert('RGBA')
+    sheet = cells('chest_run', 8, len(RUN_ROWS))
+    shirts = []
+    for n in range(8):
+        f = run[f'sprint_{n}']
+        box = (f['x'], f['y'], f['x'] + f['w'], f['y'] + f['h'])
+        part, a = np.array(mask.crop(box)), np.array(hero.crop(box))
+        kind = np.round(part[..., 0] / 40).astype(int)
+        shirt = cv2.morphologyEx(((part[..., 3] > 128) & (kind == 2)).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+        ys, xs = np.nonzero(shirt)
+        top, bottom = ys.min(), ys.max()
+        band = max(4, (bottom - top) // 4)
+        upper, lower = xs[ys < top + band].mean(), xs[ys > bottom - band].mean()
+        lean = math.degrees(math.atan2(upper - lower, bottom - top))
+        # the arm in front: the skin and sleeve (not shirt, not trousers) joined to the near fist
+        arm = ((a[..., 3] > 20) & np.isin(kind, (0, 5))).astype(np.uint8)
+        _, comp = cv2.connectedComponents(cv2.erode(arm, np.ones((2, 2), np.uint8)))
+        x, y = (int(round(v)) for v in RUN_HANDS[n][0][:2])
+        near = comp[max(0, y - 9):y + 10, max(0, x - 9):x + 10]
+        near = np.isin(comp, np.bincount(near[near > 0]).argmax()) if (near > 0).any() else np.zeros_like(arm, bool)
+        shirts.append((f, (upper + lower) / 2, (top + bottom) / 2, bottom - top, min(lean, 14), near))
+    tall = float(np.median([s[3] for s in shirts])) * 1.18   # a little over the shirt: collar and hem
+    out = {}
+    for row, s in enumerate(RUN_ROWS):
+        got = {}
+        for n, (f, cx, cy, _, lean, near) in enumerate(shirts):
+            if s == 'adept':   # its row was drawn as a skirt: use the standing chest piece
+                img = art('adept_body_icon')
+            else:
+                img = sheet[row * 8 + n][0]
+            k = tall / img.height
+            img = img.resize((max(1, round(img.width * k)), max(1, round(img.height * k))), Image.LANCZOS)
+            layer = dict(x=cx - f['ax'], y=cy - f['ay'], w=img.width, h=img.height, scale=1, rot=lean, flip=False)
+            piece, ax, ay = render([(img, layer, (0, 0))])
+            # open where the arm is, with a dark line round it as if the arm lay on top
+            ring = cv2.dilate(near.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool) & ~near
+            piece = paint((piece, ax, ay), f, ring, (20, 10, 18))
+            got[f'sprint_{n}'] = cut((piece, ax, ay), f, near)
+        out[s] = got
+    return out
+
+
+def pixels(img, ax, ay, f, where):
+    """Which solid pixels of a placed piece fall on `where` (a mask over hero_run frame `f`): their rows and columns."""
+    ys, xs = np.nonzero(np.array(img)[..., 3])
+    fx, fy = np.round(xs - ax + f['ax']).astype(int), np.round(ys - ay + f['ay']).astype(int)
+    inside = (fx >= 0) & (fx < f['w']) & (fy >= 0) & (fy < f['h'])
+    hit = np.zeros(len(xs), bool)
+    hit[inside] = where[fy[inside], fx[inside]]
+    return ys[hit], xs[hit]
+
+
+def paint(cell, f, where, colour):
+    img, ax, ay = cell
+    a = np.array(img)
+    a[(*pixels(img, ax, ay, f, where), slice(0, 3))] = colour
+    return Image.fromarray(a)
+
+
+def cut(cell, f, front):
+    """Erase the pixels of a placed piece where `front` (a mask over hero_run frame `f`) is set."""
+    img, ax, ay = cell
+    a = np.array(img)
+    a[(*pixels(img, ax, ay, f, front), 3)] = 0
+    return Image.fromarray(a), ax, ay
+
+
 def hide(cell, f, mask, parts, right_of=None, left_of=None):
     """Erase the pixels of a placed piece that those body parts (hero_run frame `f`) cover."""
-    img, ax, ay = cell
     part = np.array(mask.crop((f['x'], f['y'], f['x'] + f['w'], f['y'] + f['h'])))
     front = (part[..., 3] > 128) & np.isin(np.round(part[..., 0] / 40), parts)
     if right_of is not None:
         front[:, :max(0, round(right_of))] = False
     if left_of is not None:
         front[:, max(0, round(left_of)):] = False
-    a = np.array(img)
-    ys, xs = np.nonzero(a[..., 3])
-    fx, fy = np.round(xs - ax + f['ax']).astype(int), np.round(ys - ay + f['ay']).astype(int)
-    inside = (fx >= 0) & (fx < f['w']) & (fy >= 0) & (fy < f['h'])
-    gone = np.zeros(len(xs), bool)
-    gone[inside] = front[fy[inside], fx[inside]]
-    a[ys[gone], xs[gone], 3] = 0
-    return Image.fromarray(a), ax, ay
+    return cut(cell, f, front)
 
 
 def main(exports, anims):
@@ -360,8 +426,9 @@ def main(exports, anims):
                         # this set's anchor lands on the Brood anchor, inside the Brood layer's pixels
                         parts.append((a, l, (ref[0] - at[0] - off[0], ref[1] - at[1] - off[1])))
                     frames[s][key] = render(parts)
-        if slot in ('legs', 'feet'):
-            for s, got in (run_pants() if slot == 'legs' else run_boots()).items():
+        running = {'body': run_chests, 'legs': run_pants, 'feet': run_boots}.get(slot)
+        if running:
+            for s, got in running().items():
                 frames[s].update(got)
         for s, got in frames.items():
             save(s, slot, got, {'tint': colour(art(f'{s}_{SWAP.get(slot, piece)}'))} if slot == 'body' else {})
