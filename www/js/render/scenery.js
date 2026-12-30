@@ -1,6 +1,7 @@
 // Layered backgrounds, buildings and resource nodes. World y = 0 is the walking line.
-import { shape, oval, line, limb, glow, OUTLINE } from './draw.js';
+import { shape, oval, line, limb, glow, web, OUTLINE } from './draw.js';
 import { pix, drawPix, swapped, isGreen, isOrange } from './pixart.js';
+import { place, hasWorld, worldProps } from './world.js';
 
 const noise = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
 const THEMES = {
@@ -103,13 +104,6 @@ function stands(c, theme, camX, w, top, t) {
     oval(c, '#ffd36a', x + 14, -97 + Math.sin(t / 110 + i) * 1.2, 3.2, 5, null);
   }
   c.fillStyle = '#00000040'; c.fillRect(0, -6, w, 6);
-}
-
-function web(c, x, y, r) {
-  c.globalAlpha = 0.55;
-  for (let a = 0; a < 8; a++) line(c, '#e8e4f8', 0.8, [[x, y], [x + Math.cos(a * 0.785) * r, y + Math.sin(a * 0.785) * r]]);
-  for (let k = 1; k <= 3; k++) line(c, '#e8e4f8', 0.7, Array.from({ length: 9 }, (_, a) => [x + Math.cos(a * 0.785) * r * k / 3.3, y + Math.sin(a * 0.785) * r * k / 3.3]));
-  c.globalAlpha = 1;
 }
 
 // One big pond behind a run of neighbouring fishing spots: shore, deep water, glints, lily pads and reeds.
@@ -326,13 +320,29 @@ function warProps(c, area, camX, w, t, i, x, pick) {
   else { block(c, '#5a4030', x - 14, -18, 28, 18); block(c, '#6a5038', x - 6, -34, 24, 16); }
 }
 
+function palisade(c, camX, w) {
+  for (let x = -camX % 120; x < w + 120; x += 120) { const k = Math.round((x + camX) / 120); line(c, '#5a4630', 6, [[x, 0], [x, -44 - noise(k) * 10]]); }
+}
+function kingsHall(c, camX, t) {      // the Goblin King's hall (no painted version yet)
+  const x = 3090 - camX;
+  shape(c, '#3a2a22', [[x - 190, 0], [x - 150, -150], [x - 30, -210], [x + 100, -150], [x + 140, 0]], '#8a1f2a', 4);
+  shape(c, '#1c1210', [[x - 60, 0], [x - 50, -90], [x + 30, -90], [x + 40, 0]], null);
+  for (const sx of [-130, 100]) { line(c, '#4a3224', 4, [[x + sx, 0], [x + sx, -150]]); shape(c, '#8a1f2a', [[x + sx, -148], [x + sx + 30, -138 + Math.sin(t / 300) * 4], [x + sx, -120]], '#1c1420', 1); }
+}
+
 export function drawProps(c, area, camX, w, t) {
+  if (hasWorld()) {      // painted buildings and clutter; the vector versions below are the fallback
+    if (area.theme === 'frontier') palisade(c, camX, w);
+    worldProps(c, area, camX, w, t);
+    if (area.id === 'warcamp') kingsHall(c, camX, t);
+    return;
+  }
   if (area.theme === 'town') {
     for (const h of HOUSES_GREYHAVEN) { const x = h.x - camX; if (x > -220 && x < w + 220) house(c, x, h, t); }
     return;
   }
   if (area.theme === 'frontier') {
-    for (let x = -camX % 120; x < w + 120; x += 120) { const k = Math.round((x + camX) / 120); line(c, '#5a4630', 6, [[x, 0], [x, -44 - noise(k) * 10]]); }
+    palisade(c, camX, w);
     for (const h of HUTS) { const x = h.x - camX; if (x > -240 && x < w + 240) hut(c, x, h, t); }
     for (const lx of [300, 700, 1000, 1280, 1560]) { const x = lx - camX; if (x < -20 || x > w + 20) continue; line(c, '#4a3a2a', 3, [[x, 0], [x, -66]]); glow(c, '#ffd36a', x + 8, -64, 26); line(c, '#4a3a2a', 2, [[x, -66], [x + 8, -66]]); oval(c, '#ffd36a', x + 8, -60, 3.5, 5.5, '#2a1c14'); }
     return;
@@ -343,12 +353,7 @@ export function drawProps(c, area, camX, w, t) {
       const x = i * 190 - camX + noise(i + 21) * 110, pick = noise(i + 40);
       (area.theme === 'bog' ? boggyProps : warProps)(c, area, camX, w, t, i, x, pick);
     }
-    if (area.id === 'warcamp') {      // the Goblin King's hall
-      const x = 3090 - camX;
-      shape(c, '#3a2a22', [[x - 190, 0], [x - 150, -150], [x - 30, -210], [x + 100, -150], [x + 140, 0]], '#8a1f2a', 4);
-      shape(c, '#1c1210', [[x - 60, 0], [x - 50, -90], [x + 30, -90], [x + 40, 0]], null);
-      for (const sx of [-130, 100]) { line(c, '#4a3224', 4, [[x + sx, 0], [x + sx, -150]]); shape(c, '#8a1f2a', [[x + sx, -148], [x + sx + 30, -138 + Math.sin(t / 300) * 4], [x + sx, -120]], '#1c1420', 1); }
-    }
+    if (area.id === 'warcamp') kingsHall(c, camX, t);
     return;
   }
   for (let i = Math.floor(camX / 190) - 1; i * 190 < camX + w + 200; i++) {
@@ -379,9 +384,16 @@ export function drawExit(c, x, label, t, left = x < 100, warn = false) {
   c.fillStyle = '#fff4cf'; c.fillText(label, cx, -59);
 }
 
+// Light drifting up from a lit waystone or portal.
+function motes(c, t, n, spread, rise, colour = '#bdf6ff') {
+  for (let i = 0; i < n; i++) { const p = (t / 1600 + i / n) % 1; c.globalAlpha = 1 - p; oval(c, colour, Math.sin(i * 2.4 + t / 700) * spread, -8 - p * rise, 2, 2, null); }
+  c.globalAlpha = 1;
+}
+
 export function drawWaypoint(c, lit, t) {
   oval(c, lit ? '#3b5f86' : '#4a4854', 0, 2, 34, 8);
   if (lit) { glow(c, '#6fe8ff', 0, -38, 52 + Math.sin(t / 300) * 6); oval(c, '#0000', 0, 2, 25, 5, '#8ff0ff'); }
+  if (place(c, lit ? 'waystone' : 'waystone_dark', 0, { y: 4 })) { if (lit) motes(c, t, 4, 20, 74); return; }
   shape(c, '#8d8a99', [[-15, 0], [-12, -52], [0, -70], [12, -52], [15, 0]]);
   const rune = lit ? '#8ff0ff' : '#4a4854';
   shape(c, rune, [[0, -50], [7, -39], [0, -28], [-7, -39]], null);
@@ -389,10 +401,32 @@ export function drawWaypoint(c, lit, t) {
   if (lit) for (let i = 0; i < 4; i++) { const p = (t / 1600 + i / 4) % 1; c.globalAlpha = 1 - p; oval(c, '#bdf6ff', Math.sin(i * 2.4 + t / 700) * 20, -8 - p * 74, 2, 2, null); c.globalAlpha = 1; }
 }
 
+const ROCK = { copper_rock: 'copper_rock', tin_rock: 'silver_rock', iron_rock: 'iron_rock', bog_rock: 'bog_rock', black_rock: 'black_rock' };
+const HERB = { meadow_herb: 'meadow_flowers', night_herb: 'night_flowers', gloom_herb: 'gloomcap', hex_herb: 'hex_flowers' };
+// Nodes that have a painted drawing: ore rocks, herbs, the cookfire and tree stumps (standing trees and water are not painted yet).
+function paintedNode(c, node, t, empty) {
+  const kind = node.def.look.kind;
+  if (!hasWorld() || kind === 'water' || (kind === 'tree' && !empty)) return false;
+  if (kind === 'tree') return place(c, 'stump', 0, { y: 3 });
+  if (kind === 'rock') return place(c, empty ? 'rock_pile' : ROCK[node.def.id], 0, { y: 4 });
+  if (kind === 'herb') {
+    const name = HERB[node.def.id];
+    if (empty) return place(c, name === 'gloomcap' ? 'picked_gloomcap' : 'picked_flowers', 0, { y: 4, k: 0.75 });
+    glow(c, node.def.look.bloom, 0, -18, 24);
+    c.transform(1, 0, Math.sin(t / 900 + node.x) * 0.04, 1, 0, 0);
+    return place(c, name, 0, { y: 4 });
+  }
+  glow(c, '#ffb347', 0, -22, 46 + Math.sin(t / 110) * 4);
+  place(c, 'campfire_spit', 0, { y: 5 });
+  motes(c, t * 2.2, 4, 9, 50, '#ffd36a');
+  return true;
+}
+
 export function drawNode(c, node, t, active) {
   const look = node.def.look, empty = node.depleted > 0;
   const shake = active ? Math.sin(t / 40) * 1.5 : 0;
   c.save(); c.translate(shake, 0);
+  if (paintedNode(c, node, t, empty)) { c.restore(); return; }
   if (look.kind === 'tree' && pix('tree') && !empty) {
     const sway = Math.sin(t / 1100 + node.x) * 0.035 + (active ? Math.sin(t / 40) * 0.02 : 0);
     c.transform(1, 0, sway, 1, 0, 0);                       // wind: the crown leans more than the trunk
@@ -457,6 +491,7 @@ export function drawBoard(c, slots, t) {
 
 export function drawStash(c, t) {
   oval(c, '#0004', 0, 1, 30, 5, null);
+  if (place(c, 'chest_pile', 0, { y: 3, k: 0.85 })) return;
   shape(c, '#8a5a30', [[-27, 0], [-27, -24], [27, -24], [27, 0]], '#2e1c0e', 2);
   shape(c, '#a66c38', [[-29, -23], [-27, -36], [-18, -42], [18, -42], [27, -36], [29, -23]], '#2e1c0e', 2);
   for (const x of [-18, 18]) line(c, '#c9a24b', 4, [[x, -40], [x, -2]]);
@@ -469,6 +504,7 @@ export function drawStash(c, t) {
 export function drawArenaPortal(c, t) {
   oval(c, '#0004', 0, 1, 34, 6, null);
   glow(c, '#6fe8ff', 0, -52, 70 + Math.sin(t / 260) * 6);
+  if (place(c, 'portal', 0, { y: 5 })) { motes(c, t * 1.2, 6, 18, 90); return; }
   oval(c, '#10243a', 0, -52, 26, 46, '#8ff0ff');
   for (let k = 0; k < 4; k++) oval(c, '#0000', 0, -52, 6 + k * 5 + Math.sin(t / 300 + k) * 1.5, 12 + k * 9, k % 2 ? '#bdf6ff' : '#6fa8ff', t / 900 + k);
   for (let i = 0; i < 6; i++) { const p = (t / 1400 + i / 6) % 1; c.globalAlpha = 1 - p; oval(c, '#bdf6ff', Math.sin(i * 2.2 + t / 500) * 18, -8 - p * 90, 2, 2, null); c.globalAlpha = 1; }
@@ -480,6 +516,7 @@ export function drawArenaChest(c, t) {
   const lift = Math.sin(t / 380) * 2;
   glow(c, '#ffd23f', 0, -26 + lift, 44 + Math.sin(t / 200) * 5);
   oval(c, '#0005', 0, 1, 30, 5, null);
+  if (place(c, 'chest_pile', 0, { y: 3 })) { motes(c, t * 1.8, 5, 22, 70, '#fff3b0'); return; }
   c.save(); c.translate(0, lift);
   shape(c, '#7a4a22', [[-26, 0], [-26, -26], [26, -26], [26, 0]], '#2e1c0e', 2);
   shape(c, '#9a5e2c', [[-28, -25], [-26, -40], [-16, -48], [16, -48], [26, -40], [28, -25]], '#2e1c0e', 2);

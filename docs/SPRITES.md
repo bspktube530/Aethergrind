@@ -36,3 +36,14 @@ Batch 8 (Broodmother idle/walk) was cut from a phone screenshot; replace `batch0
 ## Run cycle
 `tools/slice_run.py` builds `hero_run.{png,json}` and its parts mask from batch 1 (8 frames). `tools/cut_parts.py` only
 makes the `hero` mask.
+
+## World art (`world` atlas)
+
+`tools/slice_scenery.py` cuts `tools/art/batches/scenery01..10.jpg` (4x2 sheets) into `www/img/sprites/world.*`.
+Each sprite has a name and a height in game units; `render/world.js` places set pieces and clutter per area, and
+`render/scenery.js` uses the same atlas for rocks, herbs, stumps, the cookfire, waystones, chests and the arena portal.
+
+Stand-ins made by recolouring until the real drawings exist: Bogiron and Blackiron rocks (from iron), the
+Meadowleaf, Nightbloom and Hexbloom patches (from the blue flowers), picked patches and the unlit waystone.
+Still vector or older art: standing trees, fishing spots, quest board, signposts, the Goblin King's hall,
+puddles, reeds, webs.

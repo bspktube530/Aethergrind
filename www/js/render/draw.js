@@ -24,3 +24,9 @@ export function glow(ctx, color, x, y, r) {
   const a = ctx.globalAlpha;
   ctx.globalAlpha = a * 0.55; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = a;
 }
+export function web(c, x, y, r) {
+  c.globalAlpha = 0.55;
+  for (let a = 0; a < 8; a++) line(c, '#e8e4f8', 0.8, [[x, y], [x + Math.cos(a * 0.785) * r, y + Math.sin(a * 0.785) * r]]);
+  for (let k = 1; k <= 3; k++) line(c, '#e8e4f8', 0.7, Array.from({ length: 9 }, (_, a) => [x + Math.cos(a * 0.785) * r * k / 3.3, y + Math.sin(a * 0.785) * r * k / 3.3]));
+  c.globalAlpha = 1;
+}

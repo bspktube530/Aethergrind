@@ -4,7 +4,7 @@ import { atlas, loadAtlas, drawFrame } from './atlas.js';
 import { line } from './draw.js';
 
 const MON = ['forest_spider', 'webland_spider', 'broodkeeper', 'broodmother', 'arena_champion', 'goblin', 'goblin_elite', 'hobgoblin', 'goblin_king', 'arena_warchief'];
-export const loadPainted = () => Promise.all([...MON.map((n) => `mon_${n}`), 'npcs', 'summons', 'weapons', 'capes'].map(loadAtlas));
+export const loadPainted = () => Promise.all([...MON.map((n) => `mon_${n}`), 'npcs', 'summons', 'weapons', 'capes', 'world'].map(loadAtlas));
 
 const tintCache = new Map();
 // A recoloured copy of an atlas image (the smaller spiders share one set of drawings).
