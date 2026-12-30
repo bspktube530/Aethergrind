@@ -169,6 +169,11 @@ export function drawHeroRaster(c, equipment, pose) {
   // painted gauntlets over both fists, turned along the forearm
   const gloveKey = !pick.lich && armorSprite(equipment.hands, 'fist');
   const gloves = (which) => {   // which: 'near' | 'far' | undefined (both)
+    if (art.hands?.frames[`${pick.name}_far`]) {   // run frames hold the two gloves separately
+      if (which !== 'near') drawFrame(c, art.hands, `${pick.name}_far`);
+      if (which !== 'far') drawFrame(c, art.hands, pick.name);
+      return;
+    }
     if (art.hands) {   // one painted frame holds both gloves: split it between the two fists so each can have its own layer
       const hh = [f.hand, f.hand2];
       const mid = hh[0] && hh[1] ? (hh[0][0] + hh[1][0]) / 2 * u : 0;

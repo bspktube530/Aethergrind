@@ -8,7 +8,7 @@ The Brood pieces are the user's own pixels. The other sets use their art from ar
 Brood art, trimmed where the boot starts, and drawn with the same position, size and rotation. Gloves come from the editor's gloves sheet, where the same
 number is the same pose in every set, so only the set name is swapped.
 Always pass every finished animation: the atlases are rebuilt from scratch.
-The ranger and mage boots also get their run frames here (run_boots).
+The ranger and mage boots, gloves and trousers also get their run frames here (run_boots, run_gloves, run_pants).
 """
 import json, math, os, sys
 import numpy as np, cv2
@@ -95,6 +95,7 @@ GLOVE_POSE = {'15': 'side'}
 
 
 def gloves(exports, anims):
+    running = run_gloves()
     for s in SETS:
         got = {}
         for anim in anims:
@@ -111,6 +112,7 @@ def gloves(exports, anims):
                     # sets differ by a few pixels: line the pictures up on their centres
                     parts.append((other, l, ((mine.width - other.width) / 2, (mine.height - other.height) / 2)))
                 got[key] = render(parts)
+        got.update(running.get(s, {}))
         save(s, 'hands', got, {})
 
 
@@ -202,22 +204,121 @@ def run_boots():
             far, near = [(img, dict(x=x - f['ax'], y=y - f['ay'], w=img.width, h=img.height, scale=1, rot=turn, flip=False), (0, 0))
                          for img, (x, y, turn) in zip(pair, feet)]
             if n in BEHIND_LEG:
-                img, ax, ay = render([far])
-                part = np.array(mask.crop((f['x'], f['y'], f['x'] + f['w'], f['y'] + f['h'])))
-                leg = (part[..., 3] > 128) & (np.round(part[..., 0] / 40) == 3)
-                leg[:, :BEHIND_LEG[n]] = False
-                a = np.array(img)
-                ys, xs = np.nonzero(a[..., 3])
-                fx, fy = np.round(xs - ax + f['ax']).astype(int), np.round(ys - ay + f['ay']).astype(int)
-                inside = (fx >= 0) & (fx < f['w']) & (fy >= 0) & (fy < f['h'])
-                gone = np.zeros(len(xs), bool)
-                gone[inside] = leg[fy[inside], fx[inside]]
-                a[ys[gone], xs[gone], 3] = 0
-                img = Image.fromarray(a)
+                img, ax, ay = hide(render([far]), f, mask, (3,), right_of=BEHIND_LEG[n])
                 far = (img, dict(x=img.width / 2 - ax, y=img.height / 2 - ay, w=img.width, h=img.height, scale=1, rot=0, flip=False), (0, 0))
             got[f'sprint_{n}'] = render([far, near])
         out[s] = got
     return out
+
+
+# ---- Running gloves of the ranger and mage sets (tools/art/batches/gloves_run.jpg, same row order as the boots).
+# Each fist on the run frames, near hand then far: centre in frame pixels and clockwise turn (along the forearm).
+RUN_HANDS = [
+    ((91.6, 110.6, 40), (39.4, 104, 90)),
+    ((43, 109, 95), (87, 110, 40)),
+    ((50, 99, -5), (16.4, 95, 110)),
+    ((80, 112.6, 40), (32, 107, 80)),
+    ((95, 114, 40), (42.4, 104.4, 90)),
+    ((88, 112, 35), (45, 97, 115)),
+    ((50, 98.2, -5), (16.4, 94, 110)),
+    ((82, 112.4, 35), (32, 108, 80)),
+]
+RUN_GLOVE_HEIGHT = (23, 19)   # near, far
+
+
+def run_gloves():
+    from chroma import cells, scaled
+    run = json.load(open(f'{OUT}/hero_run.json'))['frames']
+    mask = Image.open(f'{OUT}/hero_run_parts_mask.png').convert('RGBA')
+    sheet = cells('gloves_run', 16, len(RUN_ROWS))
+    out = {}
+    for row, s in enumerate(RUN_ROWS):
+        fist = sheet[row * 16 + 7][0]   # the side-on fist with the cuff to the left
+        got = {}
+        for n, hands in enumerate(RUN_HANDS):
+            f = run[f'sprint_{n}']
+            for which, (x, y, turn) in enumerate(hands):
+                img = scaled(fist, RUN_GLOVE_HEIGHT[which] / fist.height)
+                # the cuff reaches back up the arm, so the drawing's middle sits behind the fist's
+                x -= math.cos(math.radians(turn)) * 4
+                y -= math.sin(math.radians(turn)) * 4
+                layer = dict(x=x - f['ax'], y=y - f['ay'], w=img.width, h=img.height, scale=1, rot=turn, flip=False)
+                cell = render([(img, layer, (0, 0))])
+                if which:   # the far hand: the torso and legs are in front of it
+                    gx = hands[which][0]
+                    cell = hide(cell, f, mask, (2, 3), right_of=gx + 4) if n != 1 else hide(cell, f, mask, (2, 3), left_of=gx - 7)
+                got[f'sprint_{n}' + ('_far' if which else '')] = cell
+        out[s] = got
+    return out
+
+
+# ---- Running trousers of the ranger and mage sets (tools/art/batches/pants_run.jpg: a drawing for every run frame).
+def run_pants():
+    """Each drawing is stretched and slid until it best covers the player's legs on that frame. The fit is found once,
+    on the plain silk trousers, and reused for every set so that they all sit the same way."""
+    from chroma import cells
+    run = json.load(open(f'{OUT}/hero_run.json'))['frames']
+    mask = Image.open(f'{OUT}/hero_run_parts_mask.png').convert('RGBA')
+    sheet = cells('pants_run', 8, len(RUN_ROWS))
+    out = {s: {} for s in RUN_ROWS}
+    for n in range(8):
+        f = run[f'sprint_{n}']
+        part = np.array(mask.crop((f['x'], f['y'], f['x'] + f['w'], f['y'] + f['h'])))
+        legs = ((part[..., 3] > 128) & (np.round(part[..., 0] / 40) == 3)).astype(np.uint8)
+        legs = cv2.morphologyEx(legs, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+        legs = np.pad(legs.astype(bool), 30)
+        ys, xs = np.nonzero(legs)
+        plain = sheet[RUN_ROWS.index('silk') * 8 + n][0]
+        shape = plain.getchannel('A')
+
+        def score(cx, top, w, h):
+            small = np.array(shape.resize((w, h), Image.BILINEAR)) > 110
+            x, y = cx - w // 2 + 30, top + 30
+            got = np.zeros_like(legs)
+            if x < 0 or y < 0 or x + w > got.shape[1] or y + h > got.shape[0]:
+                return 0
+            got[y:y + h, x:x + w] = small
+            return (got & legs).sum() / (got | legs).sum()
+
+        best = [int((xs.min() + xs.max()) / 2) - 30, int(ys.min()) - 30, int(np.ptp(xs)), int(np.ptp(ys))]
+        value = score(*best)
+        for step in (6, 3, 1):
+            better = True
+            while better:
+                better = False
+                for i in range(4):
+                    for d in (step, -step):
+                        trial = list(best)
+                        trial[i] += d
+                        if min(trial[2:]) > 8 and score(*trial) > value:
+                            best, value, better = trial, score(*trial), True
+        cx, top, w, h = best
+        sx, sy = w / plain.width, h / plain.height
+        for row, s in enumerate(RUN_ROWS):
+            img = sheet[row * 8 + n][0]
+            img = img.resize((max(1, round(img.width * sx)), max(1, round(img.height * sy))), Image.LANCZOS)
+            layer = dict(x=cx - f['ax'], y=top + img.height / 2 - f['ay'], w=img.width, h=img.height, scale=1, rot=0, flip=False)
+            out[s][f'sprint_{n}'] = render([(img, layer, (0, 0))])
+    return out
+
+
+def hide(cell, f, mask, parts, right_of=None, left_of=None):
+    """Erase the pixels of a placed piece that those body parts (hero_run frame `f`) cover."""
+    img, ax, ay = cell
+    part = np.array(mask.crop((f['x'], f['y'], f['x'] + f['w'], f['y'] + f['h'])))
+    front = (part[..., 3] > 128) & np.isin(np.round(part[..., 0] / 40), parts)
+    if right_of is not None:
+        front[:, :max(0, round(right_of))] = False
+    if left_of is not None:
+        front[:, max(0, round(left_of)):] = False
+    a = np.array(img)
+    ys, xs = np.nonzero(a[..., 3])
+    fx, fy = np.round(xs - ax + f['ax']).astype(int), np.round(ys - ay + f['ay']).astype(int)
+    inside = (fx >= 0) & (fx < f['w']) & (fy >= 0) & (fy < f['h'])
+    gone = np.zeros(len(xs), bool)
+    gone[inside] = front[fy[inside], fx[inside]]
+    a[ys[gone], xs[gone], 3] = 0
+    return Image.fromarray(a), ax, ay
 
 
 def main(exports, anims):
@@ -259,8 +360,8 @@ def main(exports, anims):
                         # this set's anchor lands on the Brood anchor, inside the Brood layer's pixels
                         parts.append((a, l, (ref[0] - at[0] - off[0], ref[1] - at[1] - off[1])))
                     frames[s][key] = render(parts)
-        if slot == 'feet':
-            for s, got in run_boots().items():
+        if slot in ('legs', 'feet'):
+            for s, got in (run_pants() if slot == 'legs' else run_boots()).items():
                 frames[s].update(got)
         for s, got in frames.items():
             save(s, slot, got, {'tint': colour(art(f'{s}_{SWAP.get(slot, piece)}'))} if slot == 'body' else {})

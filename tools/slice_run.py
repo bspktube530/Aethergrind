@@ -34,15 +34,21 @@ def parts(a, fists):
     head = 1 + int(np.argmax(stats[1:, 4]))
     neck = np.nonzero(teal)[0].min() + 12
     yy, xx = np.mgrid[:r.shape[0], :r.shape[1]]
+    near_fist = comp[(xx - fists[0][0]) ** 2 + (yy - fists[0][1]) ** 2 < FIST_R ** 2]
+    near_arm = int(np.bincount(near_fist[near_fist > 0]).argmax())   # the patch of skin the near fist belongs to
     for i in range(1, n):
         m = comp == i
+        if stats[i, 4] < 60:   # soft specks along an outline, not a boot: they go with whatever is closest
+            continue
         if i == head or cen[i][1] < neck:
             lab[m] = HEAD
         else:
             skin = (r[m] > 200).mean() > 0.5
             lab[m] = ARMS if skin else BOOTS
             if skin:
-                for fx, fy in fists:
+                for k, (fx, fy) in enumerate(fists):
+                    if k and i == near_arm:   # the far fist's circle reaches the near elbow: that is not a hand
+                        continue
                     lab[m & ((xx - fx) ** 2 + (yy - fy) ** 2 < FIST_R ** 2)] = HANDS
     # the near sleeve is the left of the two patches of lit shirt: it stays with the arm, like on the other frames
     nt, cloth, st, cen_t = cv2.connectedComponentsWithStats((teal & (g > 85)).astype(np.uint8), connectivity=4)

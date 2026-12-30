@@ -29,7 +29,7 @@ So far: idle only.
 Generated sheets on flat magenta or green, numbered as in the sprite list. `tools/slice_batches.py` cuts them (with
 `tools/chroma.py`) into `mon_*` (monsters), `npcs`, `summons`, `weapons`, `capes` and `armor_styles` (ranged and magic sets),
 drawn by `render/painted.js`. Vector art is only the fallback when an atlas is missing.
-`boots_run.jpg` holds the running boots of the ranger and mage sets; `place_gear.py` fits them to the run frames.
+`boots_run.jpg`, `gloves_run.jpg` and `pants_run.jpg` hold the running boots, gloves and trousers of the ranger and mage sets; `place_gear.py` fits them to the run frames.
 Capes are side views: `batch35.jpg` running, `batch35_idle.jpg` standing.
 Batch 8 (Broodmother idle/walk) was cut from a phone screenshot; replace `batch08.jpg` with the original to sharpen it.
 
