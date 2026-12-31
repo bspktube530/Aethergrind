@@ -13,7 +13,7 @@ import { deposit, depositItem, depositMany, withdraw } from '../systems/stash.js
 import { takeQuest, dropQuest, boardOf, goalText } from '../systems/board.js';
 import { repOf, nextTier, buyPrice, sellPrice } from '../systems/reputation.js';
 import { learn, toggleBar, respec, maxMana, costOf, cooldownOf, points } from '../systems/abilities.js';
-import { ABILITIES } from '../data/abilities.js';
+import { ABILITIES, BAR_SIZE } from '../data/abilities.js';
 import * as updater from '../updater.js';
 import { RARITY } from '../data/rarity.js';
 import { REGIONS, REP_TIERS } from '../data/reputation.js';
@@ -573,9 +573,14 @@ export class UI {
     const sig = `${style}:${ids.join()}:${ids.map((id) => costOf(state, ABILITIES[id])).join()}`, box = $('#abilities');
     if (sig !== this.barSig) {
       this.barSig = sig;
-      box.innerHTML = ids.map((id) => `<button class="abil" data-act="cast" data-arg="${id}" aria-label="${ABILITIES[id].name}"><img src="${abilityIcon(id)}" alt=""><i></i><b class="cdnum"></b><small>${costOf(state, ABILITIES[id])}</small></button>`).join('');
+      // Always four sockets on the painted bar; an empty one opens the abilities screen.
+      box.innerHTML = Array.from({ length: BAR_SIZE }, (_, i) => {
+        const id = ids[i];
+        return id ? `<button class="abil" data-act="cast" data-arg="${id}" aria-label="${ABILITIES[id].name}"><img src="${abilityIcon(id)}" alt=""><i></i><b class="cdnum"></b><small>${costOf(state, ABILITIES[id])}</small></button>`
+          : '<button class="abil none" data-act="open" data-arg="spells" aria-label="Empty ability slot"></button>';
+      }).join('');
     }
-    for (const el of box.children) {
+    for (const el of box.querySelectorAll('[data-act="cast"]')) {
       const id = el.dataset.arg, left = g.cooldowns[id] || 0;
       const total = cooldownOf(state, ABILITIES[id]) || 1, text = left > 0 ? (left >= 10000 ? Math.ceil(left / 1000) : left >= 1000 ? Math.ceil(left / 1000) : (left / 1000).toFixed(1)) : '';
       const hgt = `${Math.min(100, Math.round((left / total) * 50) * 2)}%`;
@@ -630,11 +635,11 @@ export class UI {
     const redraw = this.dirty;
     this.key = key; this.dirty = false;
     const max = maxHp(state);
-    $('#hp').innerHTML = `${bar(state.hp / max, '#e5484d')}<span>HP ${state.hp}/${max}</span>`;
+    $('#hp').innerHTML = `${bar(state.hp / max, '#e5484d')}<span><img class="ic" src="img/icons/fx_heart.webp" alt=""> ${state.hp}/${max}</span>`;
     $('#info').innerHTML = `<b>${g.area.name}</b><span>Lv ${combatLevel(state)} · ${ico('power')} ${powerLevel(state).total}</span>`;
     $('#target').innerHTML = boss ? `<div class="boss"><b>${ico('boss')} ${boss.def.name}</b>${bar(boss.hp / boss.def.hp, '#b14bff')}<small>${Math.ceil(boss.hp)} / ${boss.def.hp}</small></div>`
       : t?.alive ? `<div><b>${t.def.name}</b>${bar(t.hp / t.def.hp, '#e5484d')}<small>${Math.ceil(t.hp)} / ${t.def.hp}</small></div>` : '';
-    $('#mp').innerHTML = `${bar(state.mana / maxMana(state), '#3f86e8')}<span>MP ${mana}/${maxMana(state)}</span>`;
+    $('#mp').innerHTML = `${bar(state.mana / maxMana(state), '#3f86e8')}<span><img class="ic" src="img/icons/fx_mana.webp" alt=""> ${mana}/${maxMana(state)}</span>`;
     const have = repOf(state), next = nextTier(state, g.area.region), prev = [...REP_TIERS].reverse().find((t) => t.at <= have)?.at || 0;
     $('#repbar').innerHTML = `<b>${ico('reputation')} ${REGIONS[g.area.region].name}</b><small>${have.toLocaleString('en-US')}${next ? ` / ${next.at.toLocaleString('en-US')}` : ''}</small>${bar(next ? (have - prev) / (next.at - prev) : 1, '#f2c14e')}`;
     this.updateFood();

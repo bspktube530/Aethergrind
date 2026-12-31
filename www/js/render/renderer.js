@@ -34,7 +34,14 @@ export class Renderer {
     this.scale = this.baseScale * (this.portrait ? (this.zoom ?? 0.84) : 1);
     this.groundY = h - Math.max(36, Math.min(h * 0.2, 150)); // room for the floor under the character
   }
-  float(x, y, text, color, big) { this.floats.push({ x, y, text, color, big, age: 0 }); if (this.floats.length > 40) this.floats.shift(); }
+  float(x, y, text, color, big, icon) { this.floats.push({ x, y, text, color, big, icon, age: 0 }); if (this.floats.length > 40) this.floats.shift(); }
+
+  // A painted icon (img/icons) drawn into the world, centred on (x, y).
+  stamp(c, name, x, y, size) {
+    this.stamps ||= {};
+    const img = (this.stamps[name] ||= Object.assign(new Image(), { src: artURL(name) }));
+    if (img.complete && img.naturalWidth) c.drawImage(img, x - size / 2, y - size / 2, size, size);
+  }
 
   // Wrapped up in web: the cocoon stands in for the hero until the stun wears off.
   cocooned() { return this.game.stunned > 0 && this.webbed === 2 && this.t >= this.webAt && hasFx(); }
@@ -57,7 +64,7 @@ export class Renderer {
       if (this.floats.length > 60) this.floats.shift();
       if (damage) monster.anim.hit = 200;
     });
-    e.on('healed', ({ amount }) => this.float(g.state.x, -90, `+${amount} hp`, '#7dff9a', true));
+    e.on('healed', ({ amount }) => this.float(g.state.x, -90, `+${amount} hp`, '#7dff9a', true, 'fx_heal'));
     e.on('rep', ({ amount, big }) => { this.float(g.state.x + (big ? 0 : 16), big ? -108 : -96, `★ +${amount}${big ? ' reputation' : ''}`, '#ffd86a', big); if (big) this.repFx = 1400; });
     e.on('waypoint', ({ waypoint }) => { this.unlockFx = { ...waypoint, age: 0 }; this.banner = { title: 'WAYPOINT UNLOCKED', sub: waypoint.name, color: '#bdf6ff', glow: '#6fe8ff', age: 0, life: 2600 }; });
     e.on('arrive', () => { this.arriveFx = 700; });
@@ -72,15 +79,15 @@ export class Renderer {
       }
     });
     e.on('monsterAttack', ({ monster }) => { monster.anim.attack = 360; monster.anim.special = null; });
-    e.on('playerHit', ({ damage }) => { if (damage) { this.playerAnim.hit = 250; this.pop('spark', 4, g.state.x + g.facing * 6, -38, 260, { k: 0.8 }); } this.float(g.state.x, -80, damage ? `-${damage}` : 'blocked', damage ? '#ff5a5a' : '#9bb0c8', !!damage); });
-    e.on('kill', ({ monster, gold, drops }) => { monster.anim.dead = 700; this.pop('dust', 4, monster.x, 3, 520, { k: monster.def.look.scale, age: -250 }); this.float(monster.x, -70, `+${gold}g`, '#ffd23f', true); this.spawnLoot(monster.x, drops, { height: -34 * monster.def.look.scale }); });
+    e.on('playerHit', ({ damage }) => { if (damage) { this.playerAnim.hit = 250; this.pop('spark', 4, g.state.x + g.facing * 6, -38, 260, { k: 0.8 }); } this.float(g.state.x, -80, damage ? `-${damage}` : 'blocked', damage ? '#ff5a5a' : '#9bb0c8', !!damage, damage ? 'fx_hit' : 'fx_block'); });
+    e.on('kill', ({ monster, gold, drops }) => { monster.anim.dead = 700; this.pop('dust', 4, monster.x, 3, 520, { k: monster.def.look.scale, age: -250 }); this.float(monster.x, -70, `+${gold}g`, '#ffd23f', true, 'coin'); this.spawnLoot(monster.x, drops, { height: -34 * monster.def.look.scale }); });
     e.on('loot', ({ x, items, chest }) => this.spawnLoot(x, items, { chest, height: -40 }));
     e.on('regionUnlocked', ({ title, sub }) => { this.banner = { title, sub, color: '#ffe27a', glow: '#ffb03c', age: 0, life: 4800 }; });
     e.on('arenaWave', ({ wave, total, boss }) => { this.banner = { title: boss ? 'FINAL WAVE' : `WAVE ${wave} / ${total}`, sub: boss ? 'The champion enters the arena' : 'Hold the line', color: boss ? '#ff9a8a' : '#ffe9a8', glow: boss ? '#ff3d2f' : '#ffb03c', age: 0, life: 2300 }; });
     e.on('arenaWon', () => { this.banner = { title: 'ARENA CLEARED', sub: 'Open the chest, then take the portal', color: '#ffe27a', glow: '#ffb03c', age: 0, life: 4200 }; });
     e.on('gathered', ({ node, id }) => { this.float(node.x, -90, `+1 ${ITEMS[id].name}`, '#d8ffb0'); this.spawnLoot(node.x, [{ id, qty: 1 }], { height: node.def.look.kind === 'tree' ? -70 : -36 }); });
     e.on('depleted', ({ node }) => this.float(node.x, -60, 'depleted', '#bbb'));
-    e.on('eat', ({ id }) => { this.float(g.state.x, -90, `+${ITEMS[id].heal} hp`, '#7dff9a', true); if (ITEMS[id].mana) this.float(g.state.x + 6, -74, `+${ITEMS[id].mana} mp`, '#6fc4ff'); });
+    e.on('eat', ({ id }) => { this.float(g.state.x, -90, `+${ITEMS[id].heal} hp`, '#7dff9a', true, 'fx_heart'); if (ITEMS[id].mana) this.float(g.state.x + 6, -74, `+${ITEMS[id].mana} mp`, '#6fc4ff', false, 'fx_mana'); });
     e.on('dodge', () => this.float(g.state.x, -92, 'DODGE!', '#7fdcff', true));
     e.on('levelup', () => { this.levelFx = 1600; });
     e.on('workhit', ({ kind }) => {
@@ -204,8 +211,12 @@ export class Renderer {
       drawMonster(c, m.def.look, { moving, special: tg?.kind || (m.anim.attack ? m.anim.special : null), t: t + m.home * 7, attack: m.anim.attack ? 1 - m.anim.attack / 420 : null, hit: m.anim.hit, rear, dead: m.alive ? 0 : 1 - m.anim.dead / 700 });
       c.restore();
       if (!m.alive) return;
-      if (m.stun > 0) for (let i = 0; i < 3; i++) { const a = t / 180 + i * 2.1; oval(c, '#fff38a', Math.cos(a) * 16 * s, -34 * s + Math.sin(a) * 5, 3, 3, null); }
+      if (m.stun > 0) this.stamp(c, 'fx_stun', Math.sin(t / 160) * 3, -40 * s - 2, 24 * Math.max(1, s));
       if (m.dots.length) for (let i = 0; i < 4; i++) { const q = (t / 700 + i / 4) % 1; c.globalAlpha = 1 - q; oval(c, m.dots[0].color, Math.sin(i * 2.6) * 14 * s, -10 - q * 30 * s, 2.5, 3.5, null); c.globalAlpha = 1; }
+      if (m.dots.length) {   // one small badge per kind of damage over time
+        const kinds = [...new Set(m.dots.map((d) => (d.color === '#9dff6a' ? 'fx_poison' : d.color === '#ff8a2a' ? 'fx_burn' : 'fx_bleed')))];
+        kinds.forEach((k, i) => this.stamp(c, k, 16 * s + 4, -26 * s - i * 13, 13));
+      }
       const y = Math.min(-40 * s - 8, -(m.def.look.h || 0) - (m.def.look.kind === 'goblin' ? 14 : 8));
       if (tg) { label(tg.dodged ? 'Dodging!' : `⚠ ${m.def.specials[tg.kind].name}`, y - 26, tg.dodged ? '#7fdcff' : '#ff5a5a', 15); }
       if (!m.def.boss) {
@@ -251,7 +262,8 @@ export class Renderer {
         if (this.t >= this.webAt) fxFrame(c, 'web', this.webbed, 0, this.webbed === 2 ? 3 : -34, { alpha: this.webbed === 2 ? 1 : 0.92 });
         label('Webbed!', -86, '#e8dcff');
       } else if (g.stunned > 0) { for (let i = 0; i < 6; i++) line(c, '#f4f0ff', 1.5, [[-16, -60 + i * 10], [16, -52 + i * 10]]); label('Webbed!', -86, '#e8dcff'); }
-      if (g.poison) label('Poisoned', -74, '#b6ff6a', 10);
+      if (g.poison) { label('Poisoned', -74, '#b6ff6a', 10); this.stamp(c, 'fx_poison', -32, -77, 14); }
+      if (g.stunned > 0) this.stamp(c, this.webbed ? 'fx_webbed' : 'fx_stun', -32, -90, 16);
       if (this.levelFx && hasFx()) fxPlay(c, 'levelup', 4, (1600 - this.levelFx) / 900, 0, -38);
       if (this.levelFx) { c.globalAlpha = this.levelFx / 1600; glow(c, '#ffe25a', 0, -35, 70); c.globalAlpha = 1; }
       if (this.rareFx) for (let i = 0; i < 14; i++) { const a = i * 0.449 + t / 500, r = 30 + ((t / 9 + i * 23) % 50); oval(c, '#ff9af5', Math.cos(a) * r, -40 + Math.sin(a) * r, 2.5, 2.5, null); }
@@ -270,13 +282,23 @@ export class Renderer {
     const dmgScale = state.settings.dmgSize || 1.35;
     for (const f of this.floats) if (f.age >= 0) at(f.x, () => {
       const life = f.huge ? 1500 : 1100, p = f.age / life;
-      if (!f.dmg) { c.globalAlpha = Math.min(1, (life - f.age) / 300); label(f.text, f.y - f.age / 28, f.color, f.big ? 15 : 11); c.globalAlpha = 1; return; }
+      if (!f.dmg) {
+        const size = f.big ? 15 : 11, y = f.y - f.age / 28;
+        c.globalAlpha = Math.min(1, (life - f.age) / 300); label(f.text, y, f.color, size);
+        if (f.icon) {   // sits just left of the words; the coin spins
+          const name = f.icon === 'coin' ? `coin_spin${Math.floor(f.age / 90) % 6}` : f.icon;
+          c.font = `800 ${size}px system-ui, sans-serif`;
+          this.stamp(c, name, -c.measureText(f.text).width / 2 - size * 0.75 - 2, y - size * 0.35, size * 1.4);
+        }
+        c.globalAlpha = 1; return;
+      }
       // Pop: tiny, overshoot to full size, settle, then drift up and fade.
       const grow = f.age < 90 ? 0.35 + (f.age / 90) * 0.9 : f.age < 220 ? 1.25 - ((f.age - 90) / 130) * 0.25 : 1;
       const size = (f.miss ? 11 : f.huge ? 21 : 14) * dmgScale * grow;
       c.globalAlpha = Math.min(1, (1 - p) * 3.2);
       c.save(); c.translate(0, f.y - Math.min(f.age, 600) / (f.huge ? 20 : 26) - (f.huge ? Math.sin(Math.min(1, f.age / 200) * Math.PI) * 6 : 0));
-      if (f.huge) { glow(c, f.color, 0, -size * 0.35, size * 1.6); c.rotate(Math.sin(f.age / 40) * Math.max(0, 1 - f.age / 260) * 0.12); }
+      if (f.huge) { glow(c, f.color, 0, -size * 0.35, size * 1.6); this.stamp(c, 'fx_crit', 0, -size * 0.35, size * 2.6); c.rotate(Math.sin(f.age / 40) * Math.max(0, 1 - f.age / 260) * 0.12); }
+      if (f.miss) this.stamp(c, 'fx_block', -size * 1.9, -size * 0.35, size * 1.5);
       c.font = `900 ${size}px system-ui, sans-serif`; c.textAlign = 'center'; c.lineJoin = 'round';
       c.lineWidth = Math.max(3, size * 0.28); c.strokeStyle = '#120b18'; c.strokeText(f.text, 0, 0);
       c.fillStyle = f.huge ? '#fff2a8' : f.color; c.fillText(f.text, 0, 0);

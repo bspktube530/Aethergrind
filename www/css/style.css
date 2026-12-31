@@ -1,7 +1,7 @@
 :root {
   --ink: #eef0f8; --muted: #a3a8bf; --bg: #10111a; --panel: #171927; --card: #202336; --line: #31354e; --accent: #f2c14e; --accent-ink: #231a05;
   --good: #5fe08a; --bad: #ff6b6b;
-  --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px); --nav: calc(56px + var(--safe-b)); --dock: 50vh;
+  --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px); --nav: calc(56px + var(--safe-b)); --dock: 50vh; --lift: 0px;
 }
 body.collapsed { --dock: var(--nav); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -31,14 +31,15 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 #side { position: fixed; top: calc(6px + var(--safe-t)); right: calc(8px + env(safe-area-inset-right, 0px)); display: flex; gap: 6px; }
 #side button { width: 52px; padding: 5px 0 3px; background: #12131ddd; }
 #side span { display: block; font-size: 10px; }
-#context { position: fixed; left: 8px; right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(var(--dock) + 6px); display: flex; justify-content: flex-end; align-items: flex-end; gap: 6px; pointer-events: none; }
+#context { position: fixed; left: 8px; right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(var(--dock) + var(--lift) + 6px); display: flex; justify-content: flex-end; align-items: flex-end; gap: 6px; pointer-events: none; }
 #context > * { pointer-events: auto; }
 #context button { background: #12131ddd; }
-#context #dodge { background: #c0293a; border-color: var(--accent); font-weight: 800; font-size: 18px; min-width: 110px; }
-#toasts { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--dock) + 66px); width: min(300px, calc(100vw - 180px)); display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none; z-index: 7; }
+#context #dodge { display: flex; flex-direction: column; align-items: center; min-height: 0; padding: 0; border: 0; background: none; font-weight: 800; font-size: 13px; text-shadow: 0 0 4px #000, 0 0 3px #000; }
+#dodge img { width: 72px; height: 72px; pointer-events: none; filter: drop-shadow(0 0 8px #ff4a5e); animation: pulse .6s ease-in-out infinite; }
+#toasts { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--dock) + var(--lift) + 66px); width: min(300px, calc(100vw - 180px)); display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none; z-index: 7; }
 .toast { background: #12131dee; border: 1px solid var(--line); border-radius: 10px; padding: 5px 11px; font-size: 12px; text-align: center; animation: rise .2s ease-out; }
 .toast.level { border-color: var(--accent); color: #ffe9a8; } .toast.loot { border-color: var(--good); } .toast.danger { border-color: var(--bad); color: #ffc0c0; }
-#xp { position: fixed; right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(var(--dock) + 66px); width: 90px; height: 0; pointer-events: none; z-index: 3; }
+#xp { position: fixed; right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(var(--dock) + var(--lift) + 66px); width: 90px; height: 0; pointer-events: none; z-index: 3; }
 .xpdrop { position: absolute; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: flex-end; font-weight: 800; font-size: 14px; text-shadow: 0 1px 2px #000, 0 0 3px #000; animation: xpdrop 1.6s linear forwards; }
 .xpdrop div { display: flex; align-items: center; gap: 3px; } .xpdrop img { width: 20px; height: 20px; filter: drop-shadow(0 0 2px #000); }
 @keyframes xpdrop { from { transform: translateY(0); } 70% { opacity: 1; } to { transform: translateY(max(-170px, -22vh)); opacity: 0; } }
@@ -72,7 +73,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 #eat img { width: 32px; height: 32px; } #eat span { display: flex; flex-direction: column; font-size: 11px; line-height: 1.2; text-align: left; } #eat .hp { color: #7dff9a; } #eat .mp { color: #7fc4ff; }
 #eat i { position: absolute; left: 28px; bottom: 1px; font-style: normal; font-size: 11px; text-shadow: 0 0 3px #000, 0 0 2px #000; }
 #context #foodpick { padding: 0; width: 26px; min-height: 0; border-radius: 0 12px 12px 0; border-left: 0; font-size: 10px; }
-#foods { right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(var(--dock) + 58px); z-index: 8; border-radius: 14px; padding: 6px; display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow-y: auto; min-width: 210px; }
+#foods { right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(var(--dock) + var(--lift) + 58px); z-index: 8; border-radius: 14px; padding: 6px; display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow-y: auto; min-width: 210px; }
 #foods button { display: flex; align-items: center; gap: 8px; text-align: left; padding: 4px 9px; } #foods img { width: 30px; height: 30px; } #foods small { display: block; font-weight: 400; font-size: 11px; }
 
 /* ability trees */
@@ -233,8 +234,8 @@ textarea { width: 100%; margin-top: 8px; background: #0006; color: var(--ink); b
   .itemcard { max-height: 96vh; }
   #tracker { position: absolute; left: 192px; top: 34px; } #tracker { max-width: 34vw; }
   #side button { min-height: 36px; width: 42px; padding: 3px 0; } #side span { display: none; }
-  #context button { min-height: 38px; } #context { bottom: calc(var(--dock) + 4px); } #toasts { width: min(300px, 36vw); }
-  #abilities .abil, #context #eat { height: 38px; } #abilities .abil { width: 38px; } #eat img { width: 24px; height: 24px; }
+  #context button { min-height: 38px; } #context { bottom: calc(var(--dock) + var(--lift) + 4px); } #toasts { width: min(300px, 36vw); }
+  #context #eat { height: 38px; } #abilities { width: 220px; } #eat img { width: 24px; height: 24px; }
   #mp .bar { height: 10px; } #mp span { line-height: 10px; }
   #repbar { position: absolute; left: 192px; top: 0; width: 160px; padding: 2px 8px 3px; } #status .bar { margin: 1px 0; } #hp .bar { height: 13px; } #hp span { line-height: 13px; }
   #sheet[data-panel=spells] { top: calc(6px + var(--safe-t)); height: auto; left: 6px; right: 6px; border-width: 1px; border-radius: 18px; z-index: 5; } #sheet[data-panel=spells] > header { display: flex; padding: 4px 12px 0; }
@@ -341,30 +342,30 @@ button.chip { font: inherit; color: inherit; background: var(--panel2, #1b1c2a);
 
 nav button { position: relative; } .navbadge { position: absolute; top: 0; right: 14%; min-width: 16px; padding: 0 4px; line-height: 16px; text-align: center; box-shadow: 0 0 0 2px #1a1420; pointer-events: none; }
 
-#loot { position: fixed; left: calc(8px + env(safe-area-inset-left, 0px)); bottom: calc(var(--dock) + 66px); width: 190px; height: 0; pointer-events: none; z-index: 6; }
+#loot { position: fixed; left: calc(8px + env(safe-area-inset-left, 0px)); bottom: calc(var(--dock) + var(--lift) + 66px); width: 190px; height: 0; pointer-events: none; z-index: 6; }
 .lootdrop { position: absolute; left: 0; bottom: 0; display: flex; align-items: center; gap: 5px; max-width: 190px; font-weight: 800; font-size: 13px; color: var(--r, #fff); text-shadow: 0 1px 2px #000, 0 0 3px #000; opacity: 0; animation: lootdrop 2.2s ease-out forwards; }
 .lootdrop img { width: 26px; height: 26px; flex: none; filter: drop-shadow(0 0 2px #000); } .lootdrop span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @keyframes lootdrop { 0% { opacity: 0; transform: translateY(0); } 15% { opacity: 1; } 65% { opacity: 1; } 100% { opacity: 0; transform: translateY(max(-150px, -20vh)); } }
 
 .isepower { display: block; font-size: .82em; text-align: center; line-height: 1.1; text-shadow: 0 1px 2px #000; }
 
-#wallet { position: fixed; left: calc(8px + env(safe-area-inset-left, 0px)); bottom: calc(var(--dock) + 6px); display: flex; gap: 6px; align-items: flex-end; z-index: 3; }
+#wallet { position: fixed; left: calc(8px + env(safe-area-inset-left, 0px)); bottom: calc(var(--dock) + var(--lift) + 6px); display: flex; gap: 6px; align-items: flex-end; z-index: 3; }
 #wallet button { background: #12131ddd; display: flex; align-items: center; gap: 4px; height: 46px; padding: 2px 8px; border-radius: 12px; font-weight: 800; font-size: 13px; position: relative; }
 #goldbox img { width: 34px; height: 34px; } #goldbox b { font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; }
 #arrowbox { display: flex; } #arrowbox #arrowshow { border-radius: 12px 0 0 12px; padding-left: 4px; } #arrowbox #arrowpick { border-radius: 0 12px 12px 0; min-width: 28px; padding: 0 6px; justify-content: center; }
 #arrowshow img { width: 32px; height: 32px; } #arrowshow b { font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; }
-#ammos { left: calc(8px + env(safe-area-inset-left, 0px)); bottom: calc(var(--dock) + 58px); z-index: 8; border-radius: 14px; padding: 6px; display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow-y: auto; min-width: 210px; }
+#ammos { left: calc(8px + env(safe-area-inset-left, 0px)); bottom: calc(var(--dock) + var(--lift) + 58px); z-index: 8; border-radius: 14px; padding: 6px; display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow-y: auto; min-width: 210px; }
 #ammos[hidden] { display: none; }
 #ammos button { display: flex; align-items: center; gap: 8px; text-align: left; padding: 4px 9px; } #ammos img { width: 30px; height: 30px; } #ammos small { display: block; font-weight: 400; font-size: 11px; } #ammos button.on { border-color: var(--accent); }
-@media (max-height: 520px) { #wallet button { height: 38px; } #goldbox img, #arrowshow img { width: 24px; height: 24px; } #ammos { bottom: calc(var(--dock) + 50px); } }
+@media (max-height: 520px) { #wallet button { height: 38px; } #goldbox img, #arrowshow img { width: 24px; height: 24px; } #ammos { bottom: calc(var(--dock) + var(--lift) + 50px); } }
 
 /* Arrows sit on the right, just above the food button; xp drops rise from higher up so the two never overlap. */
-#arrowbox { position: fixed; right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(var(--dock) + 58px); z-index: 3; }
+#arrowbox { position: fixed; right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(var(--dock) + var(--lift) + 58px); z-index: 3; }
 #arrowbox button { background: #12131ddd; display: flex; align-items: center; gap: 4px; height: 46px; padding: 2px 8px; font-weight: 800; font-size: 13px; }
 #arrowbox[hidden] { display: none; }
-#ammos { left: auto; right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(var(--dock) + 110px); }
-#xp { bottom: calc(var(--dock) + 126px); }
-@media (max-height: 520px) { #arrowbox { bottom: calc(var(--dock) + 50px); } #arrowbox button { height: 38px; } #ammos { bottom: calc(var(--dock) + 94px); } #xp { bottom: calc(var(--dock) + 100px); } }
+#ammos { left: auto; right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(var(--dock) + var(--lift) + 110px); }
+#xp { bottom: calc(var(--dock) + var(--lift) + 126px); }
+@media (max-height: 520px) { #arrowbox { bottom: calc(var(--dock) + var(--lift) + 50px); } #arrowbox button { height: 38px; } #ammos { bottom: calc(var(--dock) + var(--lift) + 94px); } #xp { bottom: calc(var(--dock) + var(--lift) + 100px); } }
 
 /* painted icons (img/icons) */
 .navic { width: 26px; height: 26px; display: block; margin: 0 auto; pointer-events: none; }
@@ -377,3 +378,31 @@ nav button:not(.on) .navic { filter: saturate(.75) brightness(.85); }
 .skillbox.soon img { filter: grayscale(.6); }
 #bosstimer .ic { width: 24px; height: 24px; }
 @media (max-height: 520px) { nav .navic { margin: 0; width: 22px; height: 22px; } }
+
+/* The four-socket ability bar (batch 119); sockets are placed as fractions of the painting. */
+#abilities { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--dock) + 3px); width: min(264px, calc(100vw - 16px)); aspect-ratio: 760 / 211; display: block; z-index: 3; background: url(../img/icons/abilitybar.webp) center / 100% 100% no-repeat; }
+#abilities .abil { position: absolute; top: 21.3%; width: 15.92%; height: 57.3%; min-height: 0; border: 0; border-radius: 6px; background: transparent; }
+#abilities .abil:nth-child(1) { left: 9.74%; } #abilities .abil:nth-child(2) { left: 31.18%; } #abilities .abil:nth-child(3) { left: 52.76%; } #abilities .abil:nth-child(4) { left: 74.21%; }
+#abilities .abil.queued { box-shadow: 0 0 10px 2px var(--accent); }
+@media (max-width: 599px) { :root { --lift: 74px; } }
+
+/* Item slot frames (batch 120): the frame is the slot's background. */
+.slot.item, .slot.item.common { border: 0; box-shadow: none; border-radius: 6px; padding: 6px; background: url(../img/icons/frame_common.webp) center / 100% 100% no-repeat; }
+.slot.item.uncommon { background-image: url(../img/icons/frame_uncommon.webp); }
+.slot.item.rare { background-image: url(../img/icons/frame_rare.webp); }
+.slot.item.epic { background-image: url(../img/icons/frame_epic.webp); }
+.slot.item.legendary { background-image: url(../img/icons/frame_legendary.webp); }
+.slot.item.unique { background-image: url(../img/icons/frame_unique.webp); }
+.slot.item.marked { background-image: url(../img/icons/frame_selected.webp); outline: 0; }
+.slot.item b { right: 6px; bottom: 4px; }
+.slot.empty { border: 0; padding: 4px; background: url(../img/icons/frame_empty.webp) center / 100% 100% no-repeat; }
+@media (orientation: landscape) and (max-height: 520px) { .doll .slot.item, .doll .slot.empty { padding: 3px; } }
+
+.repflag { width: 30px; height: 30px; vertical-align: middle; pointer-events: none; }
+.paper em .ic, .quest em .ic { margin-right: 1px; }
+.grid .slot:not(.item):not(.empty) { border: 0; background: url(../img/icons/frame_empty.webp) center / 100% 100% no-repeat; opacity: .55; }
+/* Sideways the view is short and the hero stands in the middle, so the bar sits just left of them. */
+@media (orientation: landscape) and (max-height: 520px) {
+  #abilities { left: max(112px, calc(50% - 262px)); transform: none; width: 214px; }
+  #tracker { width: max-content; }
+}

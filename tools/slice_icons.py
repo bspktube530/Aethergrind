@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Painted icon sheets (ui105..115.jpg) -> www/img/icons/*.webp and www/js/render/iconart.js."""
+"""Painted icon sheets (ui105..120.jpg) -> www/img/icons/*.webp and www/js/render/iconart.js."""
 import os
 import cv2
 import numpy as np
@@ -22,6 +22,10 @@ SHEETS = {  # batch: (columns, rows, names in reading order)
     113: (3, 3, ' '.join('passive_' + s for s in 'dmg cdr cost mana regen dr dot summon stun'.split())),
     114: (4, 4, ' '.join('ui_' + s for s in 'bag skills abilities quests bestiary menu map log portal reputation power boss lock timer sort stash'.split())),
     115: (4, 4, ' '.join('mark_' + s for s in 'new turnin chat chest board fight left right chop mine fish herb cook craft shop waystone'.split())),
+    116: (4, 4, ' '.join('fx_' + s for s in 'dodge food hit crit block heal mana heart bleed burn poison stun frozen webbed ward powerup'.split())),
+    117: (4, 3, 'coin_spin0 coin_spin1 coin_spin2 coin_spin3 coin_spin4 coin_spin5 coin_flat coin_stack coin_stacks coin_heap coin_hoard coin_pouch'),
+    118: (4, 4, ' '.join('quest_' + s for s in 'hunt wood mine fish herb boss delivery arena easy hard elite reward rep scroll done wanted'.split())),
+    120: (4, 2, ' '.join('frame_' + s for s in 'common uncommon rare epic legendary unique empty selected'.split())),
 }
 
 
@@ -79,6 +83,14 @@ def cells(img, cols, rows):
             yield part[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
 
 
+def ability_bar():
+    """Batch 119 is one wide piece: cut it out whole."""
+    img = keyed(np.array(Image.open(f'{ART}/ui119.jpg').convert('RGB')))
+    ys, xs = np.nonzero(img[..., 3] > 20)
+    bar = Image.fromarray(img[ys.min():ys.max() + 1, xs.min():xs.max() + 1])
+    bar.resize((760, round(760 * bar.height / bar.width)), Image.LANCZOS).save(f'{OUT}/abilitybar.webp', quality=90, method=6)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     made = []
@@ -88,19 +100,22 @@ def main():
             continue
         names = names.split()
         parts = list(cells(keyed(np.array(Image.open(src).convert('RGB'))), cols, rows))
+        spin = max((max(p.shape[:2]) for n, p in zip(names, parts) if n.startswith('coin_spin') and p is not None), default=0)
         for name, part in zip(names, parts):
             assert part is not None, f'{batch}: no drawing for {name}'
             im = Image.fromarray(part)
             if name.startswith('mark_'):                      # badge with a point under it: keep its shape
                 im = im.resize((96, round(96 * im.height / im.width)), Image.LANCZOS)
             else:
-                side = max(im.size)
+                side = spin if name.startswith('coin_spin') else max(im.size)
                 box = Image.new('RGBA', (side, side))
                 box.paste(im, ((side - im.width) // 2, (side - im.height) // 2))
-                im = box.resize((96, 96), Image.LANCZOS)
+                size = 160 if name.startswith('frame_') else 96    # slot frames are drawn bigger than icons
+                im = box.resize((size, size), Image.LANCZOS)
             im.save(f'{OUT}/{name}.webp', quality=90, method=6)
             made.append(name)
         assert all(p is None for p in parts[len(names):]), f'{batch}: more drawings than names'
+    ability_bar()
     with open(LIST, 'w') as f:
         f.write('// Written by tools/slice_icons.py: the icons that have a painted picture in img/icons.\n')
         f.write(f"export const ICON_ART = new Set('{' '.join(made)}'.split(' '));\n")

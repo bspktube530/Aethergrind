@@ -192,11 +192,13 @@ export function questCard(ui, id, atGiver) {
   const steps = q.steps.map((s, i) => { const have = st === 'done' ? s.count : progressOf(state, id, i); return `<li class="${have >= s.count ? 'done' : ''}">${esc(s.text)} ${have}/${s.count}</li>`; }).join('');
   const action = !atGiver ? (st === 'ready' ? `<p class="good">Return to ${NPCS[q.giver].name} to claim.</p>` : '')
     : st === 'available' ? btn('Accept', 'accept', id, 'primary') : st === 'ready' ? btn('Claim reward', 'claim', id, 'primary') : '';
-  return `<div class="card"><b>${esc(q.name)}</b> <em>${st}</em><br><small>${esc(q.intro)}</small><ul>${steps}</ul><small>Reward: ${esc(rewardText(q))}</small><div class="actions">${action}</div></div>`;
+  return `<div class="card"><b>${esc(q.name)}</b> <em>${st}</em><br><small>${esc(q.intro)}</small><ul>${steps}</ul><small>${questIcon('reward')} Reward: ${esc(rewardText(q))}</small><div class="actions">${action}</div></div>`;
 }
+const questIcon = (name, cls = 'ic') => `<img class="${cls}" src="img/icons/quest_${name}.webp" alt="">`;
+const seal = (difficulty) => questIcon(difficulty.toLowerCase());
 export function quests(ui) {
   const { state } = ui.game;
-  const paper = (q) => `<div class="card quest"><img class="icon big" src="${paperArt(q.art, q.target)}" alt=""><div class="grow"><b>${esc(goalText(q))}</b> <em>${q.difficulty}</em><br><small>${q.have}/${q.count} done</small>${bar(q.have / q.count, '#f2c14e')}<small><span class="gold">${q.gold}g</span> · ${ico('reputation')} ${q.rep} reputation</small></div></div>`;
+  const paper = (q) => `<div class="card quest"><img class="icon big" src="${paperArt(q.art)}" alt=""><div class="grow"><b>${esc(goalText(q))}</b> <em>${seal(q.difficulty)}${q.difficulty}</em><br><small>${q.have}/${q.count} done</small>${bar(q.have / q.count, '#f2c14e')}<small><span class="gold">${q.gold}g</span> · ${ico('reputation')} ${q.rep} reputation</small></div></div>`;
   const townOf = (npc) => Object.values(AREAS).find((a) => a.npcs.some((n) => n.id === npc))?.region || 'greyhaven';
   const groups = [['greyhaven', 'Greyhaven'], ['brindlewick', 'Brindlewick']].map(([region, name]) => {
     const board = allBoards(state).find(([r]) => r === region)[1].slots.filter((q) => q?.taken).map(paper).join('');
@@ -217,9 +219,9 @@ export function board(ui) {
   const papers = Array.from({ length: BOARD_SIZE }, (_, i) => {
     const q = slots[i];
     if (!q) return '<div class="pin empty" aria-label="Empty pin"><i class="nail"></i></div>';
-    return `<button class="pin paper p${i} tier${q.tier} ${q.taken ? 'taken' : ''}" data-act="paper" data-arg="${i}" aria-label="${esc(goalText(q))}"><i class="nail"></i><img src="${paperArt(q.art, q.target)}" alt=""><small>×${q.count}</small><em>${q.difficulty}</em>${q.taken ? `<span class="redx">✕</span><u>${q.have}/${q.count}</u>` : ''}</button>`;
+    return `<button class="pin paper p${i} tier${q.tier} ${q.taken ? 'taken' : ''}" data-act="paper" data-arg="${i}" aria-label="${esc(goalText(q))}"><i class="nail"></i><img src="${paperArt(q.art)}" alt=""><small>×${q.count}</small><em>${seal(q.difficulty)}${q.difficulty}</em>${q.taken ? `<span class="redx">✕</span><u>${q.have}/${q.count}</u>` : ''}</button>`;
   }).join('');
-  const detail = open ? `<div class="note"><i class="nail"></i><img src="${paperArt(open.art, open.target)}" alt=""><div><b>${esc(goalText(open))}</b>${open.taken ? `<br><small>${open.have}/${open.count} done</small>` : ''}<br><small class="pay">${open.gold} gold · ${ico('reputation')} ${open.rep} reputation</small></div>
+  const detail = open ? `<div class="note"><i class="nail"></i><img src="${paperArt(open.art)}" alt=""><div><b>${esc(goalText(open))}</b>${open.taken ? `<br><small>${open.have}/${open.count} done</small>` : ''}<br><small class="pay">${questIcon('reward')} ${open.gold} gold · ${ico('reputation')} ${open.rep} reputation</small></div>
     <div class="actions">${open.taken ? btn('Give up', 'dropquest', ui.paper) : btn('Take quest', 'takequest', ui.paper, 'primary')}${btn('Back', 'paper', '')}</div></div>` : '';
   return `<header><b>Quest Board</b><small id="boardclock">${clock}</small><button class="x" data-act="back" aria-label="Close">✕</button></header><div class="pins">${papers}</div>${detail}`;
 }
@@ -229,8 +231,8 @@ export function rep(ui) {
   return Object.entries(REGIONS).map(([id, r]) => {
     const have = repOf(state, id), next = nextTier(state, id);
     const prev = [...REP_TIERS].reverse().find((t) => t.at <= have)?.at || 0;
-    const tiers = REP_TIERS.map((t) => `<div class="tier ${have >= t.at ? 'open' : ''}"><b>${t.at.toLocaleString('en-US')}</b><span>${esc(t.text)}</span><i>${have >= t.at ? '✓' : ico('lock')}</i></div>`).join('');
-    return `<div class="card"><b class="zonename">${ico('reputation')} ${r.name}</b><br><small class="dim">${r.note}</small><div class="repbig">${have.toLocaleString('en-US')}</div>${bar(next ? (have - prev) / (next.at - prev) : 1, '#f2c14e')}<small>${next ? `${(next.at - have).toLocaleString('en-US')} to the next reward` : 'Every reward unlocked'}</small></div>${tiers}
+    const tiers = REP_TIERS.map((t) => `<div class="tier ${have >= t.at ? 'open' : ''}"><b>${t.at.toLocaleString('en-US')}</b><span>${esc(t.text)}</span><i>${have >= t.at ? questIcon('done') : ico('lock')}</i></div>`).join('');
+    return `<div class="card"><b class="zonename">${questIcon('rep', 'repflag')} ${r.name}</b><br><small class="dim">${r.note}</small><div class="repbig">${have.toLocaleString('en-US')}</div>${bar(next ? (have - prev) / (next.at - prev) : 1, '#f2c14e')}<small>${next ? `${(next.at - have).toLocaleString('en-US')} to the next reward` : 'Every reward unlocked'}</small></div>${tiers}
       <p class="dim">Earn reputation from quests (a lot), and a little from every kill, gather, cook and craft. Harder targets give more.</p>`;
   }).join('');
 }
