@@ -159,7 +159,7 @@ function drawDock(c, xa, xb, t) {
 
 export function drawGround(c, area, camX, w, bottom, t) {
   const th = THEMES[area.theme];
-  const DEEP = { town: '#4a2f1f', forest: '#4a2f1f', nest: '#2a232b' };      // carries the painted soil on downwards
+  const DEEP = { town: '#4a2f1f', forest: '#4a2f1f', nest: '#2a232b', arena: '#725e4b', frontier: '#663e28', warcamp: '#2e2622' };      // carries the painted soil on downwards
   if (paintedGround(c, area.theme, camX, w, bottom, DEEP[area.theme])) return;
   c.fillStyle = th.dirt; c.fillRect(0, 0, w, bottom);
   c.fillStyle = th.grass; c.fillRect(0, -6, w, 14);
@@ -336,7 +336,6 @@ function kingsHall(c, camX, t) {      // the Goblin King's hall (no painted vers
 
 export function drawProps(c, area, camX, w, t) {
   if (hasWorld()) {      // painted buildings and clutter; the vector versions below are the fallback
-    if (area.theme === 'frontier') palisade(c, camX, w);
     worldProps(c, area, camX, w, t);
     return;
   }

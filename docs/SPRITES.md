@@ -65,4 +65,5 @@ reeds and goblin tent. `scenery01..10.jpg` sheets are 4x2; the later ones vary (
 the order town, forest, nest, arena, frontier, pit, bog, warcamp. `render/bg.js` draws them: add a theme to `PLACE`
 and `HAVE` there (and its deep soil colour in `scenery.js`) when its pictures arrive. Sky, far and middle are
 mirrored on every other repeat; the ground repeats exactly every half sheet.
-In so far: town, forest, nest (73-84). The arena's sky and far wall (85-86) wait for the stands and ground (87-88).
+In so far: town, forest, nest, arena, frontier and warcamp (73-92, 101-104). Pit (93-96) and bog (97-100) still to come.
+`spare_snow_*.jpg` and `spare_dusk_sky.jpg` in `tools/art/batches` are not tied to an area yet.
