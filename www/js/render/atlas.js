@@ -66,10 +66,22 @@ export function stripped(a, name, base, parts, only = false) {
 }
 
 // Draw one frame with its anchor at (0,0). `src` is an optional recoloured canvas from tinted().
+// The run drawings have longer legs than the rest of the hero, so below the hip they are pressed down to match
+// (and everything above comes down with them). Set `c.squash` while drawing the hero; only run frames react.
+export const RUN_SQUASH = { hip: -30, k: 0.77 };      // game units
+export const squashY = (y, s = RUN_SQUASH) => (y >= s.hip ? y * s.k : y - s.hip * (1 - s.k));
+
 export function drawFrame(c, a, name, src) {
   const f = a.frames[name];
   if (!f) return null;
   const u = a.unit;
+  if (c.squash && name.startsWith('sprint_')) {
+    const s = c.squash, cut = Math.max(0, Math.min(f.h, Math.round(f.ay + s.hip / u)));
+    const img = src || a.img, sx = src ? 0 : f.x, sy = src ? 0 : f.y, y0 = -f.ay * u, mid = y0 + cut * u;
+    if (cut > 0) c.drawImage(img, sx, sy, f.w, cut, -f.ax * u, squashY(y0, s), f.w * u, cut * u + 0.3);
+    if (cut < f.h) c.drawImage(img, sx, sy + cut, f.w, f.h - cut, -f.ax * u, squashY(mid, s), f.w * u, (f.h - cut) * u * s.k);
+    return f;
+  }
   if (src) c.drawImage(src, 0, 0, f.w, f.h, -f.ax * u, -f.ay * u, f.w * u, f.h * u);
   else c.drawImage(a.img, f.x, f.y, f.w, f.h, -f.ax * u, -f.ay * u, f.w * u, f.h * u);
   return f;
@@ -77,26 +89,26 @@ export function drawFrame(c, a, name, src) {
 
 // Only the pixels of `src` (a frame-sized canvas, anchored like frame `f`) that lie inside a hood's outline:
 // the hair stays under the hood. `paint(ctx)` draws the hood in game units with (0,0) at the frame's anchor.
-export function insideHood(f, unit, src, paint) {
+const HOOD_DARK = '#140d1b';
+
+// Inside the hood is black, so no face shows: every clear pixel of the hood frame `f` that has hood above it and on
+// both sides, down to the chin. `paint(ctx)` draws the hood in game units with (0,0) at the frame's anchor.
+export function hoodShadow(f, unit, paint) {
   const m = document.createElement('canvas'); m.width = f.w; m.height = f.h;
   const x = m.getContext('2d', { willReadFrequently: true });
   x.translate(f.ax, f.ay); x.scale(1 / unit, 1 / unit); paint(x);
-  const d = x.getImageData(0, 0, f.w, f.h).data, pts = [];
-  for (let y = 0; y < f.h; y++) {   // the hood's outer edges, row by row
-    let first = -1, last = -1;
-    for (let i = 0; i < f.w; i++) if (d[(y * f.w + i) * 4 + 3] > 60) { if (first < 0) first = i; last = i; }
-    if (first >= 0) pts.push([first, y], [last + 1, y + 1]);
-  }
-  // keep everything inside the convex outline of those edges, which covers the face opening
-  pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
-  const turn = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
-  const half = (list) => { const h = []; for (const p of list) { while (h.length > 1 && turn(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop(); h.push(p); } h.pop(); return h; };
-  const hull = [...half(pts), ...half([...pts].reverse())];
+  const d = x.getImageData(0, 0, f.w, f.h).data;
   x.setTransform(1, 0, 0, 1, 0, 0);
   x.clearRect(0, 0, f.w, f.h);
-  x.beginPath(); for (const [px, py] of hull) x.lineTo(px, py); x.closePath(); x.fill();
-  x.globalCompositeOperation = 'source-in';
-  x.drawImage(src, 0, 0);
+  x.fillStyle = HOOD_DARK;
+  const solid = (i, y) => d[(y * f.w + i) * 4 + 3] > 60;
+  const chin = f.head ? Math.min(f.h, Math.round(f.ay + f.head[1] + f.head[3] * 1.0)) : f.h;
+  const under = new Uint8Array(f.w);
+  for (let y = 0; y < chin; y++) {
+    let first = -1, last = -1;
+    for (let i = 0; i < f.w; i++) if (solid(i, y)) { if (first < 0) first = i; last = i; under[i] = 1; }
+    for (let i = first + 1; i < last; i++) if (under[i] && !solid(i, y)) x.fillRect(i, y, 1, 1);
+  }
   return m;
 }
 

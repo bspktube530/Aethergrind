@@ -34,6 +34,9 @@ export class Renderer {
   }
   float(x, y, text, color, big) { this.floats.push({ x, y, text, color, big, age: 0 }); if (this.floats.length > 40) this.floats.shift(); }
 
+  // Wrapped up in web: the cocoon stands in for the hero until the stun wears off.
+  cocooned() { return this.game.stunned > 0 && this.webbed === 2 && this.t >= this.webAt && hasFx(); }
+
   // A small painted effect in the world: name, how many frames, where, how long.
   pop(name, frames, x, y, life = 320, more = {}) {
     if (hasFx()) this.effects.push({ kind: 'impact', name, frames, x, y, age: 0, life, ...more });
@@ -90,7 +93,7 @@ export class Renderer {
       monster.anim.attack = 420;
       monster.anim.special = kind;
       const webbed = kind === 'web' && monster.def.look.kind !== 'goblin';
-      if (webbed && !dodged) this.webbed = monster.def.specials.web.name === 'Net Throw' ? 1 : 2;      // net, or cocoon
+      if (webbed && !dodged) { this.webbed = monster.def.specials.web.name === 'Net Throw' ? 1 : 2; this.webAt = this.t + 260; }      // net, or cocoon, once it lands
       if (kind === 'web' && !webbed && !dodged) this.webbed = 0;
       if (kind === 'slam') this.pop('dust', 4, monster.x - 30, 4, 600, { k: 1.6 });
       if (kind === 'web' && monster.def.look.kind === 'goblin') this.quake = 250;
@@ -234,7 +237,7 @@ export class Renderer {
       if (this.arriveFx) { c.globalAlpha = this.arriveFx / 700; glow(c, '#bdf6ff', 0, -34, 90 - this.arriveFx / 14); c.globalAlpha = 1; }
       const pa = this.playerAnim, work = g.moving ? null : this.workKind();
       this.workBeat(work, t);
-      drawHero(c, state.equipment, { t, facing: g.facing, moving: g.moving, attack: pa.attack ? 1 - pa.attack / 360 : null, casting: pa.cast ? pa.castColor : null,
+      if (!this.cocooned()) drawHero(c, state.equipment, { t, facing: g.facing, moving: g.moving, attack: pa.attack ? 1 - pa.attack / 360 : null, casting: pa.cast ? pa.castColor : null,
         gather: g.moving ? null : work, cutouts: state.settings.cutouts, lich: g.buffs.some((b) => b.lich) });
       if (g.ward) { c.globalAlpha = 0.45 + Math.sin(t / 200) * 0.1; oval(c, '#0000', 0, -30, 24, 36, g.ward.color); glow(c, g.ward.color, 0, -30, 34); c.globalAlpha = 1; }
       g.buffs.forEach((b, i) => { if (!b.lich) { c.globalAlpha = 0.6; oval(c, '#0000', 0, 1, 18 + i * 6 + Math.sin(t / 200) * 2, 4 + i, b.color); c.globalAlpha = 1; } });
@@ -243,7 +246,7 @@ export class Renderer {
     });
     at(state.x, () => {
       if (g.stunned > 0 && this.webbed && hasFx()) {
-        fxFrame(c, 'web', this.webbed, 0, this.webbed === 2 ? 3 : -34, { alpha: 0.92 });
+        if (this.t >= this.webAt) fxFrame(c, 'web', this.webbed, 0, this.webbed === 2 ? 3 : -34, { alpha: this.webbed === 2 ? 1 : 0.92 });
         label('Webbed!', -86, '#e8dcff');
       } else if (g.stunned > 0) { for (let i = 0; i < 6; i++) line(c, '#f4f0ff', 1.5, [[-16, -60 + i * 10], [16, -52 + i * 10]]); label('Webbed!', -86, '#e8dcff'); }
       if (g.poison) label('Poisoned', -74, '#b6ff6a', 10);

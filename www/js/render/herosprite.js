@@ -6,7 +6,7 @@
 // New sheets: add frames/anims to a sheet config, run the slicer, and map them in `pickFrame` below.
 import { ITEMS } from '../data/items.js';
 import { shape, oval, line, glow } from './draw.js';
-import { atlas, drawFrame, animFrame, tinted, armoured, bareHead, stripped, insideHood } from './atlas.js';
+import { atlas, drawFrame, animFrame, tinted, armoured, bareHead, stripped, hoodShadow, squashY, RUN_SQUASH } from './atlas.js';
 import { armorSprite, isHood, drawFit, ARMOR_IDS } from './armorsprites.js';
 import { drawWeapon } from './weapons.js';
 import { head, offhand, workPose, weaponFx } from './sprites.js';
@@ -57,7 +57,7 @@ export function bodyVariant(equipment, pick, cutouts) {
     if (!id) continue;
     const own = atlas(CUSTOM_GEAR[id]);
     if (own?.ready && own.frames[pick.name]) art[slot] = own;
-    // a hood does not replace the head: the face shows through it (drawHero keeps the hair inside)
+    // without cut-outs a hood keeps its slot's body part here: drawHero blacks out the face itself
     if ((art[slot] || cutouts) && !(slot === 'head' && isHood(id) && !cutouts)) hidden.push(part);
   }
   return { art, hidden, bare: !!cutouts && !pick.lich };
@@ -99,7 +99,15 @@ function pickFrame(A, pose, style, hasWeapon) {
   return { name: animFrame(moving ? anims.run : anims.idle, t), run: moving, weapon: { angle: carry, near: { melee: 1.45, ranged: 0, magic: 1.5708 }[style] }, carry: true };   // carried blade / staff points the way the hero faces
 }
 
+const faces = new Map();      // the blacked-out hood opening, worked out once per frame and hood
+
 export function drawHeroRaster(c, equipment, pose) {
+  c.squash = null;
+  drawBody(c, equipment, pose);
+  c.squash = null;
+}
+
+function drawBody(c, equipment, pose) {
   const A0 = atlas('hero'), u = A0.unit, { t, moving } = pose;
   const w = equipment.weapon && ITEMS[equipment.weapon];
   const eq = (slot) => equipment[slot] && ITEMS[equipment[slot]].look;
@@ -108,8 +116,13 @@ export function drawHeroRaster(c, equipment, pose) {
   wasLich = !!pose.lich;
   const pick = pickFrame(A0, pose, style, !!w);
   const A = pick.atlas ? atlas(pick.atlas) : A0;
-  const f = A.frames[pick.name];
-  if (!f) return;
+  const raw = A.frames[pick.name];
+  if (!raw) return;
+  // on the run frames the legs are shortened while drawing, so the points things hang on move with them
+  const squash = pick.atlas === 'hero_run';
+  const down = (p) => p && [p[0], squashY(p[1] * u) / u, ...p.slice(2)];
+  const f = squash ? { ...raw, head: down(raw.head), hand: down(raw.hand), hand2: down(raw.hand2) } : raw;
+  c.squash = squash ? RUN_SQUASH : null;
   const { art, hidden, bare } = bodyVariant(equipment, pick, pose.cutouts);
 
   if (moving) for (let i = 0; i < 3; i++) { const q = (t / 330 + i / 3) % 1; c.globalAlpha = 0.45 * (1 - q); oval(c, '#e8dcc0', -10 - q * 20, -2 - q * 6, 2 + q * 5, 1.5 + q * 3, null); c.globalAlpha = 1; }
@@ -191,15 +204,22 @@ export function drawHeroRaster(c, equipment, pose) {
       c.restore();
     }
   };
-  // under a hood the head is drawn on its own, trimmed to the hood's outline
+  // under a hood the head is left out and the opening is black
   const hood = !bare && !pick.lich && isHood(equipment.head) && atlas('armor')?.ready;
-  const paintHood = (x) => {
+  const paintHood = (x, y = hy) => {
     if (art.head) drawFrame(x, art.head, pick.name);
-    else if (hd) drawFit(x, 'armor', armorSprite(equipment.head, 'worn'), hx, hy + hd[3] * u * 0.1 + 3, hd[2] * u * 1.27, hd[2] * u * 1.27);
+    else if (hd) drawFit(x, 'armor', armorSprite(equipment.head, 'worn'), hx, y + hd[3] * u * 0.1 + 3, hd[2] * u * 1.27, hd[2] * u * 1.27);
   };
-  const face = hood && insideHood(f, u, stripped(A, pick.name, src, [PARTS.head], true), paintHood);
+  let face = null;
+  if (hood) {
+    const key = `${pick.name} ${equipment.head} ${art.head ? 'a' : 'b'}`;
+    // worked out on the unshortened frame, then drawn (and shortened) like any other layer
+    if (!faces.has(key)) faces.set(key, hoodShadow(raw, u, (x) => paintHood(x, raw.head ? raw.head[1] * u : -55)));
+    face = faces.get(key);
+  }
   if (hood) src = stripped(A, pick.name, src, [PARTS.head]);
   drawFrame(c, A, pick.name, src);
+  if (face) drawFrame(c, A, pick.name, face);      // behind the chest plate and collar
   if (art.hands) gloves('far');   // the far glove sits behind the torso and chest plate: only the corner that sticks out shows
   if (art.body) {
     drawFrame(c, art.body, pick.name);   // the plate body covers the arms
@@ -207,7 +227,6 @@ export function drawHeroRaster(c, equipment, pose) {
     if (over.length) drawFrame(c, A, pick.name, stripped(A, pick.name, src, over, true));
   }
   if (art.feet) drawFrame(c, art.feet, pick.name);
-  if (face) drawFrame(c, A, pick.name, face);
   gloves(art.hands ? 'near' : undefined);
   if (held && offHand) {
     drawOff();

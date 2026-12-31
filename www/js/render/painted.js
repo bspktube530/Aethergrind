@@ -35,6 +35,9 @@ function monsterFrame(a, anim) {
   return `idle_${Math.floor(anim.t / 260) % 4}`;
 }
 
+// These drawings stand at an angle, one foot higher than the other: set them down a little into their shadow.
+const SINK = 3.5;
+
 // Feet at (0,0), facing right, in game units (the look's own height, no further scaling).
 export function paintedMonster(c, look, anim) {
   const a = atlas(`mon_${look.sprite}`);
@@ -42,7 +45,7 @@ export function paintedMonster(c, look, anim) {
   const f = a.frames[monsterFrame(a, anim)];
   const u = a.unit * (look.h / a.height);
   const img = look.tint ? tintedSheet(a, look.tint) : a.img;
-  const blit = () => c.drawImage(img, f.x, f.y, f.w, f.h, -f.ax * u, -f.ay * u, f.w * u, f.h * u);
+  const blit = () => c.drawImage(img, f.x, f.y, f.w, f.h, -f.ax * u, -f.ay * u + SINK, f.w * u, f.h * u);
   c.save();
   if (anim.dead > 0.6) c.globalAlpha = Math.max(0, (1 - anim.dead) / 0.4);
   blit();
@@ -61,14 +64,21 @@ export function monsterSize(look) {
 
 export function paintedNpc(c, id, t, seed) {
   const a = atlas('npcs');
-  return !!(a?.ready && drawFrame(c, a, `${id}_${Math.floor(t / 320 + seed) % 4}`));
+  if (!a?.ready) return false;
+  c.save(); c.translate(0, SINK);
+  const done = drawFrame(c, a, `${id}_${Math.floor(t / 320 + seed) % 4}`);
+  c.restore();
+  return !!done;
 }
 
 export function paintedSummon(c, s, t) {
   const a = atlas('summons');
   if (!a?.ready) return false;
   const name = s.swing ? `${s.kind}_attack_${Math.min(3, Math.floor((1 - s.swing / 300) * 4))}` : `${s.kind}_walk_${s.moving ? Math.floor(t / 120) % 4 : 0}`;
-  return !!drawFrame(c, a, name);
+  c.save(); c.translate(0, SINK);
+  const done = drawFrame(c, a, name);
+  c.restore();
+  return !!done;
 }
 
 // A held item with its grip at (0,0), pointing up. Bows get their string here, pulled back while drawing.
