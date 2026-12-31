@@ -58,3 +58,11 @@ reeds and goblin tent. `scenery01..10.jpg` sheets are 4x2; the later ones vary (
 - spark (you are hit), dust (kills, boss slams), chips/sparks/splash/leaves (gathering), levelup, beam (rare loot,
   tinted by rarity).
 - web_0 ball (projectile), web_1 net (Net Throw), web_2 cocoon (webbed by a spider).
+
+## Painted backgrounds (`www/img/bg`)
+
+`tools/slice_bg.py` turns `tools/art/batches/bg73..104.jpg` into `<theme>_{sky,far,mid,ground}.webp`, four per area in
+the order town, forest, nest, arena, frontier, pit, bog, warcamp. `render/bg.js` draws them: add a theme to `PLACE`
+and `HAVE` there (and its deep soil colour in `scenery.js`) when its pictures arrive. Sky, far and middle are
+mirrored on every other repeat; the ground repeats exactly every half sheet.
+In so far: town, forest, nest (73-84). The arena's sky and far wall (85-86) wait for the stands and ground (87-88).

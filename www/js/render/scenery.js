@@ -2,6 +2,7 @@
 import { shape, oval, line, limb, glow, web, OUTLINE } from './draw.js';
 import { pix, drawPix, swapped, isGreen, isOrange } from './pixart.js';
 import { place, hasWorld, worldProps, signpost } from './world.js';
+import { paintedBackdrop, paintedGround } from './bg.js';
 
 const noise = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
 const THEMES = {
@@ -17,6 +18,7 @@ const THEMES = {
 
 export function drawBackdrop(c, theme, camX, w, top, t) {
   const th = THEMES[theme];
+  if (paintedBackdrop(c, theme, camX, w, top)) return;
   const g = c.createLinearGradient(0, top, 0, 0);
   g.addColorStop(0, th.sky[0]); g.addColorStop(1, th.sky[1]);
   c.fillStyle = g; c.fillRect(0, top, w, -top);
@@ -157,6 +159,8 @@ function drawDock(c, xa, xb, t) {
 
 export function drawGround(c, area, camX, w, bottom, t) {
   const th = THEMES[area.theme];
+  const DEEP = { town: '#4a2f1f', forest: '#4a2f1f', nest: '#2a232b' };      // carries the painted soil on downwards
+  if (paintedGround(c, area.theme, camX, w, bottom, DEEP[area.theme])) return;
   c.fillStyle = th.dirt; c.fillRect(0, 0, w, bottom);
   c.fillStyle = th.grass; c.fillRect(0, -6, w, 14);
   c.fillStyle = th.path; c.fillRect(0, 6, w, 22);
