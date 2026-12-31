@@ -28,7 +28,7 @@ import { chanceText, rarityName } from '../systems/loot.js';
 import { iconURL, skillIcon, abilityIcon, paperArt } from '../render/icons.js';
 import { drawMonster, drawNpc } from '../render/sprites.js';
 import { monsterSize } from '../render/painted.js';
-import { esc, btn, bar } from './dom.js';
+import { esc, btn, ico, bar } from './dom.js';
 export { map } from './worldmap.js';
 
 const icon = (id, cls = 'icon') => `<img class="${cls}" src="${iconURL(id)}" alt="">`;
@@ -121,7 +121,7 @@ export function bag(ui) {
   const cells = state.inventory.map((it, i) => (it ? cell(it.id, it.qty, 'select', i, `data-slot="${i}"`) : `<div class="slot" data-slot="${i}"></div>`)).join('');
   return `<div class="power"><span>POWER LEVEL</span><b>${p.total}</b><small>gear ${p.gear} + ${STYLE_NAMES[p.style].toLowerCase()} skills ${p.skills}</small></div>
     <div class="items"><div class="dollcol"><div class="doll">${doll}${ammo}${foods}</div><small>Max hit <b>${s.maxHit}</b> · Def <b>+${defenceBonus(state)}</b><br>Mana ${maxMana(state)} · +${manaRegen(state)}/s<br><span class="dim">Food slots: pick food in your bag, then Food slot.</span></small></div>
-    <div class="bagcol"><div class="baghead"><small><span class="gold">${state.gold}g</span> · ${state.inventory.filter(Boolean).length}/${state.inventory.length}</small>${btn('⇅ Sort', 'sort', '', 'mini')}</div><div class="grid">${cells}</div></div></div>`;
+    <div class="bagcol"><div class="baghead"><small><span class="gold">${state.gold}g</span> · ${state.inventory.filter(Boolean).length}/${state.inventory.length}</small>${btn(`${ico('sort')} Sort`, 'sort', '', 'mini')}</div><div class="grid">${cells}</div></div></div>`;
 }
 
 function unlocks(state, skill) {
@@ -147,14 +147,14 @@ export function skills(ui) {
   const { state } = ui.game;
   if (ui.openSkill) {
     const id = ui.openSkill, sk = SKILLS[id], mine = level(state, id);
-    const rows = unlocks(state, id).map(([l, name, img]) => `<div class="row ${mine >= l ? '' : 'dim'}"><b class="lvl">${l}</b><img class="icon" src="${img}" alt=""><div class="grow">${esc(name)}</div>${mine >= l ? '<span class="good">✓</span>' : '🔒'}</div>`).join('');
+    const rows = unlocks(state, id).map(([l, name, img]) => `<div class="row ${mine >= l ? '' : 'dim'}"><b class="lvl">${l}</b><img class="icon" src="${img}" alt=""><div class="grow">${esc(name)}</div>${mine >= l ? '<span class="good">✓</span>' : ico('lock')}</div>`).join('');
     return `${btn('‹ All skills', 'skill', '')}<div class="row"><img class="icon" src="${skillIcon(id)}" alt=""><div class="grow"><b style="color:${sk.color}">${sk.name}</b> ${mine}/99<br><small>${sk.how}</small></div></div>${rows}`;
   }
   const cells = Object.entries(SKILLS).map(([id, sk]) => {
     const p = xpProgress(state, id);
     return `<button class="skillbox" data-act="skill" data-arg="${id}" data-hold="${id}" aria-label="${sk.name} level ${p.level}"><img src="${skillIcon(id)}" alt="" draggable="false"><b><span>${p.level}</span>/99</b>${bar(p.ratio, sk.color)}</button>`;
   }).join('');
-  const planned = PLANNED_SKILLS.map((n) => `<div class="skillbox soon"><b>🔒</b><small>${n}</small></div>`).join('');
+  const planned = PLANNED_SKILLS.map((n) => `<div class="skillbox soon"><img src="${skillIcon(n.toLowerCase())}" alt=""><small>${n}</small></div>`).join('');
   return `<div class="skillgrid">${cells}${planned}</div><p class="dim">Combat level ${combatLevel(state)} · Tap a skill for unlocks, hold it for XP.</p>`;
 }
 
@@ -196,7 +196,7 @@ export function questCard(ui, id, atGiver) {
 }
 export function quests(ui) {
   const { state } = ui.game;
-  const paper = (q) => `<div class="card quest"><img class="icon big" src="${paperArt(q.art, q.target)}" alt=""><div class="grow"><b>${esc(goalText(q))}</b> <em>${q.difficulty}</em><br><small>${q.have}/${q.count} done</small>${bar(q.have / q.count, '#f2c14e')}<small><span class="gold">${q.gold}g</span> · ★ ${q.rep} reputation</small></div></div>`;
+  const paper = (q) => `<div class="card quest"><img class="icon big" src="${paperArt(q.art, q.target)}" alt=""><div class="grow"><b>${esc(goalText(q))}</b> <em>${q.difficulty}</em><br><small>${q.have}/${q.count} done</small>${bar(q.have / q.count, '#f2c14e')}<small><span class="gold">${q.gold}g</span> · ${ico('reputation')} ${q.rep} reputation</small></div></div>`;
   const townOf = (npc) => Object.values(AREAS).find((a) => a.npcs.some((n) => n.id === npc))?.region || 'greyhaven';
   const groups = [['greyhaven', 'Greyhaven'], ['brindlewick', 'Brindlewick']].map(([region, name]) => {
     const board = allBoards(state).find(([r]) => r === region)[1].slots.filter((q) => q?.taken).map(paper).join('');
@@ -219,7 +219,7 @@ export function board(ui) {
     if (!q) return '<div class="pin empty" aria-label="Empty pin"><i class="nail"></i></div>';
     return `<button class="pin paper p${i} tier${q.tier} ${q.taken ? 'taken' : ''}" data-act="paper" data-arg="${i}" aria-label="${esc(goalText(q))}"><i class="nail"></i><img src="${paperArt(q.art, q.target)}" alt=""><small>×${q.count}</small><em>${q.difficulty}</em>${q.taken ? `<span class="redx">✕</span><u>${q.have}/${q.count}</u>` : ''}</button>`;
   }).join('');
-  const detail = open ? `<div class="note"><i class="nail"></i><img src="${paperArt(open.art, open.target)}" alt=""><div><b>${esc(goalText(open))}</b>${open.taken ? `<br><small>${open.have}/${open.count} done</small>` : ''}<br><small class="pay">${open.gold} gold · ★ ${open.rep} reputation</small></div>
+  const detail = open ? `<div class="note"><i class="nail"></i><img src="${paperArt(open.art, open.target)}" alt=""><div><b>${esc(goalText(open))}</b>${open.taken ? `<br><small>${open.have}/${open.count} done</small>` : ''}<br><small class="pay">${open.gold} gold · ${ico('reputation')} ${open.rep} reputation</small></div>
     <div class="actions">${open.taken ? btn('Give up', 'dropquest', ui.paper) : btn('Take quest', 'takequest', ui.paper, 'primary')}${btn('Back', 'paper', '')}</div></div>` : '';
   return `<header><b>Quest Board</b><small id="boardclock">${clock}</small><button class="x" data-act="back" aria-label="Close">✕</button></header><div class="pins">${papers}</div>${detail}`;
 }
@@ -229,8 +229,8 @@ export function rep(ui) {
   return Object.entries(REGIONS).map(([id, r]) => {
     const have = repOf(state, id), next = nextTier(state, id);
     const prev = [...REP_TIERS].reverse().find((t) => t.at <= have)?.at || 0;
-    const tiers = REP_TIERS.map((t) => `<div class="tier ${have >= t.at ? 'open' : ''}"><b>${t.at.toLocaleString('en-US')}</b><span>${esc(t.text)}</span><i>${have >= t.at ? '✓' : '🔒'}</i></div>`).join('');
-    return `<div class="card"><b class="zonename">★ ${r.name}</b><br><small class="dim">${r.note}</small><div class="repbig">${have.toLocaleString('en-US')}</div>${bar(next ? (have - prev) / (next.at - prev) : 1, '#f2c14e')}<small>${next ? `${(next.at - have).toLocaleString('en-US')} to the next reward` : 'Every reward unlocked'}</small></div>${tiers}
+    const tiers = REP_TIERS.map((t) => `<div class="tier ${have >= t.at ? 'open' : ''}"><b>${t.at.toLocaleString('en-US')}</b><span>${esc(t.text)}</span><i>${have >= t.at ? '✓' : ico('lock')}</i></div>`).join('');
+    return `<div class="card"><b class="zonename">${ico('reputation')} ${r.name}</b><br><small class="dim">${r.note}</small><div class="repbig">${have.toLocaleString('en-US')}</div>${bar(next ? (have - prev) / (next.at - prev) : 1, '#f2c14e')}<small>${next ? `${(next.at - have).toLocaleString('en-US')} to the next reward` : 'Every reward unlocked'}</small></div>${tiers}
       <p class="dim">Earn reputation from quests (a lot), and a little from every kill, gather, cook and craft. Harder targets give more.</p>`;
   }).join('');
 }
@@ -251,7 +251,7 @@ export function spells(ui) {
     return `<button class="tn ${a.passive ? 'pas' : ''} ${has ? 'has' : ''} ${can ? 'can' : ''} ${ui.ability === a.id ? 'picked' : ''} ${onBar ? 'onbar' : ''}" style="left:${x}%;top:${y}px;--c:${a.color}" data-act="ability" data-arg="${a.id}" aria-label="${esc(a.name)}"><img src="${abilityIcon(a.id)}" alt=""></button>${a.passive ? '' : `<span class="tl" style="left:${x}%;top:${y + 27}px">${esc(a.name)}</span>`}`;
   }).join('');
   const sel = ui.ability && ABILITIES[ui.ability]?.tree === tree ? ABILITIES[ui.ability] : null;
-  let detail = '<div class="card tdetail dim"><small>Tap an icon to read it. Lines show what unlocks what: diamonds are passives, round icons are abilities you can cast.</small></div>';
+  let detail = '<div class="card tdetail dim"><small>Tap an icon to read it. Lines show what unlocks what: round medallions are passives, square tiles are abilities you can cast.</small></div>';
   if (sel) {
     const has = learned(state, sel.id), can = canLearn(state, sel.id), open = !sel.parent || learned(state, sel.parent);
     const facts = sel.passive ? `Passive · ${sel.path}` : `${sel.path} · ${costOf(state, sel)} mana · ${(cooldownOf(state, sel) / 1000).toFixed(cooldownOf(state, sel) % 1000 ? 1 : 0)}s cooldown`;
@@ -365,7 +365,7 @@ export function settings(ui) {
   const slider = (key, label) => `<label>${label}<input type="range" min="0" max="1" step="0.05" value="${s[key]}" data-volume="${key}"></label>`;
   const dmg = `<label>Damage numbers: small ↔ large<input type="range" min="1" max="2.2" step="0.1" value="${s.dmgSize || 1.35}" data-dmg="dmgSize"></label>`;
   return `${slider('sfx', 'Sound effects')}${slider('music', 'Music')}${dmg}
-    <div class="actions wrap">${btn('★ Reputation', 'open', 'rep')}${btn(`Auto-hunt: ${s.autoHunt ? 'on' : 'off'}`, 'auto')}${btn(`Auto-gather: ${s.autoGather ? 'on' : 'off'}`, 'autogather')}${btn(`Gear cut-outs test: ${s.cutouts ? 'on' : 'off'}`, 'cutouts')}${btn('Check for updates', 'checkupdate')}${btn('Save now', 'save')}${btn('Export save', 'export')}${btn('Import save', 'import')}${btn('Reset progress', 'reset', '', 'danger')}</div>
+    <div class="actions wrap">${btn(`${ico('reputation')} Reputation`, 'open', 'rep')}${btn(`Auto-hunt: ${s.autoHunt ? 'on' : 'off'}`, 'auto')}${btn(`Auto-gather: ${s.autoGather ? 'on' : 'off'}`, 'autogather')}${btn(`Gear cut-outs test: ${s.cutouts ? 'on' : 'off'}`, 'cutouts')}${btn('Check for updates', 'checkupdate')}${btn('Save now', 'save')}${btn('Export save', 'export')}${btn('Import save', 'import')}${btn('Reset progress', 'reset', '', 'danger')}</div>
     <textarea id="savetext" rows="4" placeholder="Save codes appear here. Paste one to import."></textarea>
     <p class="dim">Build ${BUILD}. Progress saves automatically on this device only. There is no cloud sync. Use Export to move it elsewhere.</p>`;
 }

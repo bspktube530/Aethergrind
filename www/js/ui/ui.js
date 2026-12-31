@@ -30,7 +30,7 @@ import { celebrate } from './levelup.js';
 import { craft } from '../systems/crafting.js';
 import { CRAFT_RECIPES } from '../data/recipes.js';
 import { powerLevel } from '../systems/gear.js';
-import { $, esc, btn, bar } from './dom.js';
+import { $, esc, btn, ico, bar } from './dom.js';
 
 const TITLES = { stash: 'Your Stash', rep: 'Reputation', spells: 'Abilities', bag: 'Items', skills: 'Skills', quests: 'Quests', bestiary: 'Bestiary', map: 'World Map', settings: 'Settings', craft: 'Workshop', log: 'Collection Log' };
 const OVERLAYS = ['map', 'shop', 'craft', 'log', 'stash', 'rep']; // closing these returns to the open tab
@@ -182,7 +182,7 @@ export class UI {
     this.dirty = true;
     if (!big && !unlocked.length) return;
     const box = $('#repflash');
-    box.innerHTML = `<div class="${unlocked.length ? 'tierup' : ''}"><span>★</span><b>+${amount}</b><small>${REGIONS[region].name} reputation</small>${unlocked.map((t) => `<em>Unlocked: ${esc(t.text)}</em>`).join('')}</div>`;
+    box.innerHTML = `<div class="${unlocked.length ? 'tierup' : ''}"><span>${ico('reputation')}</span><b>+${amount}</b><small>${REGIONS[region].name} reputation</small>${unlocked.map((t) => `<em>Unlocked: ${esc(t.text)}</em>`).join('')}</div>`;
     box.hidden = false;
     clearTimeout(this.repTimer);
     this.repTimer = setTimeout(() => { box.hidden = true; }, unlocked.length ? 3200 : 1700);
@@ -615,7 +615,7 @@ export class UI {
     }
     const away = g.monsters.find((m) => m.def.boss && !m.alive && Number.isFinite(m.def.respawn)), timer = $('#bosstimer');
     if (away) {
-      const sec = Math.ceil(away.respawnIn / 1000), text = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8.5"/><path d="M12 8v5l3 2M9 2.5h6"/></svg><span>${away.def.name}<b>${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}</b></span>`;
+      const sec = Math.ceil(away.respawnIn / 1000), text = `${ico('timer')}<span>${away.def.name}<b>${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}</b></span>`;
       if (timer.dataset.t !== text) { timer.innerHTML = text; timer.dataset.t = text; }
       timer.hidden = false;
     } else if (!timer.hidden) { timer.hidden = true; timer.dataset.t = ''; }
@@ -631,12 +631,12 @@ export class UI {
     this.key = key; this.dirty = false;
     const max = maxHp(state);
     $('#hp').innerHTML = `${bar(state.hp / max, '#e5484d')}<span>HP ${state.hp}/${max}</span>`;
-    $('#info').innerHTML = `<b>${g.area.name}</b><span>Lv ${combatLevel(state)} · ⚔ ${powerLevel(state).total}</span>`;
-    $('#target').innerHTML = boss ? `<div class="boss"><b>☠ ${boss.def.name}</b>${bar(boss.hp / boss.def.hp, '#b14bff')}<small>${Math.ceil(boss.hp)} / ${boss.def.hp}</small></div>`
+    $('#info').innerHTML = `<b>${g.area.name}</b><span>Lv ${combatLevel(state)} · ${ico('power')} ${powerLevel(state).total}</span>`;
+    $('#target').innerHTML = boss ? `<div class="boss"><b>${ico('boss')} ${boss.def.name}</b>${bar(boss.hp / boss.def.hp, '#b14bff')}<small>${Math.ceil(boss.hp)} / ${boss.def.hp}</small></div>`
       : t?.alive ? `<div><b>${t.def.name}</b>${bar(t.hp / t.def.hp, '#e5484d')}<small>${Math.ceil(t.hp)} / ${t.def.hp}</small></div>` : '';
     $('#mp').innerHTML = `${bar(state.mana / maxMana(state), '#3f86e8')}<span>MP ${mana}/${maxMana(state)}</span>`;
     const have = repOf(state), next = nextTier(state, g.area.region), prev = [...REP_TIERS].reverse().find((t) => t.at <= have)?.at || 0;
-    $('#repbar').innerHTML = `<b>★ ${REGIONS[g.area.region].name}</b><small>${have.toLocaleString('en-US')}${next ? ` / ${next.at.toLocaleString('en-US')}` : ''}</small>${bar(next ? (have - prev) / (next.at - prev) : 1, '#f2c14e')}`;
+    $('#repbar').innerHTML = `<b>${ico('reputation')} ${REGIONS[g.area.region].name}</b><small>${have.toLocaleString('en-US')}${next ? ` / ${next.at.toLocaleString('en-US')}` : ''}</small>${bar(next ? (have - prev) / (next.at - prev) : 1, '#f2c14e')}`;
     this.updateFood();
     this.updateWallet();
     $('#dodge').hidden = !tele;

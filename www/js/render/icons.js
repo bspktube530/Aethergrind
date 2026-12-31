@@ -8,6 +8,7 @@ import { paintedIcon } from './painted.js';
 import { drawIconPiece, PIECE_SLOTS } from './sprites.js';
 import { armorSprite, drawFit } from './armorsprites.js';
 import { pix } from './pixart.js';
+import { ICON_ART } from './iconart.js';
 
 const paint = {
   axe: (c, i) => { c.save(); c.translate(-5, 1); c.scale(0.78, 0.78); c.rotate(0.55); limb(c, '#8a5a2b', 3.4, [[0, 17], [0, -15]]); shape(c, '#6c7683', [[-5, -15], [1, -16], [1, -3], [-5, -5]]); shape(c, i.head, [[1, -17], [11, -21], [18, -11], [18, 0], [11, 8], [1, -1]]); line(c, '#fff8', 1.4, [[15, -13], [16, -1]]); line(c, '#0003', 1.2, [[2, -12], [10, -14]]); c.restore(); },
@@ -36,7 +37,10 @@ const paint = {
 };
 
 const cache = new Map();
+// A painted icon from img/icons wins over the drawn one.
+export const artURL = (name) => `img/icons/${name}.webp`;
 export function iconURL(id) {
+  if (ICON_ART.has(id)) return artURL(id);
   if (cache.has(id)) return cache.get(id);
   const item = ITEMS[id], canvas = document.createElement('canvas');
   canvas.width = canvas.height = 96;
@@ -84,6 +88,7 @@ const skillArt = {
   cooking: (c) => { shape(c, '#6c6a72', [[-12, -2], [12, -2], [9, 11], [-9, 11]]); shape(c, '#9a96a0', [[-14, -5], [14, -5], [14, -1], [-14, -1]]); for (const x of [-5, 2, 8]) line(c, '#ffb347', 2, [[x, -9], [x - 2, -12], [x, -15]]); },
 };
 export function skillIcon(id) {
+  if (ICON_ART.has(`skill_${id}`)) return artURL(`skill_${id}`);
   const key = `skill:${id}`;
   if (cache.has(key)) return cache.get(key);
   const canvas = document.createElement('canvas');
@@ -98,6 +103,8 @@ export function skillIcon(id) {
 
 // Ability buttons: a tinted disc with a picture drawn for that one ability (see abilityicons.js).
 export function abilityIcon(id) {
+  const art = ABILITIES[id].passive ? `passive_${ABILITIES[id].stat}` : `ability_${id}`;
+  if (ICON_ART.has(art)) return artURL(art);
   const key = `ability:${id}`;
   if (cache.has(key)) return cache.get(key);
   const a = ABILITIES[id], canvas = document.createElement('canvas');

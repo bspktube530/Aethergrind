@@ -365,3 +365,15 @@ nav button { position: relative; } .navbadge { position: absolute; top: 0; right
 #ammos { left: auto; right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(var(--dock) + 110px); }
 #xp { bottom: calc(var(--dock) + 126px); }
 @media (max-height: 520px) { #arrowbox { bottom: calc(var(--dock) + 50px); } #arrowbox button { height: 38px; } #ammos { bottom: calc(var(--dock) + 94px); } #xp { bottom: calc(var(--dock) + 100px); } }
+
+/* painted icons (img/icons) */
+.navic { width: 26px; height: 26px; display: block; margin: 0 auto; pointer-events: none; }
+nav button:not(.on) .navic { filter: saturate(.75) brightness(.85); }
+.ic { width: 1.35em; height: 1.35em; vertical-align: -.3em; pointer-events: none; }
+.abil { border-radius: 8px; }
+.tn:not(.pas) { border-radius: 10px; }
+.tn.pas { border-radius: 50%; transform: translate(-50%, -50%); border-width: 2px; }
+.tn.pas img { transform: scale(1.08); }
+.skillbox.soon img { filter: grayscale(.6); }
+#bosstimer .ic { width: 24px; height: 24px; }
+@media (max-height: 520px) { nav .navic { margin: 0; width: 22px; height: 22px; } }

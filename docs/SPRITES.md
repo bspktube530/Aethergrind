@@ -67,3 +67,10 @@ and `HAVE` there (and its deep soil colour in `scenery.js`) when its pictures ar
 mirrored on every other repeat; the ground repeats exactly every half sheet.
 In so far: town, forest, nest, arena, frontier and warcamp (73-92, 101-104). Pit (93-96) and bog (97-100) still to come.
 `spare_snow_*.jpg` and `spare_dusk_sky.jpg` in `tools/art/batches` are not tied to an area yet.
+
+## Painted icons (`www/img/icons`)
+
+`tools/slice_icons.py` cuts `tools/art/batches/ui105..115.jpg` into one webp per icon (items by item id, `skill_*`,
+`ability_*`, `passive_<stat>`, `ui_*` menu icons, `mark_*` floating world badges) and writes
+`www/js/render/iconart.js`, the list `render/icons.js` checks before drawing its own. To add a sheet, add its names to
+`SHEETS`. Still drawn by code: coins, ability bar, frames, panels (batches 116-123).

@@ -1,10 +1,10 @@
-import { NPCS } from '../data/npcs.js';
 import { ITEMS } from '../data/items.js';
 import { drawHero, drawNpc, drawMonster, drawSummon } from './sprites.js';
 import { castEffect, drawEffect } from './effects.js';
 import { hasFx, fxFrame, fxPlay, lootBeam } from './fxart.js';
 import { bestTool } from '../systems/gathering.js';
-import { skillIcon, iconURL } from './icons.js';
+import { skillIcon, iconURL, artURL } from './icons.js';
+import { NPCS } from '../data/npcs.js';
 import { RARITY } from '../data/rarity.js';
 import { powerLevel, threat } from '../systems/gear.js';
 import { questNeeds, questRoutes } from '../systems/quests.js';
@@ -13,6 +13,8 @@ import { isLocked } from '../data/areas.js';
 import { drawBackdrop, drawGround, drawProps, drawLake, drawNode, drawExit, drawWaypoint, drawBoard, drawStash, drawArenaPortal, drawArenaChest } from './scenery.js';
 import { shape, oval, line, glow } from './draw.js';
 
+const MARK_KIND = { '!': 'new', '?': 'turnin' };
+const MARK_SKILL = { woodcutting: 'chop', mining: 'mine', fishing: 'fish', herbalism: 'herb', cooking: 'cook', smithing: 'craft', crafting: 'craft', fletching: 'craft' };
 export class Renderer {
   constructor(canvas, game) {
     this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.game = game;
@@ -422,9 +424,21 @@ export class Renderer {
     }
     return out;
   }
+  // The painted badge for a marker; false until its picture has loaded.
+  drawMarker(c, s) {
+    const npc = s.kind === 'chat' ? NPCS[s.goal?.ref] : null;
+    const name = s.kind === 'skill' ? MARK_SKILL[s.skill] : npc?.shop ? 'shop' : npc?.craft ? 'craft' : MARK_KIND[s.kind] || s.kind;
+    this.marks ||= {};
+    const img = (this.marks[name] ||= Object.assign(new Image(), { src: artURL(`mark_${name}`) }));
+    if (!img.complete || !img.naturalWidth) return false;
+    if (s.kind === '!' || s.kind === '?') glow(c, '#ffd23f', 0, 0, 27);
+    c.drawImage(img, -18, -18, 36, 36 * img.naturalHeight / img.naturalWidth);
+    return true;
+  }
   drawSymbol(c, s, t) {
     const y = s.y + Math.sin(t / 260 + s.x) * 2.5;
     c.save(); c.translate(s.x - this.camX, y);
+    if (this.drawMarker(c, s)) { c.restore(); return; }
     const quest = s.kind === '!' || s.kind === '?';
     const ring = quest || s.kind === 'chest' || s.kind === 'board' ? '#ffd23f' : s.kind === 'fight' ? '#ff6b6b' : s.kind === 'skill' ? '#9dff8a' : '#dfe8ff';
     if (quest) glow(c, '#ffd23f', 0, 0, 26);
