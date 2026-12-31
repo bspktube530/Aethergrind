@@ -2,7 +2,7 @@ import { NPCS } from '../data/npcs.js';
 import { ITEMS } from '../data/items.js';
 import { drawHero, drawNpc, drawMonster, drawSummon } from './sprites.js';
 import { castEffect, drawEffect } from './effects.js';
-import { hasFx, fxFrame } from './fxart.js';
+import { hasFx, fxFrame, fxPlay, lootBeam } from './fxart.js';
 import { bestTool } from '../systems/gathering.js';
 import { skillIcon, iconURL } from './icons.js';
 import { RARITY } from '../data/rarity.js';
@@ -34,6 +34,11 @@ export class Renderer {
   }
   float(x, y, text, color, big) { this.floats.push({ x, y, text, color, big, age: 0 }); if (this.floats.length > 40) this.floats.shift(); }
 
+  // A small painted effect in the world: name, how many frames, where, how long.
+  pop(name, frames, x, y, life = 320, more = {}) {
+    if (hasFx()) this.effects.push({ kind: 'impact', name, frames, x, y, age: 0, life, ...more });
+  }
+
   listen() {
     const g = this.game, e = g.events;
     e.on('area', () => { this.floats = []; this.shots = []; this.effects = []; this.loot = []; this.snap = true; this.unlockFx = null; });
@@ -62,8 +67,8 @@ export class Renderer {
       }
     });
     e.on('monsterAttack', ({ monster }) => { monster.anim.attack = 360; monster.anim.special = null; });
-    e.on('playerHit', ({ damage }) => { if (damage) this.playerAnim.hit = 250; this.float(g.state.x, -80, damage ? `-${damage}` : 'blocked', damage ? '#ff5a5a' : '#9bb0c8', !!damage); });
-    e.on('kill', ({ monster, gold, drops }) => { monster.anim.dead = 700; this.float(monster.x, -70, `+${gold}g`, '#ffd23f', true); this.spawnLoot(monster.x, drops, { height: -34 * monster.def.look.scale }); });
+    e.on('playerHit', ({ damage }) => { if (damage) { this.playerAnim.hit = 250; this.pop('spark', 4, g.state.x + g.facing * 6, -38, 260, { k: 0.8 }); } this.float(g.state.x, -80, damage ? `-${damage}` : 'blocked', damage ? '#ff5a5a' : '#9bb0c8', !!damage); });
+    e.on('kill', ({ monster, gold, drops }) => { monster.anim.dead = 700; this.pop('dust', 4, monster.x, 3, 520, { k: monster.def.look.scale, age: -250 }); this.float(monster.x, -70, `+${gold}g`, '#ffd23f', true); this.spawnLoot(monster.x, drops, { height: -34 * monster.def.look.scale }); });
     e.on('loot', ({ x, items, chest }) => this.spawnLoot(x, items, { chest, height: -40 }));
     e.on('regionUnlocked', ({ title, sub }) => { this.banner = { title, sub, color: '#ffe27a', glow: '#ffb03c', age: 0, life: 4800 }; });
     e.on('arenaWave', ({ wave, total, boss }) => { this.banner = { title: boss ? 'FINAL WAVE' : `WAVE ${wave} / ${total}`, sub: boss ? 'The champion enters the arena' : 'Hold the line', color: boss ? '#ff9a8a' : '#ffe9a8', glow: boss ? '#ff3d2f' : '#ffb03c', age: 0, life: 2300 }; });
@@ -73,12 +78,23 @@ export class Renderer {
     e.on('eat', ({ id }) => { this.float(g.state.x, -90, `+${ITEMS[id].heal} hp`, '#7dff9a', true); if (ITEMS[id].mana) this.float(g.state.x + 6, -74, `+${ITEMS[id].mana} mp`, '#6fc4ff'); });
     e.on('dodge', () => this.float(g.state.x, -92, 'DODGE!', '#7fdcff', true));
     e.on('levelup', () => { this.levelFx = 1600; });
+    e.on('workhit', ({ kind }) => {
+      const node = g.gather?.node;
+      if (!node) return;
+      const side = Math.sign(g.state.x - node.x) || -1;
+      const [name, dx, y] = { chop: ['chips', 12, -34], mine: ['sparks', 14, -14], fish: ['splash', 0, 2], forage: ['leaves', 4, -6] }[kind] || [];
+      if (name) this.pop(name, 2, node.x + dx * side, y, 300);
+    });
     e.on('rare', () => { this.rareFx = 2500; });
     e.on('special', ({ monster, kind, dodged }) => {
       monster.anim.attack = 420;
       monster.anim.special = kind;
+      const webbed = kind === 'web' && monster.def.look.kind !== 'goblin';
+      if (webbed && !dodged) this.webbed = monster.def.specials.web.name === 'Net Throw' ? 1 : 2;      // net, or cocoon
+      if (kind === 'web' && !webbed && !dodged) this.webbed = 0;
+      if (kind === 'slam') this.pop('dust', 4, monster.x - 30, 4, 600, { k: 1.6 });
       if (kind === 'web' && monster.def.look.kind === 'goblin') this.quake = 250;
-      else if (kind === 'web') this.shots.push({ x0: monster.x - 40, x1: dodged ? g.state.x - 90 : g.state.x, y0: -50, y1: -30, age: 0, life: 260, style: 'web' });
+      else if (kind === 'web') this.shots.push({ net: monster.def.specials.web.name === 'Net Throw', x0: monster.x - 40, x1: dodged ? g.state.x - 90 : g.state.x, y0: -50, y1: -30, age: 0, life: 260, style: 'web' });
       if (kind === 'slam') this.quake = 350;
       if (kind === 'slam' && hasFx()) this.effects.push({ kind: 'impact', name: 'crack', x: (monster.x + g.state.x) / 2, y: 4, k: 1.2, age: 0, life: 700 });
     });
@@ -226,8 +242,12 @@ export class Renderer {
         for (let i = 0; i < 8; i++) { const a = i * 0.785 + p * 2; this.star(c, Math.cos(a) * (14 + p * 46), -35 + Math.sin(a) * (14 + p * 40), 5 * (1 - p) + 1.5); } c.globalAlpha = 1; }
     });
     at(state.x, () => {
-      if (g.stunned > 0) { for (let i = 0; i < 6; i++) line(c, '#f4f0ff', 1.5, [[-16, -60 + i * 10], [16, -52 + i * 10]]); label('Webbed!', -86, '#e8dcff'); }
+      if (g.stunned > 0 && this.webbed && hasFx()) {
+        fxFrame(c, 'web', this.webbed, 0, this.webbed === 2 ? 3 : -34, { alpha: 0.92 });
+        label('Webbed!', -86, '#e8dcff');
+      } else if (g.stunned > 0) { for (let i = 0; i < 6; i++) line(c, '#f4f0ff', 1.5, [[-16, -60 + i * 10], [16, -52 + i * 10]]); label('Webbed!', -86, '#e8dcff'); }
       if (g.poison) label('Poisoned', -74, '#b6ff6a', 10);
+      if (this.levelFx && hasFx()) fxPlay(c, 'levelup', 4, (1600 - this.levelFx) / 900, 0, -38);
       if (this.levelFx) { c.globalAlpha = this.levelFx / 1600; glow(c, '#ffe25a', 0, -35, 70); c.globalAlpha = 1; }
       if (this.rareFx) for (let i = 0; i < 14; i++) { const a = i * 0.449 + t / 500, r = 30 + ((t / 9 + i * 23) % 50); oval(c, '#ff9af5', Math.cos(a) * r, -40 + Math.sin(a) * r, 2.5, 2.5, null); }
     });
@@ -238,6 +258,7 @@ export class Renderer {
       if (s.style === 'magic' && fxFrame(c, 'arcane', 2, 0, y, { dir, k: 0.6 })) return;
       if (s.style === 'ranged') { line(c, '#e8d6a8', 2, [[-14 * dir, y], [6 * dir, y]]); shape(c, '#dfe6ee', [[12 * dir, y], [4 * dir, y - 4], [4 * dir, y + 4]]); }
       else if (s.style === 'magic') { glow(c, s.color, 0, y, 18); oval(c, s.color, 0, y, 6, 6, null); oval(c, '#fff', 0, y, 2.5, 2.5, null); line(c, s.color, 3, [[-22 * dir, y + Math.sin(t / 30) * 4], [-8 * dir, y]]); }
+      else if (fxFrame(c, 'web', s.net ? 1 : 0, 0, y, { k: s.net ? 0.3 + p * 0.5 : 1, rot: p * 4 * dir })) return;
       else { for (let a = 0; a < 6; a++) line(c, '#f4f0ff', 1.5, [[0, y], [Math.cos(a) * 16, y + Math.sin(a) * 16]]); }
     });
     for (const fx of this.effects) drawEffect(c, fx, cam, state.x, t);
@@ -303,11 +324,15 @@ export class Renderer {
       c.save(); c.translate(sx, 0);
       if (l.rank >= 2 && !flying) {        // loot beam for rare and better
         const f = Math.min(1, l.age / 400), h = 150 * f, w = 5 + l.rank * 1.2;
-        const grad = c.createLinearGradient(0, -8, 0, -8 - h);
-        grad.addColorStop(0, `${l.color}cc`); grad.addColorStop(0.5, `${l.color}55`); grad.addColorStop(1, `${l.color}00`);
-        c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = grad;
-        c.fillRect(-w / 2, -8 - h, w, h);
-        c.fillStyle = `${l.color}33`; c.fillRect(-w * 1.5, -8 - h * 0.7, w * 3, h * 0.7);
+        c.save(); c.globalCompositeOperation = 'lighter';
+        c.globalAlpha = 0.75;
+        if (hasFx()) { c.globalCompositeOperation = 'source-over'; lootBeam(c, l.color, l.age, this.t, l.seed, 0.42 + l.rank * 0.05); }
+        else {
+          const grad = c.createLinearGradient(0, -8, 0, -8 - h);
+          grad.addColorStop(0, `${l.color}cc`); grad.addColorStop(0.5, `${l.color}55`); grad.addColorStop(1, `${l.color}00`);
+          c.fillStyle = grad; c.fillRect(-w / 2, -8 - h, w, h);
+          c.fillStyle = `${l.color}33`; c.fillRect(-w * 1.5, -8 - h * 0.7, w * 3, h * 0.7);
+        }
         c.restore();
         c.save(); c.globalCompositeOperation = 'lighter'; glow(c, l.color, 0, -6, 17 + Math.sin(this.t / 160 + l.seed) * 3); c.restore();
         for (let i = 0; i < 3 + l.rank; i++) { const q = ((this.t / 900) + i / (3 + l.rank) + l.seed) % 1; c.globalAlpha = (1 - q) * 0.9; oval(c, '#fff', Math.sin(l.seed * 9 + i * 2.1) * w * 1.1, -10 - q * 70 * f, 1.4, 1.4, null); c.globalAlpha = 1; }

@@ -1,5 +1,5 @@
-// Painted spell and arrow effects from the `fx` atlas (tools/slice_fx.py).
-// Each element has 8 frames: 0-2 in flight (facing right), 3-7 the impact.
+// Painted effects from the `fx` atlas (tools/slice_fx.py).
+// Each element has 8 frames: 0-2 in flight (facing right), 3-7 the impact. The rest are whole moves.
 import { atlas } from './atlas.js';
 
 export const hasFx = () => !!atlas('fx')?.ready;
@@ -45,6 +45,21 @@ export function fxMove(c, name, q, x, y, { k = 1, dir = 1, colour = '#ffffff', s
   c.restore();
 }
 
+// A short effect of any length played once over q = 0..1; the last part fades away.
+export function fxPlay(c, name, frames, q, x, y, o = {}) {
+  if (q < 0 || q >= 1) return;
+  fxFrame(c, name, (o.base || 0) + Math.floor(q * frames), x, y, { ...o, alpha: (o.alpha ?? 1) * (q > 0.75 ? (1 - q) / 0.25 : 1) });
+}
+
+// The pillar of light over good loot, standing on the ground in the colour of its rarity.
+export function lootBeam(c, colour, age, t, seed, k = 1) {
+  const a = atlas('fx');
+  if (!a?.ready) return false;
+  const i = age < 130 ? 0 : age < 260 ? 1 : Math.floor((t + seed * 1000) / 170) % 2 + 1, f = a.frames[`beam_${i}`], u = a.unit * k;
+  c.drawImage(tinted(a, `beam_${i}`, f, colour), -f.ax * u, -6 - f.ay * u, f.w * u, f.h * u);
+  return true;
+}
+
 // The impact frames played over q = 0..1; the last one fades away.
 function burst(c, name, x, y, q, k = 1, dir = 1) {
   if (q < 0 || q >= 1) return;
@@ -53,7 +68,8 @@ function burst(c, name, x, y, q, k = 1, dir = 1) {
 
 // A basic attack landing.
 export function paintedImpact(c, e, camX) {
-  if (e.name === 'slash' || e.name === 'crack') fxMove(c, e.name, e.age / e.life, e.x - camX, e.y, e);
+  if (e.frames) fxPlay(c, e.name, e.frames, e.age / e.life, e.x - camX, e.y, e);
+  else if (e.name === 'slash' || e.name === 'crack') fxMove(c, e.name, e.age / e.life, e.x - camX, e.y, e);
   else burst(c, e.name, e.x - camX, e.y, e.age / e.life, e.k, e.dir);
 }
 
@@ -64,7 +80,7 @@ const SHOTS = {
 };
 export function paintedLife(ability) {
   if (SHOTS[ability.id]) return 720;
-  return { slash: 560, spin: 750, crack: 850, aura: 950, smite: 750, lightning: 560, meteor: 950, burst: ability.id === 'plague_arrow' ? 600 : 0 }[ability.fx] || 0;
+  return { slash: 560, spin: 750, crack: 850, aura: 950, smite: 750, lightning: 560, meteor: 1100, wave: 900, blizzard: 1400, drain: 800, summon: 950, burst: 600 }[ability.fx] || 0;
 }
 
 const FLY = 0.3;      // share of a shot's life spent in the air
@@ -81,6 +97,7 @@ export function paintedCast(c, e, p, from, to, sx, me) {
     return true;
   }
   if (e.id === 'plague_arrow') { for (const x of e.xs) burst(c, 'venom', sx(x), -24, p, 1.3, dir); return true; }
+  if (e.kind === 'burst') { for (const x of e.xs) fxMove(c, 'burst', p, sx(x), -26, { colour: e.color, k: e.xs.length > 1 ? 0.8 : 1 }); return true; }
   if (e.kind === 'lightning') {
     let px = from + 16 * dir, py = -40;
     const a = atlas('fx'), bolt = a.frames.lightning_2;
@@ -117,12 +134,35 @@ export function paintedCast(c, e, p, from, to, sx, me) {
   if (e.kind === 'crack') { fxMove(c, 'crack', p, to, 4, { k: Math.max(1, e.spread / 90) }); return true; }
   if (e.kind === 'aura') { fxMove(c, 'aura', p, me, 3, { k: 1.35, colour: e.color }); return true; }
   if (e.kind === 'smite') { for (const x of e.xs) fxMove(c, 'pillar', p, sx(x), 2, { colour: e.color, sky: true }); return true; }
-  if (e.kind === 'meteor') {
-    if (p < 0.5) {
-      const q = p / 0.5, mx = to - (1 - q) * 130, my = -260 + q * 240;
-      fxFrame(c, 'fire', 2, mx, my, { k: 1.8, rot: Math.atan2(240, 130) });
-    } else burst(c, 'fire', to, -24, (p - 0.5) / 0.5, Math.max(2, e.spread / 70));
+  if (e.kind === 'meteor') {          // four frames falling onto the target, four of the blast
+    if (p < 0.45) {
+      const q = p / 0.45, d = dir;
+      fxFrame(c, 'meteor', Math.floor(q * 4), to - (1 - q) * 150 * d, -20 - (1 - q) * 210, { dir: d, k: Math.max(1, e.spread / 150) });
+    } else fxPlay(c, 'meteor', 4, (p - 0.45) / 0.55, to, 6, { k: Math.max(1.2, e.spread / 120), base: 4 });
     return true;
+  }
+  if (e.kind === 'wave') {            // the wall of fire rolls out to the far side of the pack
+    const head = from + 30 * dir + (to + dir * e.spread * 0.6 - from - 30 * dir) * p;
+    fxMove(c, 'wave', p, head, 5, { dir, k: 1.15 });
+    return true;
+  }
+  if (e.kind === 'blizzard') { fxMove(c, 'blizzard', p, to, 5, { k: Math.max(1, e.spread / 140) }); return false; }      // the snowfall stays
+  if (e.kind === 'summon') {
+    fxMove(c, 'circle', p, me - 50 * dir, 0, { k: 1.7, colour: e.color });       // where the summons step out
+    return true;
+  }
+  if (e.kind === 'drain') {           // blood goes out, then streams back to the caster
+    if (p < 0.3) return false;
+    const q = (p - 0.3) / 0.7;
+    for (const x of e.xs) {
+      const tx = sx(x), back = me < tx ? 1 : -1;
+      for (let k = 0; k < 2; k++) {
+        const r = q * 1.3 - k * 0.3;
+        if (r < 0 || r > 1) continue;
+        fxFrame(c, 'blood', (Math.floor(e.age / 70) + k * 3) % 6, tx + (me - tx) * r, -30 - Math.sin(r * Math.PI) * (10 + k * 10), { dir: back, k: 1.3 });
+      }
+    }
+    return false;
   }
   return false;
 }

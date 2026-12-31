@@ -119,6 +119,7 @@ export function drawEffect(c, e, camX, playerX, t) {
       for (const x of e.xs) for (let k = 0; k < 9; k++) {
         const out = Math.min(1, p * 2.6), back = Math.max(0, p - 0.4) / 0.6, q = back ? (back + k / 9) % 1 : 0;
         c.globalAlpha = fade;
+        if (back && hasFx()) continue;
         if (!back) { if (k / 9 <= out) oval(c, e.color, lerp(from + 14, sx(x), k / 9), -34 + Math.sin(k + t / 50) * 4, 4.5, 4.5, null); }
         else oval(c, e.color, lerp(sx(x), me, q), -30 + Math.sin(q * 9 + k) * 10, 3.5, 3.5, null);
         if (k === 0) glow(c, e.color, sx(x), -28, 30);

@@ -49,7 +49,12 @@ reeds and goblin tent. `scenery01..10.jpg` sheets are 4x2; the later ones vary (
 
 ## Effects (`fx` atlas)
 
-`tools/slice_fx.py` cuts `tools/art/batches/fx_*.jpg` (venom, arcane, lightning, ice, fire, shadow, holy, arrow;
-8 frames each, 0-2 in flight, 3-7 impact). `render/fxart.js` plays them for basic bow and staff attacks and maps
-abilities to elements. `fx_slash/spin/crack/aura/pillar` are whole 8-frame moves (slash, spin, aura and pillar are
-drawn white and tinted per ability). The flame wave, snow, blood orbs and summon circles are still vector.
+`tools/slice_fx.py` cuts `tools/art/batches/fx_*.jpg`. `render/fxart.js` plays them.
+
+- venom, arcane, lightning, ice, fire, shadow, holy, arrow: 8 frames, 0-2 in flight, 3-7 impact.
+- Whole 8-frame moves: slash, spin, crack, aura, pillar, burst (white ones tinted per ability), wave (Flame Wave),
+  blizzard, circle (summons).
+- meteor: 4 falling, 4 blast. blood: 6-frame loop, the returning half of drain abilities.
+- spark (you are hit), dust (kills, boss slams), chips/sparks/splash/leaves (gathering), levelup, beam (rare loot,
+  tinted by rarity).
+- web_0 ball (projectile), web_1 net (Net Throw), web_2 cocoon (webbed by a spider).
