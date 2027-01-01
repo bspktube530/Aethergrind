@@ -33,15 +33,8 @@ export function signpost(c, x, label, left, warn) {
   return true;
 }
 
-// Soft puffs that rise from a chimney top, swell and thin away.
-function smoke(c, x, y, t, seed) {
-  for (let i = 0; i < 5; i++) {
-    const p = (t / 2800 + i / 5 + seed) % 1;
-    c.globalAlpha = (1 - p) * 0.6 * Math.min(1, p * 7);
-    oval(c, '#e4e1e8', x + p * 18 + Math.sin(p * 5 + i) * 3, y - p * 46, 3.5 + p * 7, 3 + p * 6, null);
-  }
-  c.globalAlpha = 1;
-}
+// Painted smoke rising from a chimney top (batch 128).
+const smoke = (c, x, y, t, seed) => place(c, `smoke${Math.floor(t / 190 + seed * 8) % 8}`, x, { y: y + 3 });
 
 // A flag whose cloth ripples more the further it is from the pole.
 function pennant(c, x, y, t) {
@@ -60,7 +53,13 @@ function alive(c, name, x, y, k, t) {
   const f = atlas('world')?.frames[name];
   if (!f) return;
   const at = (p) => [x + p[0] * k, y + p[1] * k];
-  if (f.hub) { c.save(); c.translate(...at(f.hub)); c.rotate(t / 2200); place(c, 'sails', 0, { k }); c.restore(); }
+  if (f.hub && name === 'windmill') { c.save(); c.translate(...at(f.hub)); c.rotate(t / 2200); place(c, 'sails', 0, { k }); c.restore(); }
+  if (f.hub && name === 'watermill') {      // the wheel turns under the water falling on it
+    const [hx, hy] = at(f.hub);
+    c.save(); c.translate(hx, hy); c.rotate(t / 1500); place(c, 'water_wheel', 0, { k }); c.restore();
+    place(c, `wheel_water${Math.floor(t / 130) % 4}`, hx - 9 * k, { y: hy, k });
+  }
+  if (name === 'gryphon_fountain') for (const side of [-1, 1]) place(c, `fountain${Math.floor(t / 160 + (side > 0 ? 1 : 0)) % 2}`, x + side * 30 * k, { y: y - 20 * k, k });
   if (f.chimney) smoke(c, ...at(f.chimney), t, x === 0 ? 0 : name.length * 0.13);
   if (name === 'tavern') {
     const left = x + 70, top = y - 66;
@@ -75,8 +74,8 @@ function alive(c, name, x, y, k, t) {
 const SET = {
   greyhaven: [['windmill', 300, 0.9], ['tavern', 150], ['apothecary', 400], ['lantern_post', 485], ['market_stall', 565], ['barracks', 815],
     ['lantern_post', 935], ['gryphon_fountain', 1065, 0.8], ['chapel', 1220, 0.95], ['gatehouse', 1385, 0.85], ['barrels', 690], ['crates', 915, 0.8], ['potion_shelf', 475, 0.7]],
-  brindlewick: [['barn', 175], ['storage_hut', 370], ['forge_shed', 525], ['watchtower', 870], ['alchemy_tent', 1135], ['wagon', 1010, 0.9], ['gatehouse', 1660, 0.8],
-    ['lantern_post', 300], ['lantern_post', 700], ['crates', 610, 0.8], ['barrels', 940, 0.8], ['sacks', 1215], ['lantern_post', 1280], ['barricade', 1560]],
+  brindlewick: [['barn', 175], ['storage_hut', 370], ['forge_shed', 525], ['watermill', 1000, 0.9], ['watchtower', 870], ['alchemy_tent', 1135], ['wagon', 1565, 0.9], ['gatehouse', 1660, 0.8],
+    ['lantern_post', 300], ['lantern_post', 700], ['crates', 610, 0.8], ['barrels', 940, 0.8], ['sacks', 1215], ['lantern_post', 1280]],
   woods: [['stone_circle', 615], ['mine_entrance', 1065], ['rune_arch', 1660, 0.9], ['ruined_altar', 2230]],
   nest: [['obelisk', 455], ['dragon_skeleton', 1120], ['urns', 1800], ['egg_mound', 2150, 1.3], ['web_eggs', 2400, 1.3], ['bone_pile', 2800, 1.2], ['web_eggs', 3250, 1.5]],
   mire: [['crypt', 1430], ['ruined_altar', 2150], ['wreck', 1100], ['reeds', 1540, 1.2], ['obelisk', 2600, 0.9]],

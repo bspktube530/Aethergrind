@@ -82,6 +82,7 @@ panels, buttons and bars in `img/ui`.
 ## Town portal and moving buildings
 - `tools/slice_portal.py` turns `portal_open.jpg` / `portal_close.jpg` (4x2 on black) into the `portal` atlas.
 - `town126.jpg` / `town127.jpg` (buildings without moving parts, and the parts) are cut by `slice_scenery.py`.
-  `render/world.js` turns the sails, swings the tavern sign, ripples the flags and puffs chimney smoke (drawn by code
-  until batch 128 arrives). The water wheel and lit window are in the atlas but not placed yet.
+  `render/world.js` turns the sails, swings the tavern sign, ripples the flags plays the painted chimney smoke (batch 128), turns
+  the watermill wheel in Brindlewick under batch 129's splash and runs jets in the Greyhaven fountain. The lit window is
+  not placed yet. `tools/art/spare/windmill_frames_*.jpg` are unused: the code turns the sails smoothly.
 - `tools/art/spare/portal_rune_circle.jpg` is a second portal opening on a rune circle, kept for later.

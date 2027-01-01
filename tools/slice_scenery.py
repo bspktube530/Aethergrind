@@ -2,8 +2,10 @@
 """World art (scenery01..16.jpg) -> the `world` atlas: rocks, buildings, clutter and landmarks.
 Every sprite is resized to its height in game units, anchored at the middle of its foot."""
 import os
+import cv2
 import numpy as np
 from PIL import Image
+from slice_icons import keyed
 from chroma import ART, cells, scaled, pack
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'www', 'img', 'sprites', 'world')
@@ -94,8 +96,38 @@ def animations():
 
 
 # Chimney tops and the windmill's hub, in pixels of town126.jpg.
+MILL_AXLE = (585, 297)
 CHIMNEY = {'tavern': (983, 62), 'forge_shed': (277, 530), 'apothecary': (713, 498)}
 HUB = (235, 134)
+
+
+def effects(art, anchors):
+    """Batch 128 (smoke) and 129 (water), cut from fixed points so the frames do not jump about."""
+    sheet = lambda name: keyed(np.array(Image.open(f'{ART}/{name}.jpg').convert('RGB')))
+    def add(name, part, anchor, k):
+        img = Image.fromarray(part)
+        x0, y0, x1, y1 = img.getchannel('A').point(lambda v: 255 if v > 20 else 0).getbbox()
+        art[name] = scaled(img.crop((x0, y0, x1, y1)), k)
+        anchors[name] = ((anchor[0] - x0) / (x1 - x0), (anchor[1] - y0) / (y1 - y0))
+
+    # smoke: everything above the rim of the sheet's own chimney, anchored on its middle
+    smoke = sheet('town128')
+    for i in range(8):
+        left, top, rim = (i % 4) * 336, (i // 4) * 378, 317 + (i // 4) * 380
+        add(f'smoke{i}', smoke[top:rim, left:left + 336], (167 + (i % 4) * 336.3 - left, rim - top), 0.46)
+
+    water = sheet('town129')
+    # the splash on the mill wheel: only the water, anchored on the hub of the wheel it was painted against
+    for i in range(4):
+        part = water[0:356, i * 336:(i + 1) * 336].copy()
+        r, g, b, a = [part[..., c].astype(int) for c in range(4)]
+        wet = ((b >= r - 4) & (np.maximum(r, b) > 120) & (a > 30)).astype(np.uint8)
+        wet = cv2.morphologyEx(wet, cv2.MORPH_OPEN, np.ones((3, 3)))
+        fade = np.clip((356 - np.arange(356)) / 60, 0, 1)[:, None]
+        part[..., 3] = (part[..., 3] * cv2.dilate(wet, np.ones((3, 3))) * fade).astype(np.uint8)
+        add(f'wheel_water{i}', part, (46, 345), 0.514)
+    for i in range(2):      # the two narrow jets play on the fountain
+        add(f'fountain{i}', water[420:730, i * 336:(i + 1) * 336], (170 + i * 338 - i * 336, 295), 0.17)
 
 
 def town(art):
@@ -113,6 +145,8 @@ def town(art):
             extra[name] = {'chimney': off(CHIMNEY[name])}
         if name == 'windmill':
             extra[name] = {'hub': off(HUB)}
+        if name == 'watermill':
+            extra[name] = {'hub': off(MILL_AXLE)}
     parts = [c[0] for c in cells('town127', 3, 2, min_area=40)]
     sails, wheel, sign, vane, pennant, window = parts
     art['sails'] = scaled(sails, 150 / UNIT / sails.width)
@@ -133,6 +167,7 @@ def town(art):
         y = np.nonzero(alpha.any(axis=1))[0][0]
         x = np.nonzero(alpha[y:y + 6])[1].mean()
         extra[name] = {'peak': [round((x - art[name].width / 2) * UNIT, 1), round((y - art[name].height + 2) * UNIT, 1)]}
+    effects(art, anchors)
     return extra, anchors
 
 
