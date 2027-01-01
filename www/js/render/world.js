@@ -33,6 +33,44 @@ export function signpost(c, x, label, left, warn) {
   return true;
 }
 
+// Soft puffs that rise from a chimney top, swell and thin away.
+function smoke(c, x, y, t, seed) {
+  for (let i = 0; i < 5; i++) {
+    const p = (t / 2800 + i / 5 + seed) % 1;
+    c.globalAlpha = (1 - p) * 0.6 * Math.min(1, p * 7);
+    oval(c, '#e4e1e8', x + p * 18 + Math.sin(p * 5 + i) * 3, y - p * 46, 3.5 + p * 7, 3 + p * 6, null);
+  }
+  c.globalAlpha = 1;
+}
+
+// A flag whose cloth ripples more the further it is from the pole.
+function pennant(c, x, y, t) {
+  const a = atlas('world'), f = a?.frames.pennant;
+  if (!f) return;
+  const u = a.unit, n = 14, pole = Math.round(f.w * 0.16), step = (f.w - pole) / n;
+  c.drawImage(a.img, f.x, f.y, pole, f.h, x - pole * u / 2, y - f.h * u, pole * u, f.h * u);
+  for (let i = 0; i < n; i++) {
+    const wave = Math.sin(t / 170 - i * 0.55 + x / 50) * 2.6 * (i / n);
+    c.drawImage(a.img, f.x + pole + i * step, f.y, step, f.h, x + (pole / 2 + i * step) * u, y - f.h * u + wave, step * u + 0.4, f.h * u);
+  }
+}
+
+// What moves on the set pieces: sails, smoke, the tavern sign, flags and a weather vane. (x, y) is the piece's foot.
+function alive(c, name, x, y, k, t) {
+  const f = atlas('world')?.frames[name];
+  if (!f) return;
+  const at = (p) => [x + p[0] * k, y + p[1] * k];
+  if (f.hub) { c.save(); c.translate(...at(f.hub)); c.rotate(t / 2200); place(c, 'sails', 0, { k }); c.restore(); }
+  if (f.chimney) smoke(c, ...at(f.chimney), t, x === 0 ? 0 : name.length * 0.13);
+  if (name === 'tavern') {
+    const left = x + 70, top = y - 66;
+    place(c, 'sign_bracket', left, { y: top });
+    c.save(); c.translate(left + 26, top - 1); c.rotate(Math.sin(t / 650) * 0.09); place(c, 'sign_board', 0); c.restore();
+  }
+  if (f.peak && name === 'barn') { c.save(); c.translate(...at(f.peak)); c.scale(Math.sin(t / 5000) > -0.35 ? 1 : -1, 1); place(c, 'vane', 0, { y: 5 }); c.restore(); }
+  if (f.peak && name !== 'barn') { const [px, py] = at(f.peak); pennant(c, px, py + 10, t); }
+}
+
 // Fixed set pieces per area, back to front: [sprite, world x, scale].
 const SET = {
   greyhaven: [['windmill', 300, 0.9], ['tavern', 150], ['apothecary', 400], ['lantern_post', 485], ['market_stall', 565], ['barracks', 815],
@@ -71,6 +109,7 @@ export function worldProps(c, area, camX, w, t) {
     if (name === 'brazier') glow(c, '#ff8a2c', x, -76, 46 + Math.sin(t / 120 + wx) * 5);
     if (name === 'lantern_post') glow(c, '#ffd36a', x + 14, -62, 26 + Math.sin(t / 400 + wx) * 2);
     place(c, name, x, { y: 4, k });
+    alive(c, name, x, 4, k, t);
   }
   if (!clutter) return;
   for (let i = Math.floor(camX / 190) - 1; i * 190 < camX + w + 200; i++) {

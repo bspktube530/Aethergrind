@@ -93,6 +93,49 @@ def animations():
     return frames
 
 
+# Chimney tops and the windmill's hub, in pixels of town126.jpg.
+CHIMNEY = {'tavern': (983, 62), 'forge_shed': (277, 530), 'apothecary': (713, 498)}
+HUB = (235, 134)
+
+
+def town(art):
+    """Batches 126 and 127: buildings redrawn without their moving parts, and the parts. Returns extra frame fields."""
+    names = ['windmill', 'watermill', 'tavern', 'forge_shed', 'apothecary', 'wizard_tower']
+    extra, anchors = {}, {}
+    for name, cell in zip(names, cells('town126', 3, 2, min_area=40)):
+        img, (x0, y0, x1, y1) = cell
+        old = art[name]
+        k = 190 / UNIT / img.height if name == 'windmill' else old.width / img.width     # the old windmill height included its sails
+        art[name] = scaled(unpink(img) if name != 'apothecary' else img, k)
+        foot = ((x0 + x1) / 2, y1)
+        off = lambda p: [round((p[0] - foot[0]) * k * UNIT, 1), round((p[1] - foot[1]) * k * UNIT, 1)]   # game units from the foot
+        if name in CHIMNEY:
+            extra[name] = {'chimney': off(CHIMNEY[name])}
+        if name == 'windmill':
+            extra[name] = {'hub': off(HUB)}
+    parts = [c[0] for c in cells('town127', 3, 2, min_area=40)]
+    sails, wheel, sign, vane, pennant, window = parts
+    art['sails'] = scaled(sails, 150 / UNIT / sails.width)
+    art['water_wheel'] = scaled(wheel, 90 / UNIT / wheel.width)
+    art['vane'] = scaled(vane, 44 / UNIT / vane.height)
+    art['pennant'] = scaled(pennant, 76 / UNIT / pennant.height)
+    art['lit_window'] = scaled(window, 30 / UNIT / window.height)
+    # the sign: its iron bracket stays still, the board and chains below the rod swing
+    k = 52 / UNIT / sign.height
+    cut = round(sign.height * 0.245)
+    art['sign_bracket'] = scaled(sign.crop((0, 0, sign.width, cut)), k)
+    art['sign_board'] = scaled(sign.crop((0, cut, sign.width, sign.height)), k)
+    anchors['sails'] = anchors['water_wheel'] = (0.5, 0.5)
+    anchors['sign_bracket'] = (0.04, 1.0)
+    anchors['sign_board'] = (0.62, 0.0)
+    for name in ('barn', 'barracks', 'gatehouse'):      # the highest point of a roof, where a flag or vane stands
+        alpha = np.array(art[name])[..., 3] > 120
+        y = np.nonzero(alpha.any(axis=1))[0][0]
+        x = np.nonzero(alpha[y:y + 6])[1].mean()
+        extra[name] = {'peak': [round((x - art[name].width / 2) * UNIT, 1), round((y - art[name].height + 2) * UNIT, 1)]}
+    return extra, anchors
+
+
 def main():
     art = {}
     for i, sheet in enumerate(SHEETS):
@@ -106,7 +149,10 @@ def main():
 
     add_later_sheets(art)
 
-    frames = {n: (im, im.width / 2, im.height - 2) for n, im in art.items()}
+    extra, anchors = town(art)
+    frames = {n: (im, im.width / 2, im.height - 2, extra.get(n, {})) for n, im in art.items()}
+    for n, (ax, ay) in anchors.items():
+        frames[n] = (art[n], art[n].width * ax, art[n].height * ay)
     frames.update(animations())
     pack(OUT, frames, UNIT, max_w=3000)
     print(len(frames), 'sprites')

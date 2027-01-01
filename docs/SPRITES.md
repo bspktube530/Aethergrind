@@ -79,3 +79,9 @@ slot frames (`frame_`, 160px). Batch 119 is the ability bar (`abilitybar.webp`);
 panels, buttons and bars in `img/ui`.
 
 `tools/art/spare` holds extra item sheets (jewellery, potions, staves and so on) that no item in the game uses yet.
+## Town portal and moving buildings
+- `tools/slice_portal.py` turns `portal_open.jpg` / `portal_close.jpg` (4x2 on black) into the `portal` atlas.
+- `town126.jpg` / `town127.jpg` (buildings without moving parts, and the parts) are cut by `slice_scenery.py`.
+  `render/world.js` turns the sails, swings the tavern sign, ripples the flags and puffs chimney smoke (drawn by code
+  until batch 128 arrives). The water wheel and lit window are in the atlas but not placed yet.
+- `tools/art/spare/portal_rune_circle.jpg` is a second portal opening on a rune circle, kept for later.

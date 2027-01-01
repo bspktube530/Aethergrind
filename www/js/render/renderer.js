@@ -1,4 +1,5 @@
 import { ITEMS } from '../data/items.js';
+import { atlas, drawFrame } from './atlas.js';
 import { drawHero, drawNpc, drawMonster, drawSummon } from './sprites.js';
 import { castEffect, drawEffect } from './effects.js';
 import { hasFx, fxFrame, fxPlay, lootBeam } from './fxart.js';
@@ -13,6 +14,7 @@ import { isLocked } from '../data/areas.js';
 import { drawBackdrop, drawGround, drawProps, drawLake, drawNode, drawExit, drawWaypoint, drawBoard, drawStash, drawArenaPortal, drawArenaChest } from './scenery.js';
 import { shape, oval, line, glow } from './draw.js';
 
+const PORTAL_SHUT = 970;      // ms the portal takes to close after the hero steps out
 const MARK_KIND = { '!': 'new', '?': 'turnin' };
 const MARK_SKILL = { woodcutting: 'chop', mining: 'mine', fishing: 'fish', herbalism: 'herb', cooking: 'cook', smithing: 'craft', crafting: 'craft', fletching: 'craft' };
 export class Renderer {
@@ -35,6 +37,21 @@ export class Renderer {
     this.groundY = h - Math.max(36, Math.min(h * 0.2, 150)); // room for the floor under the character
   }
   float(x, y, text, color, big, icon) { this.floats.push({ x, y, text, color, big, icon, age: 0 }); if (this.floats.length > 40) this.floats.shift(); }
+
+  // The town portal stands behind the hero: it tears open while they cast, and folds away where they arrive.
+  drawPortal(c) {
+    const casting = this.game.casting, a = atlas('portal');
+    if (!a?.ready || (!casting && !this.arriveFx)) return;
+    let name;
+    if (casting) {
+      const e = casting.total - casting.left;
+      name = e < 880 ? `open_${Math.floor(e / 110)}` : `open_${5 + Math.floor((e - 880) / 110) % 3}`;
+    } else {
+      const e = PORTAL_SHUT - this.arriveFx;
+      name = e < 250 ? `open_${5 + Math.floor(e / 90) % 3}` : `close_${Math.min(7, Math.floor((e - 250) / 90))}`;
+    }
+    c.save(); c.translate(0, -48); drawFrame(c, a, name); c.restore();
+  }
 
   // A painted icon (img/icons) drawn into the world, centred on (x, y).
   stamp(c, name, x, y, size) {
@@ -67,7 +84,7 @@ export class Renderer {
     e.on('healed', ({ amount }) => this.float(g.state.x, -90, `+${amount} hp`, '#7dff9a', true, 'fx_heal'));
     e.on('rep', ({ amount, big }) => { this.float(g.state.x + (big ? 0 : 16), big ? -108 : -96, `★ +${amount}${big ? ' reputation' : ''}`, '#ffd86a', big); if (big) this.repFx = 1400; });
     e.on('waypoint', ({ waypoint }) => { this.unlockFx = { ...waypoint, age: 0 }; this.banner = { title: 'WAYPOINT UNLOCKED', sub: waypoint.name, color: '#bdf6ff', glow: '#6fe8ff', age: 0, life: 2600 }; });
-    e.on('arrive', () => { this.arriveFx = 700; });
+    e.on('arrive', () => { this.arriveFx = PORTAL_SHUT; });
     e.on('playerAttack', ({ monster, style }) => {
       const delay = style === 'melee' ? 150 : 260;
       this.playerAnim.attack = 360;
@@ -242,12 +259,7 @@ export class Renderer {
       if (g.dead) { c.rotate(-Math.PI / 2); c.translate(0, -8); }
       if (this.playerAnim.hit) c.translate(-4, 0);
       if (this.game.monsters.some((m) => m.telegraph?.dodged)) c.translate(-14, -18);
-      if (g.casting) {       // swirling town portal
-        const p = 1 - g.casting.left / g.casting.total;
-        glow(c, '#b06cff', 0, -34, 40 + p * 30);
-        for (let k = 0; k < 3; k++) oval(c, '#0000', 0, -34, (14 + k * 9) * p + 4, (26 + k * 12) * p + 6, k % 2 ? '#8ff0ff' : '#d9a8ff', Math.sin(t / 180 + k) * 0.25);
-      }
-      if (this.arriveFx) { c.globalAlpha = this.arriveFx / 700; glow(c, '#bdf6ff', 0, -34, 90 - this.arriveFx / 14); c.globalAlpha = 1; }
+      this.drawPortal(c);
       const pa = this.playerAnim, work = g.moving ? null : this.workKind();
       this.workBeat(work, t);
       if (!this.cocooned()) drawHero(c, state.equipment, { t, facing: g.facing, moving: g.moving, attack: pa.attack ? 1 - pa.attack / 360 : null, casting: pa.cast ? pa.castColor : null,
