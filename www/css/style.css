@@ -232,7 +232,6 @@ textarea { width: 100%; margin-top: 8px; background: #0006; color: var(--ink); b
   #sheet[data-panel=craft], #sheet[data-panel=shop] { top: calc(6px + var(--safe-t)); height: auto; left: 6px; right: 6px; border-width: 1px; border-radius: 18px; z-index: 5; box-shadow: 0 12px 40px #000c; }
   #sheet[data-panel=craft] #body, #sheet[data-panel=shop] #body { overflow-y: auto; }
   .itemcard { max-height: 96vh; }
-  #tracker { position: absolute; left: 192px; top: 34px; } #tracker { max-width: 34vw; }
   #side button { min-height: 36px; width: 42px; padding: 3px 0; } #side span { display: none; }
   #context button { min-height: 38px; } #context { bottom: calc(var(--dock) + var(--lift) + 4px); } #toasts { width: min(300px, 36vw); }
   #context #eat { height: 38px; } #abilities { width: 220px; } #eat img { width: 24px; height: 24px; }
@@ -404,7 +403,6 @@ nav button:not(.on) .navic { filter: saturate(.75) brightness(.85); }
 /* Sideways the view is short and the hero stands in the middle, so the bar sits just left of them. */
 @media (orientation: landscape) and (max-height: 520px) {
   #abilities { left: max(112px, calc(50% - 262px)); transform: none; width: 214px; }
-  #tracker { width: max-content; }
 }
 
 /* Painted interface (batches 121-123): nine-sliced art, so corners keep their shape at any size. */
@@ -470,3 +468,11 @@ nav button.on { background: none; border-image-source: url(../img/ui/tab_on.webp
   #context #dodge { margin-bottom: 52px; }   /* clear of the arrows */
   #toasts { bottom: calc(var(--dock) + 150px); }   /* above the hero's head */
 }
+
+/* Placed by ui/hud.js. */
+#target, #bosstimer, #tracker { position: fixed; left: 8px; top: 120px; margin: 0; max-width: none; min-width: 0; }
+#tracker.atright, #target.atright { text-align: right; }
+#target .boss { width: 100%; }
+#target b { display: block; line-height: 1.2; }
+#bosstimer { justify-content: center; }
+#toasts { bottom: auto !important; }   /* top is set by ui/hud.js */
