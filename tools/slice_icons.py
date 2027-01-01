@@ -88,7 +88,17 @@ def ability_bar():
     img = keyed(np.array(Image.open(f'{ART}/ui119.jpg').convert('RGB')))
     ys, xs = np.nonzero(img[..., 3] > 20)
     bar = Image.fromarray(img[ys.min():ys.max() + 1, xs.min():xs.max() + 1])
-    bar.resize((760, round(760 * bar.height / bar.width)), Image.LANCZOS).save(f'{OUT}/abilitybar.webp', quality=90, method=6)
+    bar = bar.resize((760, round(760 * bar.height / bar.width)), Image.LANCZOS)
+    bar.save(f'{OUT}/abilitybar.webp', quality=90, method=6)
+    # a thin-bordered copy for upright phones: the sockets stay as they are, the wood and iron around them are squeezed
+    xs, ys = (0, 66, 693, 760), (0, 38, 174, bar.height)
+    wide, tall = (18, 627, 18), (14, 136, 14)
+    slim = Image.new('RGBA', (sum(wide), sum(tall)))
+    for i in range(3):
+        for j in range(3):
+            part = bar.crop((xs[i], ys[j], xs[i + 1], ys[j + 1])).resize((wide[i], tall[j]), Image.LANCZOS)
+            slim.paste(part, (sum(wide[:i]), sum(tall[:j])))
+    slim.save(f'{OUT}/abilitybar_slim.webp', quality=90, method=6)
 
 
 def main():

@@ -384,7 +384,7 @@ nav button:not(.on) .navic { filter: saturate(.75) brightness(.85); }
 #abilities .abil { position: absolute; top: 21.3%; width: 15.92%; height: 57.3%; min-height: 0; border: 0; border-radius: 6px; background: transparent; }
 #abilities .abil:nth-child(1) { left: 9.74%; } #abilities .abil:nth-child(2) { left: 31.18%; } #abilities .abil:nth-child(3) { left: 52.76%; } #abilities .abil:nth-child(4) { left: 74.21%; }
 #abilities .abil.queued { box-shadow: 0 0 10px 2px var(--accent); }
-@media (max-width: 599px) { :root { --lift: 74px; } }
+
 
 /* Item slot frames (batch 120): the frame is the slot's background. */
 .slot.item, .slot.item.common { border: 0; box-shadow: none; border-radius: 6px; padding: 6px; background: url(../img/icons/frame_common.webp) center / 100% 100% no-repeat; }
@@ -451,3 +451,22 @@ nav button.on { background: none; border-image-source: url(../img/ui/tab_on.webp
 #status, #target > div, #repbar, #wallet button, #arrowbox button, #context #eat, #context #foodpick { background: none; border: 5px solid transparent; border-radius: 0; border-image: url(../img/ui/tooltip.webp) 16 fill / 9px stretch; }
 #repbar { padding-top: 0; padding-bottom: 0; }
 .ghost.gear { filter: brightness(1.45); opacity: .75; }
+
+/* Upright phones: gold, a slim-bordered ability bar and food share the bottom row. */
+@media (orientation: portrait) and (max-width: 599px) {
+  #abilities { left: 68px; transform: none; width: min(264px, calc(100vw - 144px)); aspect-ratio: 663 / 164; background-image: url(../img/icons/abilitybar_slim.webp); }
+  #abilities .abil { top: 12.8%; width: 18.25%; height: 73.8%; }
+  #abilities .abil:nth-child(1) { left: 3.92%; } #abilities .abil:nth-child(2) { left: 28.51%; } #abilities .abil:nth-child(3) { left: 53.24%; } #abilities .abil:nth-child(4) { left: 77.83%; }
+  #wallet { bottom: calc(var(--dock) + 3px); }
+  #wallet button { width: 56px; height: 58px; padding: 0; flex-direction: column; justify-content: center; gap: 0; font-size: 11px; }
+  #goldbox img { width: 30px; height: 30px; }
+  /* food shows just the loaf and how many; the dodge button stacks above it */
+  #context { bottom: calc(var(--dock) + 3px); flex-direction: column; }
+  #context #eat { flex-direction: column; justify-content: center; gap: 0; width: 44px; height: 58px; padding: 0; }
+  #eat span { display: none; }
+  #eat i { position: static; line-height: 1; }
+  #context #foodpick { width: 20px; }
+  #arrowbox { bottom: calc(var(--dock) + 66px); }
+  #context #dodge { margin-bottom: 52px; }   /* clear of the arrows */
+  #toasts { bottom: calc(var(--dock) + 150px); }   /* above the hero's head */
+}
