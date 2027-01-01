@@ -103,6 +103,8 @@ export function itemCard(ui, { id, slot, index, stash, sale, buy, ammo, food }) 
 const DOLL = ['cape', 'head', 'neck', 'weapon', 'body', 'shield', 'ring1', 'legs', 'ring2', 'hands', 'feet', 'axe', 'pick', 'rod'];
 // What an empty slot shows: a shadow of the thing that belongs there.
 const GHOSTS = { cape: 'brood_cape', head: 'iron_helm', neck: 'fang_amulet', weapon: 'bronze_sword', body: 'iron_body', shield: 'iron_shield', ring1: 'might_ring', ring2: 'might_ring', legs: 'iron_legs', hands: 'leather_gloves', feet: 'iron_boots', axe: 'axe', pick: 'pickaxe', rod: 'fishing_rod', ammo: 'arrow', food: 'bread' };
+// Painted empty-slot shapes; the three tool slots show their tool instead.
+const ghost = (slot) => (['axe', 'pick', 'rod'].includes(slot) ? `<img class="ghost" src="${iconURL(GHOSTS[slot])}" alt="">` : `<img class="ghost gear" src="img/icons/gear_${slot.replace(/\d/, '')}.webp" alt="">`);
 
 // Equipment laid out like a body on the left, the bag on the right.
 export function bag(ui) {
@@ -110,14 +112,14 @@ export function bag(ui) {
   const doll = DOLL.map((slot) => {
     const id = state.equipment[slot];
     return id ? `<button class="slot worn item ${slot} ${ITEMS[id].rarity}" style="${rc(id)}" data-act="worn" data-arg="${slot}" aria-label="${SLOT_NAMES[slot]}: ${esc(ITEMS[id].name)}">${icon(id)}</button>`
-      : `<div class="slot empty ${slot}" role="img" aria-label="Empty ${SLOT_NAMES[slot]} slot"><img class="ghost" src="${iconURL(GHOSTS[slot])}" alt=""></div>`;
+      : `<div class="slot empty ${slot}" role="img" aria-label="Empty ${SLOT_NAMES[slot]} slot">${ghost(slot)}</div>`;
   }).join('');
   const ammo = state.ammo
     ? `<button class="slot worn item ammo ${ITEMS[state.ammo.id].rarity}" style="${rc(state.ammo.id)}" data-act="ammoslot" aria-label="Ammunition: ${esc(ITEMS[state.ammo.id].name)}">${icon(state.ammo.id)}<b>${state.ammo.qty.toLocaleString('en-US')}</b></button>`
-    : `<div class="slot empty ammo" role="img" aria-label="Empty ammo slot"><img class="ghost" src="${iconURL(GHOSTS.ammo)}" alt=""></div>`;
+    : `<div class="slot empty ammo" role="img" aria-label="Empty ammo slot">${ghost('ammo')}</div>`;
   const foods = state.foods.map((f, i) => (f
     ? `<button class="slot worn item food${i + 1} ${ITEMS[f.id].rarity}" style="${rc(f.id)}" data-act="foodslot" data-arg="${i}" aria-label="Food slot: ${esc(ITEMS[f.id].name)}">${icon(f.id)}<b>${f.qty}</b></button>`
-    : `<div class="slot empty food${i + 1}" role="img" aria-label="Empty food slot"><img class="ghost" src="${iconURL(GHOSTS.food)}" alt=""></div>`)).join('');
+    : `<div class="slot empty food${i + 1}" role="img" aria-label="Empty food slot">${ghost('food')}</div>`)).join('');
   const cells = state.inventory.map((it, i) => (it ? cell(it.id, it.qty, 'select', i, `data-slot="${i}"`) : `<div class="slot" data-slot="${i}"></div>`)).join('');
   return `<div class="power"><span>POWER LEVEL</span><b>${p.total}</b><small>gear ${p.gear} + ${STYLE_NAMES[p.style].toLowerCase()} skills ${p.skills}</small></div>
     <div class="items"><div class="dollcol"><div class="doll">${doll}${ammo}${foods}</div><small>Max hit <b>${s.maxHit}</b> · Def <b>+${defenceBonus(state)}</b><br>Mana ${maxMana(state)} · +${manaRegen(state)}/s<br><span class="dim">Food slots: pick food in your bag, then Food slot.</span></small></div>

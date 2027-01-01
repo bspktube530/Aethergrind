@@ -75,6 +75,7 @@ In so far: town, forest, nest, arena, frontier and warcamp (73-92, 101-104). Pit
 `www/js/render/iconart.js`, the list `render/icons.js` checks before drawing its own. To add a sheet, add its names to
 `SHEETS`. Batches 116-118 and 120 add combat/status icons (`fx_`), coins (`coin_`), quest art and seals (`quest_`) and the item
 slot frames (`frame_`, 160px). Batch 119 is the ability bar (`abilitybar.webp`); its socket positions are percentages in
-`style.css`. Still drawn by code: panels, buttons, bars and empty-gear silhouettes (batches 121-123).
+`style.css`. `tools/slice_ui.py` cuts batches 121-123 (and `ui123b`): empty-slot shapes (`img/icons/gear_*`), and the nine-sliced
+panels, buttons and bars in `img/ui`.
 
 `tools/art/spare` holds extra item sheets (jewellery, potions, staves and so on) that no item in the game uses yet.
