@@ -2,6 +2,7 @@ import { ITEMS } from '../data/items.js';
 import { atlas, drawFrame } from './atlas.js';
 import { drawHero, drawNpc, drawMonster, drawSummon } from './sprites.js';
 import { castEffect, drawEffect } from './effects.js';
+import { ambientFront } from './ambient.js';
 import { hasFx, fxFrame, fxPlay, lootBeam } from './fxart.js';
 import { bestTool } from '../systems/gathering.js';
 import { skillIcon, iconURL, artURL } from './icons.js';
@@ -210,6 +211,7 @@ export class Renderer {
       }
       label(w.name, -92, lit ? '#8ff0ff' : '#b8b4c4', 10);
     });
+    ambientFront(c, area, cam, viewW, top, t);      // birds, bats and other small life: over the scenery, behind people
     for (const spot of area.npcs) at(spot.x, () => {
       const npc = NPCS[spot.id];
       oval(c, '#0004', 0, 1, 14, 4, null);

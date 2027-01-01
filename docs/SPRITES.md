@@ -86,3 +86,8 @@ panels, buttons and bars in `img/ui`.
   the watermill wheel in Brindlewick under batch 129's splash and runs jets in the Greyhaven fountain. The lit window is
   not placed yet. `tools/art/spare/windmill_frames_*.jpg` are unused: the code turns the sails smoothly.
 - `tools/art/spare/portal_rune_circle.jpg` is a second portal opening on a rune circle, kept for later.
+
+## Background life (batches 130-141)
+
+`tools/slice_ambient.py` cuts `town130..141.jpg` into the `ambient` atlas; `www/js/render/ambient.js` places it per area.
+Batch 139 (torch, goblin war banner, vulture) has not been drawn yet.

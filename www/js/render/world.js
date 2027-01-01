@@ -1,6 +1,7 @@
 // Painted buildings, clutter and landmarks from the `world` atlas (tools/slice_scenery.py).
 import { atlas } from './atlas.js';
 import { glow, oval } from './draw.js';
+import { ambientBack, crowd } from './ambient.js';
 
 export const hasWorld = () => !!atlas('world')?.ready;
 
@@ -107,9 +108,10 @@ export function worldProps(c, area, camX, w, t) {
     if (!seen(x)) continue;
     if (name === 'brazier') glow(c, '#ff8a2c', x, -76, 46 + Math.sin(t / 120 + wx) * 5);
     if (name === 'lantern_post') glow(c, '#ffd36a', x + 14, -62, 26 + Math.sin(t / 400 + wx) * 2);
-    place(c, name, x, { y: 4, k });
+    if (name !== 'lantern_post' || !ambientBack.lamp(c, x, t, wx)) place(c, name, x, { y: 4, k });
     alive(c, name, x, 4, k, t);
   }
+  ambientBack(c, area, camX, w, t);
   if (!clutter) return;
   for (let i = Math.floor(camX / 190) - 1; i * 190 < camX + w + 200; i++) {
     const x = i * 190 - camX + noise(i + 21) * 110;
@@ -124,6 +126,7 @@ function arena(c, area, camX, w, t, seen) {
   oval(c, '#00000022', mid, 10, 280, 20, null);
   c.globalAlpha = 0.5; oval(c, '#0000', mid, 10, 250, 15, '#8a6a3a'); c.globalAlpha = 1;
   for (const gx of [50, area.width - 50]) if (seen(gx - camX)) place(c, 'iron_gate', gx - camX, { y: 4 });
+  crowd(c, area, camX, w, t);
   const wall = area.theme === 'pit' ? ['barricade', 'skull_totem', 'weapon_rack', 'spiked_pillar', 'bone_pile', 'barricade']
     : ['weapon_rack', 'barrels', 'brazier', 'weapon_rack', 'crates', 'brazier'];
   wall.forEach((name, i) => {
