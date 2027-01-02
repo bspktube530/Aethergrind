@@ -14,10 +14,10 @@ const HOODS = new Set(Object.values(STYLES).map((ids) => ids[0]));
 export const isHood = (id) => HOODS.has(id);
 
 const SLOT_KEY = { head: 'helm', body: 'body', legs: 'legs', feet: 'boots', hands: 'gloves' };
-const SETS = { bronze_: 'bronze', iron_: 'iron', steel_: 'steel', brood_melee_: 'brood2', mire_melee_: 'mire', war_melee_: 'warcamp' };
+const SETS = { bronze_: 'bronze', iron_: 'iron', steel_: 'steel2', brood_melee_: 'brood2', mire_melee_: 'mire2', war_melee_: 'warcamp2' };
 const IDS = {   // item id -> sheet name of that piece
   bronze_helm: 'bronze2_helm', bronze_body: 'bronze2_body', bronze_legs: 'bronze2_legs', bronze_boots: 'bronze2_boots', bronze_gauntlets: 'bronze2_gloves',
-  iron_helm: 'iron_helm', iron_body: 'iron_body', iron_legs: 'iron_legs', iron_boots: 'iron_boots', iron_gauntlets: 'iron_gloves',
+  iron_helm: 'iron2_helm', iron_body: 'iron2_body', iron_legs: 'iron2_legs', iron_boots: 'iron2_boots', iron_gauntlets: 'iron2_gloves',
 };
 for (const [prefix, set] of Object.entries(SETS)) {
   if (prefix === 'bronze_' || prefix === 'iron_') continue;

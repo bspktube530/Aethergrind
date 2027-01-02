@@ -201,7 +201,7 @@ def open_hood(img):
     return Image.fromarray(a)
 
 
-REDRAWN = {147: 'brood2', 149: 'bronze2'}   # melee sets redrawn in the newer style: item sheet -> name
+REDRAWN = {147: 'brood2', 149: 'bronze2', 151: 'iron2', 153: 'steel2', 155: 'mire2', 157: 'warcamp2'}   # melee sets redrawn in the newer style: item sheet -> name
 
 def armour():
     import json

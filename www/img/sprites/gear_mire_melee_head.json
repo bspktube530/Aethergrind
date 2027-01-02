@@ -1,1 +1,1 @@
-{"image":"gear_mire_melee_head.png","unit":0.44646,"frames":{"idle_0":{"x":0,"y":0,"w":76,"h":91,"ax":42,"ay":177},"idle_1":{"x":78,"y":0,"w":79,"h":94,"ax":43,"ay":179},"idle_2":{"x":159,"y":0,"w":76,"h":91,"ax":42,"ay":177}},"anims":{}}
+{"image":"gear_mire_melee_head.png","unit":0.44646,"frames":{"idle_0":{"x":0,"y":0,"w":74,"h":99,"ax":41,"ay":185},"idle_1":{"x":76,"y":0,"w":74,"h":101,"ax":41,"ay":186},"idle_2":{"x":152,"y":0,"w":74,"h":99,"ax":41,"ay":185}},"anims":{}}

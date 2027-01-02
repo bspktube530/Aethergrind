@@ -42,7 +42,7 @@ STYLE_SETS = {'leather': 'leather_{cap,vest,legs,boots,gloves}', 'ranger': 'rang
 SETS.update(STYLE_SETS)
 # Melee sets redrawn in the newer style: set -> its running sheet (the item sheet is the batch before it). The user's
 # placement still lines up on the old Brood drawings; like the ranged and magic art, the new pieces need no trimming.
-REDRAWN = {'brood': 148, 'bronze': 150}
+REDRAWN = {'brood': 148, 'bronze': 150, 'iron': 152, 'steel': 154, 'mire': 156, 'warcamp': 158}
 ART = {s: f'{s}2' for s in REDRAWN}
 FULL = {*STYLE_SETS, *ART}
 
