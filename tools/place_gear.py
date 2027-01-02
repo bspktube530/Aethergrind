@@ -40,9 +40,10 @@ STYLE_SETS = {'leather': 'leather_{cap,vest,legs,boots,gloves}', 'ranger': 'rang
               'adept': 'adept_{head,body,legs,feet,hands}', 'mire_magic': 'mire_magic_{head,body,legs,feet,hands}',
               'war_magic': 'war_magic_{head,body,legs,feet,hands}', 'brood_magic': 'brood_magic_{head,body,legs,feet,hands}'}
 SETS.update(STYLE_SETS)
-# The Brood melee set was redrawn in the newer style (batches 147 and 148). The user's placement still lines up on the
-# old drawings; like the ranged and magic art, the new pieces need no trimming.
-ART = {'brood': 'brood2'}
+# Melee sets redrawn in the newer style: set -> its running sheet (the item sheet is the batch before it). The user's
+# placement still lines up on the old Brood drawings; like the ranged and magic art, the new pieces need no trimming.
+REDRAWN = {'brood': 148, 'bronze': 150}
+ART = {s: f'{s}2' for s in REDRAWN}
 FULL = {*STYLE_SETS, *ART}
 
 # Art to draw instead of the piece that was placed, at the same spot. The chest icons are the ones without sleeves.
@@ -196,12 +197,12 @@ def run_boots():
     from chroma import cells, scaled
     run = json.load(open(f'{OUT}/hero_run.json'))['frames']
     sheet = cells('boots_run', 16, len(RUN_ROWS))
-    brood = cells(148, 16, 4)
+    redrawn = {s: cells(n, 16, 4) for s, n in REDRAWN.items()}
     mask = Image.open(f'{OUT}/hero_run_parts_mask.png').convert('RGBA')
     out = {}
-    for row, s in enumerate([*RUN_ROWS, 'brood']):
+    for row, s in enumerate([*RUN_ROWS, *REDRAWN]):
         # the drawings barely differ from frame to frame, so the upright first pair is turned to fit every pose
-        pair = [(brood[32 + i] if s == 'brood' else sheet[row * 16 + i])[0] for i in (0, 1)]
+        pair = [(redrawn[s][32 + i] if s in REDRAWN else sheet[row * 16 + i])[0] for i in (0, 1)]
         pair = [scaled(b, RUN_BOOT_HEIGHT / b.height) for b in pair]
         got = {}
         for n, feet in enumerate(RUN_FEET):
@@ -237,9 +238,9 @@ def run_gloves():
     mask = Image.open(f'{OUT}/hero_run_parts_mask.png').convert('RGBA')
     sheet = cells('gloves_run', 16, len(RUN_ROWS))
     out = {}
-    brood = cells(148, 8, 4)
-    for row, s in enumerate([*RUN_ROWS, 'brood']):
-        fist = (brood[24 + 3] if s == 'brood' else sheet[row * 16 + 7])[0]   # the side-on fist with the cuff to the left
+    redrawn = {s: cells(n, 8, 4) for s, n in REDRAWN.items()}
+    for row, s in enumerate([*RUN_ROWS, *REDRAWN]):
+        fist = (redrawn[s][24 + 3] if s in REDRAWN else sheet[row * 16 + 7])[0]   # the side-on fist with the cuff to the left
         got = {}
         for n, hands in enumerate(RUN_HANDS):
             f = run[f'sprint_{n}']
@@ -266,8 +267,8 @@ def run_pants():
     run = json.load(open(f'{OUT}/hero_run.json'))['frames']
     mask = Image.open(f'{OUT}/hero_run_parts_mask.png').convert('RGBA')
     sheet = cells('pants_run', 8, len(RUN_ROWS))
-    brood = cells(148, 8, 4)
-    out = {s: {} for s in [*RUN_ROWS, 'brood']}
+    redrawn = {s: cells(n, 8, 4) for s, n in REDRAWN.items()}
+    out = {s: {} for s in [*RUN_ROWS, *REDRAWN]}
     for n in range(8):
         f = run[f'sprint_{n}']
         part = np.array(mask.crop((f['x'], f['y'], f['x'] + f['w'], f['y'] + f['h'])))
@@ -306,9 +307,10 @@ def run_pants():
             img = img.resize((max(1, round(img.width * sx)), max(1, round(img.height * sy))), Image.LANCZOS)
             layer = dict(x=cx - f['ax'], y=top + img.height / 2 - f['ay'], w=img.width, h=img.height, scale=1, rot=0, flip=False)
             out[s][f'sprint_{n}'] = render([(img, layer, (0, 0))])
-        img = brood[8 + n][0].resize((w, h), Image.LANCZOS)      # its own sheet: simply stretched over the fitted box
-        layer = dict(x=cx - f['ax'], y=top + h / 2 - f['ay'], w=w, h=h, scale=1, rot=0, flip=False)
-        out['brood'][f'sprint_{n}'] = render([(img, layer, (0, 0))])
+        for s, sheet2 in redrawn.items():      # their own sheets: simply stretched over the fitted box
+            img = sheet2[8 + n][0].resize((w, h), Image.LANCZOS)
+            layer = dict(x=cx - f['ax'], y=top + h / 2 - f['ay'], w=w, h=h, scale=1, rot=0, flip=False)
+            out[s][f'sprint_{n}'] = render([(img, layer, (0, 0))])
     return out
 
 
@@ -342,14 +344,14 @@ def run_chests():
         shirts.append((f, (upper + lower) / 2, (top + bottom) / 2, bottom - top, min(lean, 14), near))
     tall = float(np.median([s[3] for s in shirts])) * 1.18   # a little over the shirt: collar and hem
     out = {}
-    brood, adept = cells(148, 8, 4), cells(146, 8, 1)
-    for row, s in enumerate([*RUN_ROWS, 'brood']):
+    redrawn, adept = {s: cells(n, 8, 4) for s, n in REDRAWN.items()}, cells(146, 8, 1)
+    for row, s in enumerate([*RUN_ROWS, *REDRAWN]):
         got = {}
         for n, (f, cx, cy, _, lean, near) in enumerate(shirts):
             if s == 'adept':   # its row was drawn as a skirt: redrawn as batch 146, whose first pose is upright
                 img = adept[0][0]
-            elif s == 'brood':
-                img = brood[n][0]
+            elif s in REDRAWN:
+                img = redrawn[s][n][0]
             else:
                 img = sheet[row * 8 + n][0]
             k = tall / img.height
