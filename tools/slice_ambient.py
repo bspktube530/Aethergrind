@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Background life (town130..141.jpg) -> the `ambient` atlas. Every frame of one animation keeps the same
+"""Background life (town130..145.jpg) -> the `ambient` atlas. Every frame of one animation keeps the same
 anchor: a fixed point of its grid cell, nudged by matching a still part of the first frame."""
 import os
 import cv2
@@ -26,6 +26,12 @@ SHEETS = {
     140: (4, 2, [('folk', 56, 'h', 'foot', None), ('jeerers', 52, 'h', 'foot', None)]),
     141: (4, 2, [('fog', 170, 'w', 'mid', None), ('embers', 64, 'h', 'foot', None)]),
     132: (4, 3, [('banner', 64, 'h', 'top', (0, 0, 1, 0.2)), ('laundry', 100, 'w', 'foot', (0, 0.6, 0.15, 1)), ('lamp', 92, 'h', 'foot', (0, 0, 0.35, 1))]),
+    139: (4, 3, [('torch', 88, 'h', 'foot', (0, 0.6, 1, 1)), ('warflag', 96, 'h', 'foot', (0, 0, 0.25, 1)), ('vulture', 56, 'h', 'foot', (0, 0.75, 1, 1))]),
+    # animals that came unasked (142-145 are our own numbers for them)
+    142: (4, 3, [('boar', 30, 'h', 'foot', None), ('badger', 22, 'h', 'foot', (0, 0, 0.35, 1)), ('owl', 30, 'h', 'foot', (0, 0.8, 1, 1))]),
+    143: (4, 3, [('fox', 28, 'h', 'foot', None), ('hedgehog', 16, 'h', 'foot', None), ('raven', 30, 'h', 'foot', (0, 0.8, 1, 1))]),
+    144: (4, 3, [('raccoon', 24, 'h', 'foot', None), ('weasel', 19, 'h', 'foot', None), ('beaver', 28, 'h', 'foot', (0, 0.4, 0.3, 1))]),
+    145: (4, 3, [('woodpecker', 34, 'h', 'foot', (0.65, 0, 1, 1)), ('goat', 38, 'h', 'foot', None), ('mouse', 13, 'h', 'foot', (0, 0.75, 0.4, 1))]),
 }
 ON_BLACK = {134, 137, 141}
 
@@ -87,7 +93,7 @@ def main():
                 img = Image.fromarray(cell[box[1]:box[3], box[0]:box[2]])
                 if name in ('lamp', 'laundry', 'eggsac', 'dangler'):      # pink left in thin rope, silk and lamp glow
                     img = unpink(img)
-                if name == 'lamp':      # the halo was painted over magenta: turn what is left of the pink to candle light
+                if name in ('lamp', 'torch'):      # the halo was painted over magenta: turn what is left of the pink to candle light
                     p = np.array(img).astype(int)
                     pink = (p[..., 0] > 120) & (p[..., 2] > p[..., 1] - 12) & (p[..., 0] > p[..., 1] + 20)
                     p[..., 1][pink] = (p[..., 0][pink] * 0.74).astype(int)

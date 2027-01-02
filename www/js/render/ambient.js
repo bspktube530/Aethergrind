@@ -22,12 +22,15 @@ const noise = (n) => { const x = Math.sin(n * 91.7) * 43758.5453; return x - Mat
 
 // [animation, world x, world y, extra]
 const BACK = {
-  greyhaven: [['banner', 760, -108], ['banner', 1270, -104], ['laundry', 690, -6], ['cat', 478, 5], ['dog', 905, 5]],
-  brindlewick: [['laundry', 440, 0], ['chicken', 590, 7], ['chicken', 622, 5, { flip: true, seed: 5 }], ['chicken', 790, 6, { seed: 9 }], ['dog', 1030, 6, { flip: true }], ['cat', 1215, 5]],
-  woods: [['deer', 850, 1], ['deer', 2350, 1, { flip: true, seed: 11 }]],
-  nest: [['eggsac', 690, 4], ['eggsac', 1930, 4], ['eggsac', 2720, 4, { k: 1.25 }]],
-  mire: [],
-  warcamp: [],
+  greyhaven: [['banner', 760, -108], ['banner', 1270, -104], ['laundry', 690, -6], ['cat', 478, 5], ['dog', 905, 5], ['mouse', 722, 7]],
+  brindlewick: [['laundry', 440, 0], ['chicken', 590, 7], ['chicken', 622, 5, { flip: true, seed: 5 }], ['chicken', 790, 6, { seed: 9 }], ['dog', 1030, 6, { flip: true }], ['cat', 1215, 5],
+    ['goat', 262, 5], ['mouse', 905, 7, { flip: true }]],
+  woods: [['deer', 850, 1], ['deer', 2350, 1, { flip: true, seed: 11 }], ['badger', 640, 5], ['hedgehog', 1250, 6], ['beaver', 2365, 7],
+    ['raccoon', 3000, 5, { flip: true }]],
+  nest: [['raven', 960, 3], ['eggsac', 690, 4], ['eggsac', 1930, 4], ['eggsac', 2720, 4, { k: 1.25 }]],
+  mire: [['beaver', 2365, 7], ['raccoon', 1310, 5], ['raven', 2060, 3]],
+  warcamp: [['warflag', 545, 2], ['torch', 760, 3], ['warflag', 1090, 2, { flip: true, seed: 6 }], ['vulture', 1240, 3], ['torch', 1760, 3],
+    ['warflag', 2200, 2], ['vulture', 2560, 3, { flip: true, seed: 8 }], ['torch', 2780, 3], ['warflag', 3180, 2, { seed: 3 }]],
 };
 const PLAY = {
   banner: (t, s) => step([0, 1, 2, 3], t, 240, s),
@@ -37,6 +40,18 @@ const PLAY = {
   chicken: (t, s) => step([0, 0, 0, 0, 1, 2, 1, 2, 1, 3, 3, 0, 1, 2, 1, 0], t, 210, s),
   deer: (t, s) => step([0, 0, 0, 0, 0, 3, 0, 0, 1, 1, 2, 2, 2, 1, 1, 3], t, 520, s),
   eggsac: (t, s) => step([0, 0, 1, 2, 1, 0, 3, 0], t, 300, s),
+  torch: (t, s) => step([0, 1, 2, 3], t, 120, s),
+  warflag: (t, s) => step([0, 1, 2, 3], t, 230, s),
+  vulture: (t, s) => step([0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 1, 3, 3], t, 300, s),
+  owl: (t, s) => step([0, 0, 0, 0, 1, 1, 0, 0, 2, 3, 3, 0], t, 300, s),
+  woodpecker: (t, s) => step([0, 0, 0, 1, 2, 1, 2, 1, 2, 3, 3, 0, 0], t, 120, s),
+  badger: (t, s) => step([0, 0, 0, 1, 2, 1, 2, 1, 3, 3, 3, 0], t, 260, s),
+  beaver: (t, s) => step([0, 0, 1, 2, 1, 2, 1, 3, 3, 3], t, 240, s),
+  raccoon: (t, s) => step([0, 0, 0, 1, 2, 1, 2, 1, 3, 3], t, 260, s),
+  hedgehog: (t, s) => step([0, 0, 0, 0, 0, 0, 1, 2, 2, 2, 2, 1, 3, 3, 0, 0], t, 320, s),
+  raven: (t, s) => step([0, 0, 0, 0, 1, 2, 2, 0, 3, 0, 3, 0, 0], t, 300, s),
+  goat: (t, s) => step([0, 0, 0, 0, 3, 3, 1, 2, 2, 1, 2, 2, 0], t, 420, s),
+  mouse: (t, s) => step([0, 0, 0, 3, 3, 0, 1, 2, 1, 2, 1, 0], t, 230, s),
 };
 
 export function ambientBack(c, area, camX, w, t) {
@@ -97,6 +112,14 @@ function hopper(c, camX, w, t, name, wx, reach, y, seed) {
   const frame = !going ? 0 : p < 0.2 ? 2 : p < 0.75 ? 1 : 3;
   const f = name === 'frog' ? (frame === 2 ? 1 : frame === 1 ? 2 : frame) : frame;      // the frog sheet crouches before it leaps
   put(c, name, f, x, y - (going ? Math.sin(p * Math.PI) * 10 : 0), { flip: back ? reach > 0 : reach < 0 });
+}
+
+// Strolls across its patch, stops, and strolls back.
+function walker(c, camX, w, t, name, wx, reach, y, seed = 0) {
+  const SPEED_UNITS = 16, walk = reach / SPEED_UNITS * 1000, REST = 2600, u = (t + seed * 1000) % ((walk + REST) * 2);
+  const back = u >= walk + REST, v = back ? u - walk - REST : u, going = v < walk, done = going ? v / walk : 1;
+  const x = wx + reach * (back ? 1 - done : done) - camX;
+  if (x > -50 && x < w + 50) put(c, name, going ? Math.floor(t / 170) % 4 : 0, x, y, { flip: back });
 }
 
 // A spider climbing a trunk, fading in at the foot and out in the leaves.
@@ -192,6 +215,12 @@ function ponds(c, camX, w, t, name, spots, y) {
   });
 }
 
+// A perched animal drawn in front of the trees.
+function ambientStill(c, camX, w, t, name, wx, y) {
+  const x = wx - camX;
+  if (x > -50 && x < w + 50) put(c, name, PLAY[name](t, wx % 13), x, y);
+}
+
 const FRONT = {
   greyhaven(c, a, camX, w, top, t) {
     flyers(c, a, camX, w, t, { name: 'sparrow', seq: [0, 1, 2, 3], ms: 90, count: 5, height: -150, speed: 55 });
@@ -204,6 +233,10 @@ const FRONT = {
   woods(c, a, camX, w, top, t) {
     flyers(c, a, camX, w, t, { name: 'sparrow', seq: [0, 1, 2, 3], ms: 90, count: 7, height: -165, speed: 60 });
     perched(c, camX, w, t, [[318, -86], [2852, -90]]);
+    for (const [name, wx, y] of [['owl', 225, -82], ['woodpecker', 466, -26], ['owl', 2935, -84], ['woodpecker', 2736, -26]]) ambientStill(c, camX, w, t, name, wx, y);
+    walker(c, camX, w, t, 'fox', 1010, 150, 6);
+    walker(c, camX, w, t, 'boar', 1420, 190, 5, 7);
+    walker(c, camX, w, t, 'weasel', 2080, 130, 7, 3);
     crawlers(c, camX, w, t, [470, 2740]);
     butterflies(c, camX, w, t, [730, 820, 1480, 3040]);
     hopper(c, camX, w, t, 'rabbit', 590, 90, 5, 0);

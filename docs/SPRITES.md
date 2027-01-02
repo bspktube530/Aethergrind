@@ -90,4 +90,4 @@ panels, buttons and bars in `img/ui`.
 ## Background life (batches 130-141)
 
 `tools/slice_ambient.py` cuts `town130..141.jpg` into the `ambient` atlas; `www/js/render/ambient.js` places it per area.
-Batch 139 (torch, goblin war banner, vulture) has not been drawn yet.
+Batch 139 is the warcamp torch, war banner and vulture; 142-145 are extra animals.
