@@ -40,6 +40,10 @@ STYLE_SETS = {'leather': 'leather_{cap,vest,legs,boots,gloves}', 'ranger': 'rang
               'adept': 'adept_{head,body,legs,feet,hands}', 'mire_magic': 'mire_magic_{head,body,legs,feet,hands}',
               'war_magic': 'war_magic_{head,body,legs,feet,hands}', 'brood_magic': 'brood_magic_{head,body,legs,feet,hands}'}
 SETS.update(STYLE_SETS)
+# The Brood melee set was redrawn in the newer style (batches 147 and 148). The user's placement still lines up on the
+# old drawings; like the ranged and magic art, the new pieces need no trimming.
+ART = {'brood': 'brood2'}
+FULL = {*STYLE_SETS, *ART}
 
 # Art to draw instead of the piece that was placed, at the same spot. The chest icons are the ones without sleeves.
 SWAP = {'body': 'body_icon'}
@@ -103,8 +107,8 @@ def gloves(exports, anims):
                 parts = []
                 for l in fr['layers']:
                     mine = glove(exports, l['frame'])
-                    if s in STYLE_SETS:
-                        other = art(f'{s}_glove_{GLOVE_POSE.get(l["frame"].split("_")[-1], "front")}')
+                    if s in FULL:
+                        other = art(f'{ART.get(s, s)}_glove_{GLOVE_POSE.get(l["frame"].split("_")[-1], "front")}')
                         k = mine.height / other.height
                         other = other.resize((round(other.width * k), mine.height), Image.LANCZOS)
                     else:
@@ -146,7 +150,7 @@ def trim(img, keep):
 
 
 def left_of_split(w, h, s):
-    if s in STYLE_SETS:   # the two boots stand side by side with a gap down the middle
+    if s in FULL:   # the two boots stand side by side with a gap down the middle
         return np.arange(w)[None, :] < np.full((h, 1), w / 2)
     ys, xs = zip(*[(y, x) for x, y in BOOT_SPLIT])
     return np.arange(w)[None, :] < np.interp(np.arange(h), ys, xs)[:, None]
@@ -192,11 +196,12 @@ def run_boots():
     from chroma import cells, scaled
     run = json.load(open(f'{OUT}/hero_run.json'))['frames']
     sheet = cells('boots_run', 16, len(RUN_ROWS))
+    brood = cells(148, 16, 4)
     mask = Image.open(f'{OUT}/hero_run_parts_mask.png').convert('RGBA')
     out = {}
-    for row, s in enumerate(RUN_ROWS):
+    for row, s in enumerate([*RUN_ROWS, 'brood']):
         # the drawings barely differ from frame to frame, so the upright first pair is turned to fit every pose
-        pair = [sheet[row * 16 + i][0] for i in (0, 1)]
+        pair = [(brood[32 + i] if s == 'brood' else sheet[row * 16 + i])[0] for i in (0, 1)]
         pair = [scaled(b, RUN_BOOT_HEIGHT / b.height) for b in pair]
         got = {}
         for n, feet in enumerate(RUN_FEET):
@@ -232,8 +237,9 @@ def run_gloves():
     mask = Image.open(f'{OUT}/hero_run_parts_mask.png').convert('RGBA')
     sheet = cells('gloves_run', 16, len(RUN_ROWS))
     out = {}
-    for row, s in enumerate(RUN_ROWS):
-        fist = sheet[row * 16 + 7][0]   # the side-on fist with the cuff to the left
+    brood = cells(148, 8, 4)
+    for row, s in enumerate([*RUN_ROWS, 'brood']):
+        fist = (brood[24 + 3] if s == 'brood' else sheet[row * 16 + 7])[0]   # the side-on fist with the cuff to the left
         got = {}
         for n, hands in enumerate(RUN_HANDS):
             f = run[f'sprint_{n}']
@@ -260,7 +266,8 @@ def run_pants():
     run = json.load(open(f'{OUT}/hero_run.json'))['frames']
     mask = Image.open(f'{OUT}/hero_run_parts_mask.png').convert('RGBA')
     sheet = cells('pants_run', 8, len(RUN_ROWS))
-    out = {s: {} for s in RUN_ROWS}
+    brood = cells(148, 8, 4)
+    out = {s: {} for s in [*RUN_ROWS, 'brood']}
     for n in range(8):
         f = run[f'sprint_{n}']
         part = np.array(mask.crop((f['x'], f['y'], f['x'] + f['w'], f['y'] + f['h'])))
@@ -299,6 +306,9 @@ def run_pants():
             img = img.resize((max(1, round(img.width * sx)), max(1, round(img.height * sy))), Image.LANCZOS)
             layer = dict(x=cx - f['ax'], y=top + img.height / 2 - f['ay'], w=img.width, h=img.height, scale=1, rot=0, flip=False)
             out[s][f'sprint_{n}'] = render([(img, layer, (0, 0))])
+        img = brood[8 + n][0].resize((w, h), Image.LANCZOS)      # its own sheet: simply stretched over the fitted box
+        layer = dict(x=cx - f['ax'], y=top + h / 2 - f['ay'], w=w, h=h, scale=1, rot=0, flip=False)
+        out['brood'][f'sprint_{n}'] = render([(img, layer, (0, 0))])
     return out
 
 
@@ -332,11 +342,14 @@ def run_chests():
         shirts.append((f, (upper + lower) / 2, (top + bottom) / 2, bottom - top, min(lean, 14), near))
     tall = float(np.median([s[3] for s in shirts])) * 1.18   # a little over the shirt: collar and hem
     out = {}
-    for row, s in enumerate(RUN_ROWS):
+    brood, adept = cells(148, 8, 4), cells(146, 8, 1)
+    for row, s in enumerate([*RUN_ROWS, 'brood']):
         got = {}
         for n, (f, cx, cy, _, lean, near) in enumerate(shirts):
-            if s == 'adept':   # its row was drawn as a skirt: use the standing chest piece
-                img = art('adept_body_icon')
+            if s == 'adept':   # its row was drawn as a skirt: redrawn as batch 146, whose first pose is upright
+                img = adept[0][0]
+            elif s == 'brood':
+                img = brood[n][0]
             else:
                 img = sheet[row * 8 + n][0]
             k = tall / img.height
@@ -406,18 +419,15 @@ def main(exports, anims):
                         side = 'left' if xs.mean() + off[0] < 58 else 'right'
                     mine.append((img, l, off, side))
                 for s in SETS:
-                    if s == 'brood' and slot not in SWAP:
-                        frames[s][key] = render([(img, l, (0, 0)) for img, l, _, _ in mine])
-                        continue
-                    other = art(f'{s}_helm_worn' if slot == 'head' and s in STYLE_SETS else f'{s}_{SWAP.get(slot, piece)}')
+                    other = art(f'{ART.get(s, s)}_helm_worn' if slot == 'head' and s in FULL else f'{ART.get(s, s)}_{SWAP.get(slot, piece)}')
                     at = anchor(other, edge)
                     parts = []
                     for img, l, off, side in mine:
                         a, w, h = other, *other.size
-                        if slot == 'legs' and s not in STYLE_SETS:
+                        if slot == 'legs' and s not in FULL:
                             a = trim(a, ~below(LEG_LINE[s], w, h))
                         if slot == 'feet':
-                            if s not in STYLE_SETS:
+                            if s not in FULL:
                                 a = trim(a, below(BOOT_LINE[s], w, h))
                             if side:
                                 half = np.array(a)
@@ -431,7 +441,7 @@ def main(exports, anims):
             for s, got in running().items():
                 frames[s].update(got)
         for s, got in frames.items():
-            save(s, slot, got, {'tint': colour(art(f'{s}_{SWAP.get(slot, piece)}'))} if slot == 'body' else {})
+            save(s, slot, got, {'tint': colour(art(f'{ART.get(s, s)}_{SWAP.get(slot, piece)}'))} if slot == 'body' else {})
     gloves(exports, anims)
     print('built', len(SETS) * (len(SLOTS) + 1), 'gear atlases for', ', '.join(anims))
 

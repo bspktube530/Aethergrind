@@ -206,13 +206,13 @@ def armour():
     melee = json.load(open(f'{OUT}/armor_melee.json'))['frames']
     size = lambda n: (melee[n]['w'], melee[n]['h'])
     out = {}
-    for batch, s in SETS.items():
+    for batch, s in {**SETS, 147: 'brood2'}.items():      # 147: the redrawn Brood melee set
         c = cells(batch, 3, 2)
         hood, chest, legs, boots, g1, g2 = (x[0] for x in c)
         put = lambda name, im: out.__setitem__(f'{s}_{name}', (im, im.width / 2, im.height / 2))
         helm = scaled(hood, size('bronze_helm_icon')[1] * 1.08 / hood.height)
         put('helm_icon', helm)
-        put('helm_worn', open_hood(helm))
+        put('helm_worn', helm if s == 'brood2' else open_hood(helm))
         body = scaled(chest, size('bronze_body_icon')[1] / chest.height)
         put('body_icon', body)
         put('body_worn', body)

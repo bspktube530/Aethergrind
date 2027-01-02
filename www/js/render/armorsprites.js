@@ -14,7 +14,7 @@ const HOODS = new Set(Object.values(STYLES).map((ids) => ids[0]));
 export const isHood = (id) => HOODS.has(id);
 
 const SLOT_KEY = { head: 'helm', body: 'body', legs: 'legs', feet: 'boots', hands: 'gloves' };
-const SETS = { bronze_: 'bronze', iron_: 'iron', steel_: 'steel', brood_melee_: 'brood', mire_melee_: 'mire', war_melee_: 'warcamp' };
+const SETS = { bronze_: 'bronze', iron_: 'iron', steel_: 'steel', brood_melee_: 'brood2', mire_melee_: 'mire', war_melee_: 'warcamp' };
 const IDS = {   // item id -> sheet name of that piece
   bronze_helm: 'bronze_helm', bronze_body: 'bronze_body', bronze_legs: 'bronze_legs', bronze_boots: 'bronze_boots', bronze_gauntlets: 'bronze_gloves',
   iron_helm: 'iron_helm', iron_body: 'iron_body', iron_legs: 'iron_legs', iron_boots: 'iron_boots', iron_gauntlets: 'iron_gloves',
@@ -31,7 +31,7 @@ export const armorSprite = (id, kind) => {   // kind: 'worn' | 'icon' | 'fist' (
   if (!IDS[id]) return null;
   if (kind !== 'fist') return `${IDS[id]}_${kind}`;
   const set = IDS[id].replace(/_gloves$/, '');
-  return STYLES[set] ? `${set}_glove_front` : `${IDS[id]}_icon`;
+  return STYLES[set] || set === 'brood2' ? `${set}_glove_front` : `${IDS[id]}_icon`;
 };
 
 // Draw an atlas frame centred on (cx, cy), scaled to fit inside maxW x maxH (never upscaled past `max`).
