@@ -8,12 +8,15 @@ const PLACE = {
   nest:   { far: { s: 0.62, base: -15 }, mid: { s: 0.36, base: 16 }, ground: { line: 50 } },
   arena:  { far: { s: 0.55, base: -40 }, mid: { s: 0.42, base: 24 }, ground: { line: 40 } },
   frontier: { far: { s: 0.62, base: -15 }, mid: { s: 0.36, base: 20 }, ground: { line: 55 } },
+  pit:    { far: { s: 0.55, base: -40 }, mid: { s: 0.36, base: 22 }, ground: { line: 22 } },
+  bog:    { far: { s: 0.62, base: -15 }, mid: { s: 0.4, base: 22 }, ground: { line: 50 } },
   warcamp: { far: { s: 0.62, base: -15 }, mid: { s: 0.4, base: 22 }, ground: { line: 42 } },
 };
 const SPEED = { sky: 0.03, far: 0.14, mid: 0.38 };
 const GROUND = 0.5;       // units per pixel of the ground picture
 const HAVE = { town: ['sky', 'far', 'mid', 'ground'], forest: ['sky', 'far', 'mid', 'ground'], nest: ['sky', 'far', 'mid', 'ground'],
-  arena: ['sky', 'far', 'mid', 'ground'], frontier: ['sky', 'far', 'mid', 'ground'], warcamp: ['sky', 'far', 'mid', 'ground'] };
+  arena: ['sky', 'far', 'mid', 'ground'], frontier: ['sky', 'far', 'mid', 'ground'], warcamp: ['sky', 'far', 'mid', 'ground'],
+  pit: ['sky', 'far', 'mid', 'ground'], bog: ['sky', 'far', 'mid', 'ground'] };
 
 const images = {};
 function load(theme, layer) {

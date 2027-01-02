@@ -10,7 +10,8 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'www', 'img
 AREAS = ['town', 'forest', 'nest', 'arena', 'frontier', 'pit', 'bog', 'warcamp']
 LAYERS = ['sky', 'far', 'mid', 'ground']
 PERIOD = 672        # the ground drawings repeat exactly every half sheet
-HAZE = {'town_mid': ((190, 225, 245), 0.16), 'forest_mid': ((200, 232, 205), 0.22)}   # keeps the characters readable
+HAZE = {'town_mid': ((190, 225, 245), 0.16), 'forest_mid': ((200, 232, 205), 0.22),
+        'pit_mid': ((225, 185, 140), 0.14), 'bog_mid': ((195, 210, 198), 0.24)}   # keeps the characters readable
 
 
 def unmix(a):
