@@ -31,7 +31,8 @@ export const armorSprite = (id, kind) => {   // kind: 'worn' | 'icon' | 'fist' (
   if (!IDS[id]) return null;
   if (kind !== 'fist') return `${IDS[id]}_${kind}`;
   const set = IDS[id].replace(/_gloves$/, '');
-  return STYLES[set] || set.endsWith('2') ?      // '2': a melee set redrawn in the newer style `${set}_glove_front` : `${IDS[id]}_icon`;
+  // '2' marks a melee set redrawn in the newer style
+  return STYLES[set] || set.endsWith('2') ? `${set}_glove_front` : `${IDS[id]}_icon`;
 };
 
 // Draw an atlas frame centred on (cx, cy), scaled to fit inside maxW x maxH (never upscaled past `max`).
